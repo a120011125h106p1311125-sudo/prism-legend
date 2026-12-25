@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1004';
+const APP_VERSION = 'prototype-1005';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -4551,7 +4551,7 @@ function nightSiegeForecast() {
   // v875：整局都沒有生產建築時，夜戰預估也要講一句——不然玩家只看到「守得住」，
   // 完全不知道自己六天來的資源全靠打怪，家園其實一座田都沒有。
   const noProductionNote = unplacedProductionIds().length === productionIdList().length
-    ? `｜${buildingIconHtml('farm', true)} 家園還沒有任何生產建築：先按家園左欄「一鍵鋪設生產建築」，材料才會自己長`
+    ? `｜${buildingIconHtml('farm', true)} 尚無生產建築`
     : '';
   const reliefNote = threat.relief > 0
     ? `｜🛟 已連續撤退 ${threat.defeatStreak} 次：本晚敵人已下調（怪數 -${Math.min(2, Math.max(0, threat.defeatStreak - 1))}、強度 -${Math.round(threat.relief * 100)}%），先休養再打`
@@ -10465,7 +10465,7 @@ function renderBattle() {
     const unplacedNow = unplacedProductionIds();
     if (unplacedNow.length) {
       if (unplacedNow.length === productionIdList().length) {
-        lines.push(`${buildingIconHtml('farm', true)} <strong>沒有任何生產建築放上空地</strong>：家園產量 0，夜戰補給全靠打怪與每日獎勵；未放置的建築也不能升級`
+        lines.push(`🏠 尚無生產建築`
           + ` <button class="ghost small" data-action="place-production-set">${buildingIconHtml('farm', true)} 一鍵鋪設 ${unplacedNow.length} 座並派人</button>`);
       } else {
         lines.push(`${buildingIconHtml('farm', true)} 還有 ${unplacedNow.length} 座生產建築沒放上空地（${unplacedNow.map(id => `${buildingIconHtml(id, true)}${BUILDINGS[id].name}`).join('、')}）：放了才開始產出`
