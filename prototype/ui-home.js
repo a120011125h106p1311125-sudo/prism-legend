@@ -100,7 +100,7 @@ function renderBuildings() {
   });
 
   const unplaced = HOME_BUILDING_DEFS.filter(d => !homeBuildingState(d.id).plot);
-  const unplacedText = unplaced.length ? `<span class="unplaced-label">未放置 ${unplaced.length} 座</span><span class="unplaced-chips">${unplaced.map(d => `<span class="unplaced-chip">${buildingIconHtml(d.id, true)}${d.name}</span>`).join('')}</span>` : '所有建設都已配置。';
+  const unplacedText = unplaced.length ? `<span class="unplaced-label">未放置 ${unplaced.length} 座</span><span class="unplaced-chips">${unplaced.map(d => `<span class="unplaced-chip building-goal">${buildingIconHtml(d.id, true)}${d.name}｜${BUILDINGS[d.id]?.resource ? '生產'+(RESOURCE_LABELS[BUILDINGS[d.id].resource]||BUILDINGS[d.id].resource) : d.kind==='defense'?'守城防禦':'家園設施'}</span>`).join('')}</span>` : '所有建設都已配置。';
   const globalRepBonus = bestReputationBonus();
   const reputationDiscountText = globalRepBonus.craftDiscount > 0
     ? `配方折扣 ${Math.round(globalRepBonus.craftDiscount * 100)}%`
