@@ -4351,3 +4351,8 @@ body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
 
 /* v945 字太多：角色詳情長句收合 */
 .modal-hero .muted{display:none}
+
+/* v946 詳情收合/經驗數字/按鈕不重疊 */
+.detail-status .ro-panel .muted,.detail-status .ro-equipment-panel .muted{display:none}
+.exp-bar{height:20px}.exp-label{font-size:12px;font-weight:700;z-index:1}
+.unit-actions{flex-wrap:wrap;gap:8px}.unit-actions button{position:static}

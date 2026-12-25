@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-945';
+const APP_VERSION = 'prototype-946';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11411,14 +11411,14 @@ function toggleHeroCollapse(uid) {
   const set = collapsedHeroes();
   if (set.has(uid)) set.delete(uid); else set.add(uid);
   persistCollapsedHeroes();
-  renderWorldSidebar();
+  renderWorldSidebar(); render();
 }
 function setAllHeroesCollapsed(collapsed) {
   const set = collapsedHeroes();
   set.clear();
   if (collapsed) state.roster.forEach(hero => set.add(hero.uid));
   persistCollapsedHeroes();
-  renderWorldSidebar();
+  renderWorldSidebar(); render();
 }
 function squadToolsHtml() {
   const total = state.roster.length;
@@ -11872,10 +11872,10 @@ function heroDetailModalHtml(h) {
           ? `（主動技能「${h.jobBase.skill.name}」於最終階段解鎖）` : '';
         return `${cur.join('、')}${locked}`;
       }
-      return h.jobBase.skill ? `${h.jobBase.skill.name}：${h.jobBase.skill.desc}` : '無主動技能';
+      return h.jobBase.skill ? h.jobBase.skill.name : '無主動技能';
     })()),
     detailRow('星級', h.isPlayer ? '主角以轉職強化（不入召喚池）' : heroStars(h) ? `${heroStarText(h)}（${heroStars(h)}/${HERO_STAR_MAX} 星，數值 +${heroStars(h) * 8}%）` : '☆☆☆☆☆（抽到重複同職可升星）'),
-    detailRow('被動定位', jobPassive(h.job).desc || '一般作戰單位'),
+    detailRow('被動定位', jobPassive(h.job).name || '一般'),
     detailRow('定位', roleText),
     promotionRow,
     guardianRow,
