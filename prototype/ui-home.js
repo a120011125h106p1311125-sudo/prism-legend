@@ -113,7 +113,7 @@ function renderBuildings() {
     const costText = resourceEntriesText(recipeState.cost, { sep: ' / ' });
     workshop += `<div class="building-card">
       <div class="building-head"><strong>${recipe.icon} ${recipe.name}</strong><span class="building-meta">${costText}</span></div>
-      <details class="building-desc" ${state.ui?.buildingOpen?.[recipe.id]?'open':''} ontoggle="state.ui.buildingOpen=state.ui.buildingOpen||{};state.ui.buildingOpen['${recipe.id}']=this.open"><summary>說明</summary><div class="muted">${recipe.desc}</div><div class="muted">${preview.text}</div><div class="muted">材料：${recipeState.hint}</div></details>
+      <p class="building-goal">配方：${recipe.name}｜${recipe.desc}</p><details class="building-desc" ${state.ui?.buildingOpen?.[recipe.id]?'open':''} ontoggle="state.ui.buildingOpen=state.ui.buildingOpen||{};state.ui.buildingOpen['${recipe.id}']=this.open"><summary>說明</summary><div class="muted">${recipe.desc}</div><div class="muted">${preview.text}</div><div class="muted">材料：${recipeState.hint}</div></details>
       <div class="building-actions"><button data-action="craft" data-id="${recipe.id}" ${recipeState.enough ? '' : 'disabled'}>製作｜${recipeState.hint}</button>`
         + ` <button data-action="craft-batch" data-id="${recipe.id}" ${recipeState.enough ? '' : 'disabled'}>×5 一鍵加工</button></div>
     </div>`;
