@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-968';
+const APP_VERSION = 'prototype-969';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -10770,9 +10770,9 @@ function renderBattle() {
   if (worldUnits) worldUnits.className = `units world-scene big-world`;
   renderUnits();
   const homeLog = document.getElementById('log');
-  if (homeLog) homeLog.innerHTML = state.log.slice(-5).map(l => `<div>• ${l}</div>`).join('');
+  if (homeLog) homeLog.innerHTML = state.log.slice(0, 5).map(l => `<div>• ${l}</div>`).join('');
   const worldLog = document.getElementById('worldLog');
-  if (worldLog) worldLog.innerHTML = state.log.slice(-10).map(l => `<div>• ${l}</div>`).join('');
+  if (worldLog) worldLog.innerHTML = state.log.slice(0, 10).map(l => `<div>• ${l}</div>`).join('');
 }
 
 function renderUnits() {
@@ -11247,7 +11247,7 @@ function renderHomeRewardPanel() {
       ? `<div class="loot-row"><span>EXP</span><strong>參與成員 +${reward.expGain}</strong></div><div class="loot-chips">${memberChips}</div>`
       : `<div class="loot-row"><span>EXP</span><strong>本次無 EXP 變化</strong></div>`
     : `<div class="loot-row"><span>撤退</span><strong>${reward.injured || 0} 名成員受傷撤退，本次未取得戰利品</strong></div><div class="loot-chips">${memberChips}</div>`;
-  const reportBlock = reward.report ? reportHtml(reward.report) : '';
+  const reportBlock = reportHtml(reward.report || state.battle?.combatReport || {});
   // 守城戰報優先；同一天的生產收穫另外列一段，不再把戰報蓋掉。
   const prod = reward.source === 'defense' ? state.productionReward : null;
   const productionBlock = prod
@@ -11302,7 +11302,7 @@ function renderWorldLootPanel() {
     ...(loot.crystals || []).map(item => `💎 ${item}`),
     ...(loot.bonuses || []).map(item => `✨ ${item}`)
   ];
-  const reportBlock = loot.report ? reportHtml(loot.report) : '';
+  const reportBlock = reportHtml(loot.report || state.world?.combatReport || {});
   box.innerHTML = `<div class="loot-title">${loot.win ? '✦ 本次收穫紀錄' : '✧ 撤退紀錄'}</div>
     <div class="loot-row"><span>區域</span><strong>${loot.zoneName} Lv.${loot.zoneLevel}</strong></div>
     <div class="loot-row"><span>目標</span><strong>${loot.target}</strong></div>
