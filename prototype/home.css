@@ -4369,3 +4369,6 @@ body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
 
 /* v950 背包頂部說明收合 */
 .bag-owner{font-size:0}.bag-owner select{font-size:14px}
+
+/* v952 召喚長句收合 */
+.summon-panel .muted,.gacha-panel .muted{display:none}
