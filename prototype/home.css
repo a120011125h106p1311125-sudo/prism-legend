@@ -4372,3 +4372,8 @@ body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
 
 /* v952 召喚長句收合 */
 .summon-panel .muted,.gacha-panel .muted{display:none}
+
+/* v953 召喚長行收合 */
+.summon-points{display:none}
+.summon-detail summary{cursor:pointer;pointer-events:auto}
+.gacha-card .muted,.summon-card .muted{display:none}
