@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-971';
+const APP_VERSION = 'prototype-972';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -2630,7 +2630,7 @@ function promotionState(hero) {
   const expToPromote = expToReachLevel(hero, info.nextLevel || 0);
   const reasons = [];
   if (!info.canPromote) {
-    reasons.push('已達原型最終階段');
+    reasons.push('已滿階');
   } else {
     if (!levelEnough) {
       // 只寫「尚差 414 EXP」玩家無法判斷要練多久；用目前夜戰一場的實際收益換算成晚數。
@@ -11842,8 +11842,8 @@ function heroDetailModalHtml(h) {
       ? h.jobBase.chain.join(' → ')
       : (h.jobBase.tier ? `${h.jobBase.first || '初心居民'} → ${h.name}` : '一般同伴');
   const promotionRow = detailRow('轉職進度', h.isPlayer && h.job === 'traveler'
-    ? (promotion.ready ? '已可開啟主角分支選擇' : `待${promotion.hint}`)
-    : promotionInfo.canPromote ? `下一階：${promotionInfo.nextName}｜${promotion.hint}` : '已達原型最終階段');
+    ? (promotion.ready ? '可轉職' : `待${promotion.hint}`)
+    : promotionInfo.canPromote ? `下一階：${promotionInfo.nextName}｜${promotion.hint}` : '已滿階');
   const promoteButton = promotionInfo.canPromote
     ? `<button data-action="promote-hero" data-id="${h.uid}" class="${promotion.ready ? '' : 'needs-material'}">晉升</button>`
     : '';
@@ -11867,12 +11867,12 @@ function heroDetailModalHtml(h) {
       const cur = si && si.stages[si.stage] ? si.stages[si.stage].skills : null;
       if (cur && cur.length) {
         const locked = si.stage < si.stages.length - 1 && h.jobBase.skill
-          ? `（主動技能「${h.jobBase.skill.name}」於最終階段解鎖）` : '';
+          ? `（${h.jobBase.skill.name} 未解鎖）` : '';
         return `${cur.join('、')}${locked}`;
       }
       return h.jobBase.skill ? h.jobBase.skill.name : '無主動技能';
     })()),
-    detailRow('星級', h.isPlayer ? '主角以轉職強化（不入召喚池）' : heroStars(h) ? `${heroStarText(h)}（${heroStars(h)}/${HERO_STAR_MAX} 星，數值 +${heroStars(h) * 8}%）` : '☆☆☆☆☆（抽到重複同職可升星）'),
+    detailRow('星級', h.isPlayer ? '主角' : heroStars(h) ? `${heroStarText(h)}（${heroStars(h)}/${HERO_STAR_MAX} 星，數值 +${heroStars(h) * 8}%）` : '☆☆☆☆☆'),
     detailRow('被動定位', jobPassive(h.job).name || '一般'),
     promotionRow,
     guardianRow,
