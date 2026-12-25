@@ -49,14 +49,14 @@ function renderBuildings() {
     const costChips = Object.entries(plan.spend || {}).map(([key, value]) => {
       const have = state.resources[key] || 0;
       const ok = have >= value;
-      return `<span class="cost-chip ${ok ? 'is-ok' : 'is-short'}"><i>${RESOURCE_ICONS[key] || '•'}</i>${RESOURCE_LABELS[key] || key}<b>${value}</b><em>/${have}</em></span>`;
+      return `<span class="cost-chip ${ok ? 'is-ok' : 'is-short'}">${RESOURCE_LABELS[key] || key}<b>${value}</b><em>/${have}</em></span>`;
     }).join('');
     const todo = unplacedProductionIds();
     const placeCost = productionPlaceSetCost(todo);
     const placeEnough = Object.entries(placeCost).every(([key, value]) => (state.resources[key] || 0) >= value);
     const placeChips = Object.entries(placeCost).map(([key, value]) => {
       const have = state.resources[key] || 0;
-      return `<span class="cost-chip ${have >= value ? 'is-ok' : 'is-short'}"><i>${RESOURCE_ICONS[key] || '•'}</i>${RESOURCE_LABELS[key] || key}<b>${value}</b><em>/${have}</em></span>`;
+      return `<span class="cost-chip ${have >= value ? 'is-ok' : 'is-short'}">${RESOURCE_LABELS[key] || key}<b>${value}</b><em>/${have}</em></span>`;
     }).join('');
     const placeRow = todo.length
       ? `<div class="batch-place">`

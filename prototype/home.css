@@ -4345,3 +4345,6 @@ body.home-layout .log,body.home-layout .loot-report{display:none!important}
 
 /* v931 右面板高度隨內容收縮 */
 body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
+
+/* v933 選角頭頂不切 */
+.select-sprite img{transform:translate(-3%,0) scale(1.08)}
