@@ -4363,3 +4363,6 @@ body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
 
 /* v948 系統長句收合 */
 .system-panel .muted,.settings-panel .muted{display:none}
+
+/* v949 背包長句收合 */
+.bag-section .muted{display:none}
