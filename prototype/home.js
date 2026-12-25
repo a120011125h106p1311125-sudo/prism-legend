@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-957';
+const APP_VERSION = 'prototype-958';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -3773,7 +3773,7 @@ function reportHtml(report) {
 }
 
 function statusLegendHtml() {
-  return `<div class="loot-section"><span>狀態圖例</span><div class="loot-chips">${Object.entries(STATUS_DEFS).map(([id, def]) => `<span class="loot-chip">${def.icon} ${def.label}：${STATUS_HINTS[id]}</span>`).join('')}</div></div>`;
+  return `<details class="loot-section" ${state.ui?.legendOpen?'open':''} ontoggle="state.ui.legendOpen=this.open"><summary>狀態圖例</summary><div class="loot-chips">${Object.entries(STATUS_DEFS).map(([id, def]) => `<span class="loot-chip">${def.icon} ${def.label}：${STATUS_HINTS[id]}</span>`).join('')}</div></details>`;
 }
 
 const SIEGE_MID_WAVE = 5;
@@ -4747,17 +4747,15 @@ function worldActionHintText() {
   const inField = (state.world?.mode === 'roam' || state.world?.mode === 'combat')
     ? '｜🏃 想收工可按「撤退回城」，回城後才能入夜'
     : '';
-  if (startBlocker) return `⛔ 無法出發：${startBlocker.text}${inField}`;
+  if (startBlocker) return `⛔ 無法出發：${startBlocker.text.split('：')[0]}${inField?'｜可撤退回城':''}`;
   // 只看戰力會出現「明明上一區首領打到只剩 1 個人活著，下一區還是 ✅ 可出發」：
   // 補一條等級落差警示，讓玩家知道首領血量跳級了（不擋人，只是先講清楚）。
   const squadLevel = squad.length ? partyLevel() : 0;
   const levelGap = squad.length > 0 && squadLevel < zone.minLevel;
-  const ready = `${levelGap ? '⚠️' : '✅'} 可出發：${zone.name}｜遠征 ${squad.length} 人・總戰力 ${worldPower()}｜野外 15 體力`;
-  if (bossBlocker) return `${ready}｜⛔ 首領暫停：${bossBlocker.text}`;
-  const gapNote = levelGap
-    ? `｜⚠️ 建議等級 Lv.${zone.minLevel} 以上（小隊平均 Lv.${squadLevel}）：這區首領 Lv.${zone.bossLevel} 血量會明顯變厚，先去夜晚練等或補滿遠征同伴再來`
-    : '';
-  return `${ready}｜首領 25 體力，本區首領 ${boss}${gapNote}${finalPrepNote(zone)}`;
+  const ready = `${levelGap ? '⚠️' : '✅'} 可出發｜遠征 ${squad.length} 人・戰力 ${worldPower()}｜野外 15・首領 25 體力`;
+  if (bossBlocker) return `${ready}｜⛔ 首領暫停`;
+  const gapNote = levelGap ? `｜⚠️ 建議 Lv.${zone.minLevel}+（平均 Lv.${squadLevel}）` : '';
+  return `${ready}｜首領 ${boss}${gapNote}`;
 }
 
 // 實玩 D139：門檻過了（四轉＋Lv36）之後，日蝕神域／星淵海天的首領 Lv.62／67，
@@ -4804,7 +4802,7 @@ function worldReadinessHtml() {
     injured > 0 ? `<span class="wr-flag is-warn">受傷 ${injured}</span>` : '',
     `<span class="wr-flag wr-cap">隨隊上限 ${companionCap}（主角${protagonistStageLabel(protagonistStage())}＋保底 1）</span>`
   ].filter(Boolean).join('');
-  const riskChips = [...new Set([...preview.risks, ...expedition.risks])]
+  const riskChips = [...new Set([...preview.risks, ...expedition.risks])].filter((r,i,a)=>{const k=r.includes('前排')||r.includes('嘲諷')?'front':r.includes('治療')?'heal':r;return a.findIndex(x=>(x.includes('前排')||x.includes('嘲諷')?'front':x.includes('治療')?'heal':x)===k)===i;})
     .map(risk => `<span class="chip wr-risk">⚠️ ${risk}</span>`).join('');
   return `<div class="world-readiness-title">遠征準備</div>
     <div class="wr-grid">
@@ -4817,7 +4815,7 @@ function worldReadinessHtml() {
     </div>
     <div class="wr-flags">${flags}<span class="wr-flag wr-level-flag${levelOk ? ' is-ok' : ' is-warn'}">${levelText}</span></div>
     ${riskChips ? `<div class="chips wr-risks">${riskChips}</div>` : ''}
-    <details class="wr-detail"><summary>完整預覽文字</summary><div class="muted">${preview.text}<br>${expedition.text}</div></details>`;
+    <details class="wr-detail" ${state.ui?.wrDetailOpen?'open':''} ontoggle="state.ui.wrDetailOpen=this.open"><summary>完整預覽文字</summary><div class="muted">${preview.text}<br>${expedition.text}</div></details>`;
 }
 
 function snapshotDefender(hero) {
@@ -10363,7 +10361,7 @@ function renderBattle() {
   const zoneInfo = document.getElementById('worldZoneInfo');
   if (zoneInfo) {
     const lockText = zoneUnlocked(zone) ? '' : `｜${zoneLockReasonText(zone)}`;
-    zoneInfo.textContent = `${zone.biome}${lockText}｜${zone.desc}｜據點：${zone.nodes.slice(0, 6).join('、')} 等`;
+    zoneInfo.textContent = `${zone.biome}${lockText}`;
   }
   const worldStage = document.getElementById('worldStage');
   if (worldStage) worldStage.dataset.zone = zone.id;
@@ -10386,7 +10384,7 @@ function renderBattle() {
   if (readiness) readiness.innerHTML = worldReadinessHtml();
   document.getElementById('worldEnemyPower').textContent = world.active || world.mode === 'roam' ? world.enemyPower : 0;
   document.getElementById('worldEnemyInfo').textContent = world.mode === 'roam' ? `${world.enemies.length} 隻野外怪物，點選目標開戰` : world.active ? `${world.enemies.length} 隻野外怪物` : (world.cooldown > 0 ? `整頓中（${world.cooldown} 秒）` : '等待派出遠征小隊');
-  document.getElementById('worldReport').textContent = world.report;
+  document.getElementById('worldReport').textContent = String(world.report||'').split('。')[0];
   renderWorldLootPanel();
   const staminaNo = document.getElementById('staminaNo');
   if (staminaNo) staminaNo.textContent = state.stamina;
@@ -11277,9 +11275,7 @@ function renderWorldLootPanel() {
   if (!loot) {
     box.innerHTML = `<div class="loot-empty">
       <strong>本次戰利品與經驗紀錄</strong>
-      <p class="muted">尚未記錄戰利品；探索野外或討伐首領後，此處會顯示素材、金幣、EXP、裝備、卡片與結晶掉落。</p>
-      <div class="muted">本區常見材料：${expected}</div>
-      <div class="muted">首領戰會另行記錄家園防守支援、敵人數與成員等級變化。</div>
+      <div class="muted">本區材料：${expected}</div>
     </div>`;
     return;
   }
