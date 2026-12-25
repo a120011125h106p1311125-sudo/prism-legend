@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-998';
+const APP_VERSION = 'prototype-999';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11211,7 +11211,7 @@ function renderMarket() {
     </div>`;
   }).join('');
   return `<h3>世界交易所</h3><p class="muted market-sub">HP／SP 藥水</p>
-    <details class="market-note" ${state.ui?.marketNoteOpen?'open':''} ontoggle="state.ui.marketNoteOpen=this.open"><summary>說明</summary><p class="muted">販賣 HP／SP 藥水</p></details>
+    <details class="market-note" ${state.ui?.marketNoteOpen?'open':''} ontoggle="state.ui.marketNoteOpen=this.open"><summary>說明</summary><p class="muted">HP／SP 藥水</p></details>
     <div class="card-row market-row">${listings}</div>`;
 }
 
