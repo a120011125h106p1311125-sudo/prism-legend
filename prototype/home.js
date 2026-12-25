@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-988';
+const APP_VERSION = 'prototype-989';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11221,7 +11221,7 @@ function renderHomeRewardPanel() {
   const reward = state.homeReward;
   if (!reward) {
     box.innerHTML = `<div class="loot-empty">
-      <strong>家園獎勵與經驗紀錄</strong>
+      <strong>家園紀錄</strong>
       <p class="muted">尚未記錄家園生產、守城或任務獎勵；指派角色生產、完成守城或領取家園任務後，此處會顯示素材、金幣、EXP、裝備、卡片與結晶獎勵。</p>
     </div>`;
     return;
@@ -11274,7 +11274,7 @@ function renderWorldLootPanel() {
   const expected = resourceEntriesText(zone.loot);
   if (!loot) {
     box.innerHTML = `<div class="loot-empty">
-      <strong>本次戰利品與經驗紀錄</strong>
+      <strong>戰利品紀錄</strong>
       <div class="muted">本區材料：${expected}</div>
     </div>`;
     return;
