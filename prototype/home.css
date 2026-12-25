@@ -4381,3 +4381,6 @@ body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
 /* v954 規則展開/卡片描述 */
 .gj-desc{display:none}
 .summon-detail .muted{display:block}
+
+/* v956 大世界長句收合 */
+.world-panel .muted,.zone-panel .muted{display:none}
