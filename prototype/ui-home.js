@@ -195,10 +195,10 @@ function openPlaceModal(plotId) {
   const options = unplaced.length
     ? unplaced.map(d => {
         const placement = placementState(d);
-        return `<button data-action="place-building" data-id="${d.id}" data-plot="${plotId}" ${placement.disabled ? 'disabled' : ''}>${buildingIconHtml(d.id)} ${d.name}｜${resourceEntriesText(placement.cost, { sep: ' / ' })}｜${placement.hint}</button>`;
+        return `<button data-action="place-building" data-id="${d.id}" data-plot="${plotId}" ${placement.disabled ? 'disabled' : ''}>${buildingIconHtml(d.id)} ${d.name}｜${buildingFunctionText(d.id)}｜${resourceEntriesText(placement.cost, { sep: ' / ' })}｜${placement.hint}</button>`;
       }).join('')
     : '<p class="muted">目前沒有未放置的建設。</p>';
-  openModal(`<h2>放置到 ${plotLabel(plotId)}</h2><div class="card-row">${options}</div><div class="unit-actions"><button data-close>關閉</button></div>`);
+  openModal(`<h2>放置到 ${plotLabel(plotId)}</h2><p class="building-goal">建築｜功能短句預設可見</p><details class="building-desc"><summary>說明</summary><div class="muted">放置後可升級、移動；生產建築需指派同伴。</div></details><div class="card-row">${options}</div><div class="unit-actions"><button data-close>關閉</button></div>`);
 }
 
 function openMoveBuildingModal(buildingId) {
@@ -208,7 +208,7 @@ function openMoveBuildingModal(buildingId) {
   const placement = placementState(def);
   const options = PLOT_IDS.filter(p => p === current || !buildingAtPlot(p, buildingId))
     .map(p => `<button data-action="place-building" data-id="${buildingId}" data-plot="${p}">${plotLabel(p)}${p === current ? '（目前）' : ''}｜${placement.hint}</button>`).join('');
-  openModal(`<h2>移動 ${buildingIconHtml(def.id)} ${def.name}</h2><div class="card-row">${options}</div><div class="unit-actions"><button data-close>關閉</button></div>`);
+  openModal(`<h2>移動 ${buildingIconHtml(def.id)} ${def.name}</h2><p class="building-goal">${def.name}｜${buildingFunctionText(def.id)}</p><details class="building-desc"><summary>說明</summary><div class="muted">移動不改變等級與功能。</div></details><div class="card-row">${options}</div><div class="unit-actions"><button data-close>關閉</button></div>`);
 }
 
 function openBuildingModal(buildingId) {
