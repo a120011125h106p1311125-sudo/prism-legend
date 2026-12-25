@@ -4387,3 +4387,6 @@ body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
 
 /* v957 大世界警告說明收合 */
 .world-tab-content .muted,.world-tab-content .warning,.world-tab-content .alert{display:none}
+
+/* v961 市場說明可見 */
+.world-tab-content .market-note .muted,.world-tab-content .market-sub{display:block}
