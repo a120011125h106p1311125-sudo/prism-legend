@@ -22,6 +22,7 @@ function renderResources() {
   document.getElementById('resources').innerHTML = parts.join('');
 }
 
+function buildingFunctionText(id){return {farm:'生產食物',lumbercamp:'生產木材',quarry:'生產石頭',mine:'生產鐵礦',workshop:'加工材料',wall:'阻擋怪物',tower:'遠程攻擊',barracks:'增加名額',warehouse:'提高上限',trap:'造成傷害'}[id]||'家園建築';}
 function renderBuildings() {
   const list = document.getElementById('buildingList');
   const trapUnlocked = isUnlocked('trap');
@@ -94,13 +95,13 @@ function renderBuildings() {
       <div class="plot-card">
         <div class="plot-icon">${buildingIconHtml(occupant.id)}</div>
         <strong>${occupant.name}</strong>
-        <span class="plot-meta">Lv.${b.level}｜${meta}</span>
+        <span class="plot-meta building-goal">Lv.${b.level}｜${buildingFunctionText(occupant.id)}｜${meta}</span>
       </div>
     </button>`;
   });
 
   const unplaced = HOME_BUILDING_DEFS.filter(d => !homeBuildingState(d.id).plot);
-  const unplacedText = unplaced.length ? `<span class="unplaced-label">未放置 ${unplaced.length} 座</span><span class="unplaced-chips">${unplaced.map(d => `<span class="unplaced-chip building-goal">${buildingIconHtml(d.id, true)}${d.name}｜${BUILDINGS[d.id]?.resource ? '生產'+(RESOURCE_LABELS[BUILDINGS[d.id].resource]||BUILDINGS[d.id].resource) : d.kind==='defense'?'守城防禦':'家園設施'}</span>`).join('')}</span>` : '所有建設都已配置。';
+  const unplacedText = unplaced.length ? `<span class="unplaced-label">未放置 ${unplaced.length} 座</span><span class="unplaced-chips">${unplaced.map(d => `<span class="unplaced-chip building-goal">${buildingIconHtml(d.id, true)}${d.name}｜${buildingFunctionText(d.id)}</span>`).join('')}</span>` : '所有建設都已配置。';
   const globalRepBonus = bestReputationBonus();
   const reputationDiscountText = globalRepBonus.craftDiscount > 0
     ? `配方折扣 ${Math.round(globalRepBonus.craftDiscount * 100)}%`
@@ -251,8 +252,7 @@ function openBuildingModal(buildingId) {
     ? `${busyNote}<label class="muted">指派工作者（主角或同伴）<select data-action="assign-building" data-building="${def.id}">${options}</select></label>`
     : '';
   openModal(`<h2>${buildingIconHtml(def.id)} ${def.name}</h2>
-    <div class="muted">${meta}</div>
-    <div class="muted">預覽：${preview.text}</div>
+    <p class="building-goal">${def.name}｜${buildingFunctionText(def.id)}｜${meta}</p><details class="building-desc"><summary>說明</summary><div class="muted">預覽：${preview.text}</div></details>
     ${workerSelect}
     <div class="unit-actions">
       <button data-action="${upgradeAction}" data-id="${def.id}" ${upgradeDisabled}>升級｜${resourceEntriesText(upgrade.cost, { sep: ' / ' })}｜${upgrade.hint}</button>
