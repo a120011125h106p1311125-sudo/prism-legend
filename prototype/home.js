@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-965';
+const APP_VERSION = 'prototype-966';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11957,7 +11957,7 @@ function bagHtml(opts = {}) {
     .filter(entry => entry.job && entry.count > 0)
     .sort((a, b) => b.count - a.count || String(a.job.name).localeCompare(String(b.job.name)));
   const codexHtml = `<section class="bag-section"><h3>角色圖鑑 <span class="muted">（已收集 ${codexEntries.length} 種／可召喚職業 ${JOBS.length} 種）</span></h3>`
-    + `<p class="muted">抽到的角色都會記錄在這裡（含重複）。重複抽到會在名字後面標「+N 覺醒」。</p>`
+    + `<details class="codex-desc" ${state.ui?.codexOpen?'open':''} ontoggle="state.ui.codexOpen=this.open"><summary>說明</summary><p class="muted">抽到的角色都會記錄在這裡（含重複）。重複抽到會在名字後面標「+N 覺醒」。</p></details>`
     + `<div class="card-row codex-grid">${codexEntries.length
       ? codexEntries.map(({ job, count }) => {
         const rarityId = job.tierRarity || job.rarity || 'common';
