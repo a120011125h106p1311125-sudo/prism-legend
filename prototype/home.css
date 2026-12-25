@@ -4393,3 +4393,6 @@ body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
 
 /* v962 任務說明可見 */
 .world-tab-content .quest-desc .muted{display:block}
+
+/* v963 技能說明可見 */
+.world-tab-content .skill-desc .muted,.world-tab-content .skill-stats{display:block}
