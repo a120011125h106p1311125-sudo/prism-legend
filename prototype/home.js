@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-979';
+const APP_VERSION = 'prototype-980';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11384,7 +11384,7 @@ function renderSkillBook() {
       ${variants}</details>
     </div>`;
   }).join('');
-  return rows || '<p class="muted">尚未取得可施展技能的同伴。</p>';
+  return rows ? `<p class="muted skill-sub">技能</p>${rows}` : '<p class="muted">尚未取得可施展技能的同伴。</p>';
 }
 
 // v822：隊伍分頁 11 人 × 719px ≈ 7,900px，滑到底很累。折疊狀態放 localStorage 而不是存檔——
