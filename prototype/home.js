@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1024';
+const APP_VERSION = 'prototype-1025';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -4710,7 +4710,7 @@ function defenseGearWarning() {
   const unbound = state.equipment.filter(e => e.boundHero == null).length;
   if (!thin.length || !unbound) return null;
   return `🎽 守軍 ${thin.length} 人裝備不足（${thin.slice(0, 3).map(h => h.name).join('、')}），背包還有 ${unbound} 件沒人穿。`
-    + ` <button class="ghost small" data-action="auto-gear-defense">🧠 開守軍換裝顧問</button>`;
+    + ` <button class="ghost small" data-action="auto-gear-defense">顧問</button>`;
 }
 
 function worldStartBlocker() {
@@ -11579,15 +11579,15 @@ function equipmentActionButtons(e) {
   return `
       <button data-action="equip" data-id="${e.uid}" ${equipDisabled ? 'disabled' : ''}>${equipLabel}</button>
       <button data-action="socket-ui" data-id="${e.uid}">鑲嵌卡片</button>
-      <button data-action="punch-socket" data-id="${e.uid}" ${punchDisabled ? 'disabled' : ''}>${upgrade.punchable ? `打孔（${punchCostText}｜${upgrade.punch.hint}｜成功 ${Math.round(punchChance(e) * 100)}%｜失敗 8% 炸裂）` : '孔位已滿'}</button>
-      <button data-action="refine-equipment" data-id="${e.uid}" ${refineDisabled ? 'disabled' : ''}>強化（${refineText}｜${upgrade.refine.hint}）</button>
-      <button data-action="reforge-equipment" data-id="${e.uid}" ${reforgeDisabled ? 'disabled' : ''}>重鑄副屬性（${reforgeText}｜${upgrade.reforge.hint}）</button>
-      ${e.set && EQUIP_SETS[e.set] ? `<div class="set-reforge"><div class="muted">🧩 ${EQUIP_SETS[e.set].name}部件專屬洗練（指定方向，取代隨機重鑄）</div>`
+      <button data-action="punch-socket" data-id="${e.uid}" ${punchDisabled ? 'disabled' : ''}>${upgrade.punchable ? `打孔 ${Math.round(punchChance(e) * 100)}%` : '孔位已滿'}</button>
+      <button data-action="refine-equipment" data-id="${e.uid}" ${refineDisabled ? 'disabled' : ''}>強化</button>
+      <button data-action="reforge-equipment" data-id="${e.uid}" ${reforgeDisabled ? 'disabled' : ''}>重鑄</button>
+      ${e.set && EQUIP_SETS[e.set] ? `<div class="set-reforge"><div class="muted">套裝洗練</div>`
         + Object.entries(SET_REFORGE).map(([key, plan]) => {
           const st = resourceCostState(plan.cost);
-          return `<button data-action="reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="${st.hint}">${plan.icon} ${plan.name}｜${plan.hint}（${resourceEntriesText(plan.cost, { sep: '/' })}${st.enough ? '' : `｜${st.hint}`}）</button>`;
+          return `<button data-action="reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="${st.hint}">${plan.name}</button>`;
         }).join('') + `</div>` : ''}
-      <button data-action="upgrade-equipment" data-id="${e.uid}" ${upgradeDisabled ? 'disabled' : ''}>${upgrade.nextQuality ? `升階${EQUIP_QUALITY[upgrade.nextQuality].name}（同名×${dupCount}，${upgradeText}｜${upgrade.upgrade.hint}）` : '最高品質'}</button>
+      <button data-action="upgrade-equipment" data-id="${e.uid}" ${upgradeDisabled ? 'disabled' : ''}>升階</button>
       <button data-action="lock-equipment" data-id="${e.uid}">${e.locked ? '🔓 解鎖裝備' : '🔒 鎖定裝備'}</button>
       <button data-action="decompose-equipment" data-id="${e.uid}" ${owner || e.locked ? 'disabled' : ''}>分解換材料</button>${refineOreNote}`;
 }
@@ -11945,10 +11945,10 @@ function bagHtml(opts = {}) {
   const ownerBanner = `<p class="bag-owner">角色：<strong>${selected ? `${selected.icon} ${selected.name}（Lv.${selected.level}）` : '未選擇'}</strong>${ownerSelect}</p>`;
   // 實測 D151：守軍換上裝備、首頁的「裝備不足」警告消失後，換裝顧問整顆按鈕也跟著不見，
   // 結果背包 75 張卡、37 件裝完全沒有入口可以處置。顧問入口改放背包，永遠找得到。
-  const advisorEntry = `<button class="ghost small" data-action="auto-gear-defense">🧠 開守軍換裝顧問</button>`
-    + (sellableCards ? ` <button class="ghost small" data-action="sell-loose-cards">💠 出售沒槽位的卡（${sellableCards} 張）</button>` : '');
+  const advisorEntry = `<button class="ghost small" data-action="auto-gear-defense">顧問</button>`
+    + (sellableCards ? ` <button class="ghost small" data-action="sell-loose-cards">售卡 ${sellableCards}</button>` : '');
   const decomposeAllEntry = recyclableEquip > 1
-    ? `<button class="ghost small" data-action="decompose-loose-gear">♻️ 分解未穿裝備 ${recyclableEquip} 件</button>` : '';
+    ? `<button class="ghost small" data-action="decompose-loose-gear">分解 ${recyclableEquip}</button>` : '';
   const cleanupHint = `<p class="bag-sub">背包｜裝備與卡片</p>${advisorEntry}${decomposeAllEntry}${ownerBanner}<p class="muted" style="display:none">「全部」含已裝備與未裝備；要專看未裝備請點「未裝備」。整理建議：可分解裝備 ${recyclableEquip} 件；可出售卡片 ${sellableCards} 張。已裝備、已鑲嵌或已鎖定物品不會列入。</p><p class="muted" style="display:none">${loadout.text}</p>`;
   // 角色圖鑑：抽卡一直只加碎片，玩家看不到「我到底收集了什麼」，抽到重複也沒有任何回饋感。
   let codexEntries = Object.entries(state.codex || {})
