@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1026';
+const APP_VERSION = 'prototype-1027';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11037,7 +11037,7 @@ function renderWorldMap() {
       <span class="zone-status-pill ${statusClass}">${statusText}</span>
     </div>
     <div class="zone-map-hero">${cleared ? '<span class="zone-map-stamp">已攻略</span>' : ''}<img class="zone-map-img" src="${zone.map}" alt="${zone.name}地圖" loading="lazy" onerror="this.remove()"></div>
-    <p class="zone-desc">${zone.desc}</p>
+    <p class="world-sub">大世界｜${zone.name} ${zone.level}｜隊伍 Lv.${level}</p><details class="zone-desc-fold"><summary>說明</summary><p class="zone-desc">${zone.desc}</p></details>
     <div class="zone-kpi">${kpi}</div>
     <div class="zone-advice">${advice}</div>
     <details class="zone-fold">
