@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1018';
+const APP_VERSION = 'prototype-1019';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11670,7 +11670,7 @@ function equipmentDetailHtml(e) {
       <div class="ro-equip-title">
         <strong>${e.name} +${e.refine}</strong>
         <span class="muted equip-quality quality-text-${e.quality}">${qualityName} · ${slotMeta.name} · 孔 ${filled}/${e.slots.length}</span>
-        <p class="equip-sub">裝備</p><details class="equip-desc" ${state.ui?.equipOpen?'open':''} ontoggle="state.ui.equipOpen=this.open"><summary>說明</summary><p class="ro-equip-desc">${slotDesc[e.slot] || '裝備說明'}</p></details>
+        <p class="equip-sub">裝備詳情</p><details class="equip-desc" ><summary>說明</summary><p class="ro-equip-desc">${slotDesc[e.slot] || '裝備說明'}</p></details>
       </div>
     </div>
     <div class="ro-equip-info">${infoRows}</div>
