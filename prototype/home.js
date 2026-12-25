@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-984';
+const APP_VERSION = 'prototype-985';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11952,10 +11952,11 @@ function bagHtml(opts = {}) {
     ? `<button class="ghost small" data-action="decompose-loose-gear">♻️ 分解未穿裝備 ${recyclableEquip} 件</button>` : '';
   const cleanupHint = `<p class="bag-note muted">裝備與卡片</p>${advisorEntry}${decomposeAllEntry}${ownerBanner}<p class="muted" style="display:none">「全部」含已裝備與未裝備；要專看未裝備請點「未裝備」。整理建議：可分解裝備 ${recyclableEquip} 件；可出售卡片 ${sellableCards} 張。已裝備、已鑲嵌或已鎖定物品不會列入。</p><p class="muted" style="display:none">${loadout.text}</p>`;
   // 角色圖鑑：抽卡一直只加碎片，玩家看不到「我到底收集了什麼」，抽到重複也沒有任何回饋感。
-  const codexEntries = Object.entries(state.codex || {})
+  let codexEntries = Object.entries(state.codex || {})
     .map(([jobId, count]) => ({ job: JOBS.find(j => j.id === jobId), count: Number(count) || 0 }))
     .filter(entry => entry.job && entry.count > 0)
     .sort((a, b) => b.count - a.count || String(a.job.name).localeCompare(String(b.job.name)));
+  if (!codexEntries.length && state.roster?.length) codexEntries = state.roster.map(h => ({ job: h.jobBase, count: 1 }));
   const codexHtml = `<section class="bag-section"><h3>角色圖鑑 <span class="muted">（已收集 ${codexEntries.length} 種／可召喚職業 ${JOBS.length} 種）</span></h3>`
     + `<details class="codex-desc" ${state.ui?.codexOpen?'open':''} ontoggle="state.ui.codexOpen=this.open"><summary>說明</summary><p class="muted">收集記錄</p></details>`
     + `<div class="card-row codex-grid">${codexEntries.length
