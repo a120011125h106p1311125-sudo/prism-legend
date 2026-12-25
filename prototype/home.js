@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-975';
+const APP_VERSION = 'prototype-976';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -10092,7 +10092,7 @@ function renderGacha() {
       <div>
         <span class="gacha-kicker">STAR REALM SUMMON ARCHIVE</span>
         <h2>✦ 星界召喚台</h2>
-        <p class="muted summon-lead">召喚台先展開星空召喚陣與星塵卡包，集結完成後化成星靈卡片，點擊才揭示結果。</p>
+        <p class="muted summon-lead">召喚同伴</p>
         <ul class="summon-points">
           <li><b>消耗</b>單抽 ${SUMMON_SINGLE_COST} 金幣・${SUMMON_SINGLE_STAMINA} 體力｜十連 ${SUMMON_TEN_COST} 金幣・${SUMMON_TEN_STAMINA} 體力（9 折）</li>
           <li><b>重複</b>抽到重複同職轉升星（每星數值 +8%，上限 5 星）；滿星後重複才轉卡片碎片，高稀有度額外給結晶</li>
