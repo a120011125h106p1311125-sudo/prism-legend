@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-995';
+const APP_VERSION = 'prototype-996';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11965,7 +11965,7 @@ function bagHtml(opts = {}) {
         return `<article class="unit-card codex-card rarity-${rarityId}"><div class="unit-head"><span>${job.icon || '✦'}</span><strong>${job.name}</strong><span class="pill">${rarityName}</span></div>`
           + `<p class="muted codex-awaken">${count > 1 ? `覺醒：+${count - 1}` : '覺醒：初次獲得'}</p></article>`;
       }).join('')
-      : '<p class="muted">還沒有任何收集記錄：去召喚頁抽幾張，這裡就會開始累積。</p>'}</div></section>`;
+      : '<p class="muted">尚無收集記錄</p>'}</div></section>`;
   if (compact) {
     const slotIcon = slotId => EQUIP_SLOTS.find(slot => slot.id === slotId)?.icon || '⚔️';
     const equipRow = eq => `<div class="bag-compact-row">
@@ -11981,16 +11981,16 @@ function bagHtml(opts = {}) {
     return `${cleanupHint}
       <section class="bag-section"><h3>裝備 <span class="muted">${equipCounts.all} 件</span></h3>
         <div class="item-actions">${equipFilterButtons}</div>
-        <div class="bag-compact-list">${filteredEquip.slice(0, 5).map(equipRow).join('') || '<p class="muted">目前沒有符合篩選條件的裝備。</p>'}</div>
+        <div class="bag-compact-list">${filteredEquip.slice(0, 5).map(equipRow).join('') || '<p class="muted">尚無裝備</p>'}</div>
       </section>
       <section class="bag-section"><h3>鑲嵌卡 <span class="muted">${cardCounts.all} 張</span></h3>
         <div class="item-actions">${cardFilterButtons}</div>
-        <div class="bag-compact-list">${filteredCards.slice(0, 3).map(cardRow).join('') || '<p class="muted">目前沒有符合篩選條件的鑲嵌卡。</p>'}</div>
+        <div class="bag-compact-list">${filteredCards.slice(0, 3).map(cardRow).join('') || '<p class="muted">尚無鑲嵌卡</p>'}</div>
       </section>
       <button class="bag-open-full" data-action="open-bag">📦 開啟完整背包（${equipCounts.all} 件裝備／${cardCounts.all} 張卡／圖鑑）</button>`;
   }
-  return `${cleanupHint}<section class="bag-section"><h3>裝備</h3><div class="item-actions">${equipFilterButtons}</div><div class="card-row">${filteredEquip.map(equipmentCard).join('') || '<p class="muted">目前沒有符合篩選條件的裝備。</p>'}</div></section>
-    <section class="bag-section"><h3>鑲嵌卡</h3><div class="item-actions">${cardFilterButtons}</div><div class="card-row">${filteredCards.map(socketCardHtml).join('') || '<p class="muted">目前沒有符合篩選條件的鑲嵌卡。</p>'}</div></section>
+  return `${cleanupHint}<section class="bag-section"><h3>裝備</h3><div class="item-actions">${equipFilterButtons}</div><div class="card-row">${filteredEquip.map(equipmentCard).join('') || '<p class="muted">尚無裝備</p>'}</div></section>
+    <section class="bag-section"><h3>鑲嵌卡</h3><div class="item-actions">${cardFilterButtons}</div><div class="card-row">${filteredCards.map(socketCardHtml).join('') || '<p class="muted">尚無鑲嵌卡</p>'}</div></section>
     ${codexHtml}
     <section class="bag-section"><h3>雜物與材料</h3><div class="bag-misc">${misc}</div></section>`;
 }
