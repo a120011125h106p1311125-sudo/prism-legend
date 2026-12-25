@@ -4377,3 +4377,7 @@ body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
 .summon-points{display:none}
 .summon-detail summary{cursor:pointer;pointer-events:auto}
 .gacha-card .muted,.summon-card .muted{display:none}
+
+/* v954 規則展開/卡片描述 */
+.gj-desc{display:none}
+.summon-detail .muted{display:block}
