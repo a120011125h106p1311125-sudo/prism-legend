@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-987';
+const APP_VERSION = 'prototype-988';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -12019,7 +12019,7 @@ function openRosterModal() {
   // 全隊受傷時（例如首領波撤退）玩家要一張一張點「休息」，六個人六次；守軍直接變 0 卻沒有捷徑。
   const injuredHeroes = state.roster.filter(hero => hero.injured);
   const restAllHtml = injuredHeroes.length
-    ? `<p class="muted">🩹 ${injuredHeroes.length} 名同伴受傷中：休息是免費的，休養後要重新指派「駐守防守」。</p><div class="unit-actions"><button data-action="rest-all">全部休養（${injuredHeroes.length} 人，免費）</button></div>`
+    ? `<p class="muted">🩹 ${injuredHeroes.length} 名受傷</p><div class="unit-actions"><button data-action="rest-all">全部休養（${injuredHeroes.length} 人，免費）</button></div>`
     : '';
   openModal(`<h2>同伴名單</h2><details class="roster-desc" ${state.ui?.rosterOpen?'open':''} ontoggle="state.ui.rosterOpen=this.open"><summary>說明</summary><p class="muted roster-note">${worldCapNote}</p></details>${restAllHtml}<div class="card-row">${state.roster.map(heroCard).join('')}</div>${reserveHtml}<div class="unit-actions"><button data-close>關閉</button></div>`);
   // 名單原本不在 activeModal 追蹤裡：按「休息／全部休養」後整個名單會被關掉，玩家得重新打開。
