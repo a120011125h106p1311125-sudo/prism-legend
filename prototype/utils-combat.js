@@ -28,13 +28,13 @@ const RESOURCE_GROUPS = [
   { key: 'build', label: '建材', ids: ['plank', 'stoneblock'] }
 ];
 const POTION_DEFS = {
-  hp: { name: '紅色體力藥水', icon: '❤️', heal: 18 },
-  sp: { name: '藍色魔力藥水', icon: '🔵', restore: 30 }
+  hp: { name: '紅色體力藥水', icon: '紅', heal: 18 },
+  sp: { name: '藍色魔力藥水', icon: '藍', restore: 30 }
 };
 const RESOURCE_ICONS = {
-  food: '🌾', wood: '🌲', stone: '⛰️', iron: '⛏️', leather: '👜',
-  dust: '✨', essence: '💎', coin: '💰', ore: '🔩',
-  shard: '🃏', scrap: '♻️', plank: '🪵', stoneblock: '🧱'
+  food: '食', wood: '木', stone: '石', iron: '鐵', leather: '皮',
+  dust: '塵', essence: '精', coin: '金', ore: '礦',
+  shard: '片', scrap: '廢', plank: '板', stoneblock: '磚'
 };
 const ATTACK_TYPE_LABELS = {
   physical: '物理', pierce: '穿刺', fire: '火焰', holy: '神聖', poison: '毒素',

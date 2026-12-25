@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-939';
+const APP_VERSION = 'prototype-940';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -1214,13 +1214,13 @@ async function cloudUpload(force) {
     const res = await fetch(CLOUD_SAVE_API, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ game: 'prism', code: hashed, data: encodeSave(), updatedAt: Date.now(), baseUpdatedAt: Number(localStorage.getItem('prism-cloud-base') || 0), force: Boolean(force) }) });
     if (res.status === 409) {
-      openModal(`<h2>☁️ 雲端有較新存檔</h2><p class="muted">雲端存檔比這台裝置新。要載入雲端存檔，還是用本機覆蓋雲端？</p><div class="unit-actions"><button data-action="cloud-download">載入雲端</button><button data-action="cloud-force-upload">本機覆蓋雲端</button><button data-close>取消</button></div>`);
+      openModal(`<h2>雲端有較新存檔</h2><p class="muted">雲端存檔比這台裝置新。要載入雲端存檔，還是用本機覆蓋雲端？</p><div class="unit-actions"><button data-action="cloud-download">載入雲端</button><button data-action="cloud-force-upload">本機覆蓋雲端</button><button data-close>取消</button></div>`);
       return;
     }
     if (!res.ok) throw new Error('http ' + res.status);
     localStorage.setItem('prism-cloud-base', String(Date.now()));
-    addLog('☁️ 已上傳雲端存檔。');
-  } catch (e) { addLog('☁️ 雲端連不上，本機存檔仍保留，可稍後再試。'); }
+    addLog('已上傳雲端存檔。');
+  } catch (e) { addLog('雲端連不上，本機存檔仍保留，可稍後再試。'); }
   render();
 }
 async function cloudDownload() {
@@ -1230,21 +1230,21 @@ async function cloudDownload() {
     localStorage.setItem('prism-cloud-code', code);
     const hashed = await cloudHashCode(code);
     const res = await fetch(`${CLOUD_SAVE_API}?game=prism&code=${encodeURIComponent(hashed)}`);
-    if (res.status === 404) { addLog('☁️ 雲端查無此存檔碼。'); render(); return; }
+    if (res.status === 404) { addLog('雲端查無此存檔碼。'); render(); return; }
     if (!res.ok) throw new Error('http ' + res.status);
     const body = await res.json();
     const data = body.data || body.save || body.payload?.data;
     if (!data) throw new Error('no data');
     state = normalizeState(decodeSave(data));
     localStorage.setItem('prism-cloud-base', String(body.updatedAt || Date.now()));
-    saveState(); addLog('☁️ 已載入雲端存檔。');
-  } catch (e) { addLog('☁️ 雲端載入失敗，本機存檔未受影響。'); }
+    saveState(); addLog('已載入雲端存檔。');
+  } catch (e) { addLog('雲端載入失敗，本機存檔未受影響。'); }
   render();
 }
 function exportSave() {
   const encoded = encodeSave();
   markExported();
-  openModal(`<h2>匯出存檔</h2><p class="muted">複製以下存檔碼；更換瀏覽器或手機後，可用「匯入存檔」繼續遊玩。</p><textarea id="saveExport" readonly style="width:100%;height:120px;box-sizing:border-box">${encoded}</textarea><p class="muted">☁️ 雲端存檔：自設一組存檔碼（至少 4 字），換裝置輸入同一組即可同步。碼只送雜湊。</p><input id="cloudCode" placeholder="自設存檔碼" value="${(localStorage.getItem('prism-cloud-code') || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box" /><div class="unit-actions"><button data-action="cloud-upload">上傳雲端</button><button data-action="cloud-download">載入雲端</button></div><div class="unit-actions"><button data-action="copy-save">複製存檔碼</button><button data-close>關閉</button></div>`);
+  openModal(`<h2>匯出存檔</h2><p class="muted">複製存檔碼，換裝置匯入續玩。</p><textarea id="saveExport" readonly style="width:100%;height:120px;box-sizing:border-box">${encoded}</textarea><p class="muted">雲端存檔碼至少 4 字，換裝置輸入同一組同步。</p><input id="cloudCode" placeholder="自設存檔碼" value="${(localStorage.getItem('prism-cloud-code') || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box" /><div class="unit-actions"><button data-action="cloud-upload">上傳雲端</button><button data-action="cloud-download">載入雲端</button></div><div class="unit-actions"><button data-action="copy-save">複製存檔碼</button><button data-close>關閉</button></div>`);
 }
 
 function openImportSave() {
@@ -1298,7 +1298,7 @@ function openHelpModal() {
     <section class="ro-panel"><h3>裝備與卡片</h3><p class="muted">在背包檢視未穿裝備與卡片，從同伴詳情或裝備槽查看強化、打孔與鑲嵌。已鑲卡片可在卡片詳情拔卡：90% 安全退回，10% 卡片損毀、孔位清空；鎖定卡片不可拔。</p></section>
     <section class="ro-panel"><h3>主線結局</h3><p class="muted">討伐日蝕神凰・曜燼與天淵玄鯤・無垠兩名滅世級首領後觸發結局；結局後仍可自由探索、培養同伴與再次挑戰首領。</p></section>
     <section class="ro-panel"><h3>活動首領</h3><p class="muted">暴食暴君目前提供原型試戰，沿用既有體力、守衛編制與首領獎勵規則；正式活動獎勵與開放時間待定。</p></section>
-  </div><p class="muted" style="margin-top:10px">未設定 Firebase 時，存檔、匯出匯入與除錯管理員都只存在本機瀏覽器；Firebase 匿名雲端存檔為選用同步，不影響戰鬥數值與存檔格式。</p><div class="unit-actions"><button data-close>關閉</button></div>`);
+  </div><p class="muted" style="margin-top:10px">存檔在本機；雲端為選用同步。</p><div class="unit-actions"><button data-close>關閉</button></div>`);
 }
 
 function toggleFullscreen() {
@@ -9806,7 +9806,7 @@ function renderWorldQuests() {
     // v822：獎勵原本是「食物 15、木材 10、金幣 20」一行灰字，改成三顆小膠囊；
     // 進度從括號數字變成進度條＋右上角金膠囊，任務狀態另外給邊框色（可領取/進行中/已領取）。
     const rewardChips = Object.entries(quest.reward || {})
-      .map(([key, value]) => `<span class="quest-reward">${RESOURCE_ICONS[key] || '🎁'}${resourceText(key, value)}</span>`)
+      .map(([key, value]) => `<span class="quest-reward">${RESOURCE_ICONS[key] || '物'}${resourceText(key, value)}</span>`)
       .join('') || '<span class="quest-reward quest-reward-none">無額外資源</span>';
     const pct = Math.max(0, Math.min(100, Math.round((progress.current / Math.max(1, progress.target)) * 100)));
     const questState = claimed ? 'is-claimed' : done ? 'is-ready' : 'is-progress';
@@ -10160,7 +10160,7 @@ function renderGacha() {
 }
 
 function resourceChip(key, value, cap = 0) {
-  const icon = RESOURCE_ICONS[key] || '📦';
+  const icon = RESOURCE_ICONS[key] || '物';
   const amount = Math.floor(value || 0);
   const hasCap = cap > 0 && key !== 'coin';
   const capText = hasCap ? `/${cap}` : '';
@@ -10174,7 +10174,7 @@ function resourceChip(key, value, cap = 0) {
 }
 
 function resourceText(key, amount, prefix = '') {
-  const icon = RESOURCE_ICONS[key] || '📦';
+  const icon = RESOURCE_ICONS[key] || '物';
   const amountText = amount === '' || amount == null ? '' : ` ${prefix}${amount}`;
   return `${icon} ${RESOURCE_LABELS[key]}${amountText}`;
 }
@@ -11097,7 +11097,7 @@ function listingText(listing) {
 
 function marketListingIcon(listing) {
   if (listing.kind === 'potion') return POTION_DEFS[listing.potion]?.icon || '🧪';
-  if (listing.kind === 'resource') return RESOURCE_ICONS[listing.resource] || '📦';
+  if (listing.kind === 'resource') return RESOURCE_ICONS[listing.resource] || '物';
   if (listing.kind === 'equipment') return '⚒';
   if (listing.kind === 'card') return '🃏';
   if (listing.kind === 'exchange') return '🔁';
@@ -11621,7 +11621,7 @@ function equipmentDetailHtml(e) {
   const owner = e.boundHero ? heroById(e.boundHero) : null;
   const stats = equipmentStatList(e);
   const filled = e.slots.filter(Boolean).length;
-  const slotMeta = EQUIP_SLOTS.find(slot => slot.id === e.slot) || { id: e.slot, name: slotName(e.slot), icon: '📦' };
+  const slotMeta = EQUIP_SLOTS.find(slot => slot.id === e.slot) || { id: e.slot, name: slotName(e.slot), icon: '物' };
   const setInfo = e.set && EQUIP_SETS[e.set] ? EQUIP_SETS[e.set] : null;
   const setName = setInfo ? setInfo.name : '無套裝';
   const setBonusText = setInfo ? Object.values(setInfo.bonus || {}).map(bonus => bonus.desc).join('；') : '';
@@ -12696,7 +12696,7 @@ document.addEventListener('click', (ev) => {
     const cloudStatus = typeof window !== 'undefined' && window.cloudSave?.status ? window.cloudSave.status() : { configured: false, status: 'unknown' };
     const cloudPanel = `
       <div class="admin-panel">
-        <div class="admin-badge">☁️ 雲端存檔</div>
+        <div class="admin-badge">雲端存檔</div>
         <p class="muted">自設一組存檔碼（至少 4 字），換裝置輸入同一組即可同步。碼只送雜湊。</p>
         <input id="cloudCode" placeholder="自設存檔碼" value="${(localStorage.getItem('prism-cloud-code') || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box" />
         <button data-action="cloud-upload">上傳雲端存檔</button>
