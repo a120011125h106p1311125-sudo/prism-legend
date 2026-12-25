@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-989';
+const APP_VERSION = 'prototype-990';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -1034,7 +1034,7 @@ function settleOfflineProgress() {
     bonusMaterial ? resourceText(bonusMaterial, 1) : null
   ].filter(Boolean).join('、');
   state.offlineReport = { minutes: Math.floor(minutes), heroes: squad.length, expEach, coin, baseMaterial, productionTicks: preview.productionTicks, productionResources: preview.productionResources, equipment: equipmentDrop, card: cardDrop, bonusMaterial };
-  addLog(`離線狩獵 ${state.offlineReport.minutes} 分鐘：${squad.length} 名同伴 EXP +${expEach}、金幣 +${coin}，基礎材料少量入包；極低機率附帶${lootText || '未獲稀有掉落'}。結晶、強化礦石、首領素材仍需上線挑戰。`);
+  addLog(`離線狩獵 ${state.offlineReport.minutes} 分鐘：EXP +${expEach}、金幣 +${coin}`);
 }
 
 function saveState() {
