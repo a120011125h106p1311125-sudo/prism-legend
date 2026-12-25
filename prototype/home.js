@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-990';
+const APP_VERSION = 'prototype-991';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11631,14 +11631,14 @@ function equipmentDetailHtml(e) {
   const punchMaterialText = upgrade.punchCost ? `${resourceEntriesText(upgrade.punchCost, { sep: ' / ' })}｜${upgrade.punch.hint}` : '孔位已滿';
   const reforgeMaterialText = `${resourceEntriesText(upgrade.reforgeCost, { sep: ' / ' })}｜${upgrade.reforge.hint}`;
   const slotDesc = {
-    weapon: '專用於攻擊的武器，強化與鑲卡會反映到同伴既有戰鬥數值。',
-    shield: '盾牌提供防守與生存支援，適合前排駐守或大世界承傷定位。',
-    armor: '鎧甲用來提升防禦與血量，也可能提供家園生產加成。',
-    headgear: '頭飾偏向支援與生產輔助，可依鑲卡方向調整同伴定位。',
-    garment: '披風強化閃避與防守表現，是輕裝前線的配件。',
-    boots: '靴子提升行動與生產輔助，常搭配移動或採集定位。',
-    trinket: '飾品提供綜合數值，可補強防守或攻擊短板。',
-    accessory: '第二飾品偏向攻擊、命中與暴擊的進一步強化。'
+    weapon: '武器',
+    shield: '盾牌',
+    armor: '鎧甲',
+    headgear: '頭飾',
+    garment: '披風',
+    boots: '靴子',
+    trinket: '飾品',
+    accessory: '飾品'
   };
   const socketHtml = e.slots.length ? e.slots.map((uid) => {
     const card = uid ? cardById(uid) : null;
@@ -11670,7 +11670,7 @@ function equipmentDetailHtml(e) {
       <div class="ro-equip-title">
         <strong>${e.name} +${e.refine}</strong>
         <span class="muted equip-quality quality-text-${e.quality}">${qualityName} · ${slotMeta.name} · 孔 ${filled}/${e.slots.length}</span>
-        <details class="equip-desc" ${state.ui?.equipOpen?'open':''} ontoggle="state.ui.equipOpen=this.open"><summary>說明</summary><p class="ro-equip-desc">${slotDesc[e.slot] || '這件裝備會依強化、副屬性與鑲嵌卡片反映到同伴的既有戰鬥或生產數值。'}</p></details>
+        <details class="equip-desc" ${state.ui?.equipOpen?'open':''} ontoggle="state.ui.equipOpen=this.open"><summary>說明</summary><p class="ro-equip-desc">${slotDesc[e.slot] || '裝備說明'}</p></details>
       </div>
     </div>
     <div class="ro-equip-info">${infoRows}</div>
