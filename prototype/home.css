@@ -4366,3 +4366,6 @@ body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
 
 /* v949 背包長句收合 */
 .bag-section .muted{display:none}
+
+/* v950 背包頂部說明收合 */
+.bag-owner{font-size:0}.bag-owner select{font-size:14px}
