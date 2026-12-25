@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-964';
+const APP_VERSION = 'prototype-965';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -9852,8 +9852,8 @@ function render() {
   if (versionBadge) versionBadge.textContent = APP_VERSION;
   document.querySelectorAll('[data-version-badge]').forEach(el => { el.textContent = APP_VERSION; });
   document.getElementById('phaseBanner').textContent = postNight
-    ? '守城已結束：可先整理家園、裝備與同伴，準備好後迎接早晨'
-    : (standby ? '怪物即將攻城：檢查守城角色、裝備與站位，準備好後可立即開戰' : (state.phase === 'day' ? '白天：指派角色生產資源、升級建築與防守設施' : '夜晚：怪物攻城，防守戰力對抗敵方戰力'));
+    ? '戰後整頓'
+    : (standby ? '攻城準備' : (state.phase === 'day' ? '白天' : '夜晚守城'));
   const siegeWarning = document.getElementById('siegeWarning');
   if (siegeWarning) {
     siegeWarning.classList.toggle('hidden', !standby);
@@ -10770,7 +10770,7 @@ function renderBattle() {
   if (worldUnits) worldUnits.className = `units world-scene big-world`;
   renderUnits();
   const homeLog = document.getElementById('log');
-  if (homeLog) homeLog.innerHTML = state.log.map(l => `<div>• ${l}</div>`).join('');
+  if (homeLog) homeLog.innerHTML = state.log.slice(-5).map(l => `<div>• ${l}</div>`).join('');
   const worldLog = document.getElementById('worldLog');
   if (worldLog) worldLog.innerHTML = state.log.slice(-10).map(l => `<div>• ${l}</div>`).join('');
 }
