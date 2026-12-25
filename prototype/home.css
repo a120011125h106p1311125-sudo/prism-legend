@@ -4390,3 +4390,6 @@ body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
 
 /* v961 市場說明可見 */
 .world-tab-content .market-note .muted,.world-tab-content .market-sub{display:block}
+
+/* v962 任務說明可見 */
+.world-tab-content .quest-desc .muted{display:block}
