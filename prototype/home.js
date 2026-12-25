@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-959';
+const APP_VERSION = 'prototype-960';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11207,11 +11207,11 @@ function renderMarket() {
           <span class="market-afford${afford.enough ? ' is-ok' : ' is-short'}">${afford.hint}</span>
         </div>
       </div>
-      <div class="item-actions"><button data-action="market-buy" data-id="${listing.id}" ${disabled ? 'disabled' : ''}>購買藥水｜${afford.hint}</button></div>
+      <div class="item-actions"><button data-action="market-buy" data-id="${listing.id}" ${disabled ? 'disabled' : ''}>購買</button></div>
     </div>`;
   }).join('');
-  return `<h3>世界交易所（本地原型）</h3>
-    <details class="market-note"><summary>原型說明</summary><p class="muted">目前交易所只販賣 HP 與 SP 藥水；自動練功會從持有庫存扣除，不提供免費補給。真正玩家對玩家即時交易需要後端伺服器、帳號、物品唯一 ID 與防重複驗證。</p></details>
+  return `<h3>世界交易所</h3>
+    <details class="market-note" ${state.ui?.marketNoteOpen?'open':''} ontoggle="state.ui.marketNoteOpen=this.open"><summary>說明</summary><p class="muted">目前交易所只販賣 HP 與 SP 藥水；自動練功會從持有庫存扣除，不提供免費補給。真正玩家對玩家即時交易需要後端伺服器、帳號、物品唯一 ID 與防重複驗證。</p></details>
     <div class="card-row market-row">${listings}</div>`;
 }
 
