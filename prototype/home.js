@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-972';
+const APP_VERSION = 'prototype-973';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -1197,7 +1197,7 @@ function openDailyArchive() {
         + `<div class="building-actions"><button data-action="restore-daily" data-day="${entry.day}">還原這一天</button></div></div>`;
     }).join('')
     : '<p class="muted">目前還沒有每日備份；每天按「☀️ 迎接早晨」時會自動存一份。</p>';
-  openModal(`<h2>每日存檔備份</h2><p class="muted">每天跨日自動備份一份，保留最近 ${DAILY_ARCHIVE_LIMIT} 天。還原會覆蓋目前進度。真要防「清快取／換裝置」，請用「匯出存檔」把存檔碼存到瀏覽器以外。</p>${rows}<div class="unit-actions"><button data-action="export-save">匯出目前存檔</button><button data-close>關閉</button></div>`);
+  openModal(`<h2>每日存檔備份</h2><p class="muted">保留最近 ${DAILY_ARCHIVE_LIMIT} 天。還原覆蓋進度。</p>${rows}<div class="unit-actions"><button data-action="export-save">匯出目前存檔</button><button data-close>關閉</button></div>`);
 }
 
 const CLOUD_SAVE_API = 'https://game-cloud-saves.yiyu-games.workers.dev/api/save';
@@ -1244,7 +1244,7 @@ async function cloudDownload() {
 function exportSave() {
   const encoded = encodeSave();
   markExported();
-  openModal(`<h2>匯出存檔</h2><p class="muted">複製存檔碼，換裝置匯入續玩。</p><textarea id="saveExport" readonly style="width:100%;height:120px;box-sizing:border-box">${encoded}</textarea><p class="muted">雲端存檔碼至少 4 字，換裝置輸入同一組同步。</p><input id="cloudCode" placeholder="自設存檔碼" value="${(localStorage.getItem('prism-cloud-code') || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box" /><div class="unit-actions"><button data-action="cloud-upload">上傳雲端</button><button data-action="cloud-download">載入雲端</button></div><div class="unit-actions"><button data-action="copy-save">複製存檔碼</button><button data-close>關閉</button></div>`);
+  openModal(`<h2>匯出存檔</h2><p class="muted">複製存檔碼，換裝置匯入續玩。</p><textarea id="saveExport" readonly style="width:100%;height:120px;box-sizing:border-box">${encoded}</textarea><p class="muted">存檔碼至少 4 字。</p><input id="cloudCode" placeholder="自設存檔碼" value="${(localStorage.getItem('prism-cloud-code') || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box" /><div class="unit-actions"><button data-action="cloud-upload">上傳雲端</button><button data-action="cloud-download">載入雲端</button></div><div class="unit-actions"><button data-action="copy-save">複製存檔碼</button><button data-close>關閉</button></div>`);
 }
 
 function openImportSave() {
