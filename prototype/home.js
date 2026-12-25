@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-976';
+const APP_VERSION = 'prototype-977';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -4752,7 +4752,7 @@ function worldActionHintText() {
   // 補一條等級落差警示，讓玩家知道首領血量跳級了（不擋人，只是先講清楚）。
   const squadLevel = squad.length ? partyLevel() : 0;
   const levelGap = squad.length > 0 && squadLevel < zone.minLevel;
-  const ready = `${levelGap ? '⚠️' : '✅'} 可出發｜遠征 ${squad.length} 人・戰力 ${worldPower()}｜野外 15・首領 25 體力`;
+  const ready = `${levelGap ? '⚠️' : '✅'} 可出發｜ ${squad.length} 人・戰力 ${worldPower()}｜野外 15・首領 25 體力`;
   if (bossBlocker) return `${ready}｜⛔ 首領暫停`;
   const gapNote = levelGap ? `｜⚠️ 建議 Lv.${zone.minLevel}+（平均 Lv.${squadLevel}）` : '';
   return `${ready}｜首領 ${boss}${gapNote}`;
