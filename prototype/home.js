@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1040';
+const APP_VERSION = 'prototype-1041';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11222,7 +11222,7 @@ function renderHomeRewardPanel() {
   if (!reward) {
     box.innerHTML = `<div class="loot-empty">
       <strong>家園紀錄</strong>
-      <p class="log-sub">尚無紀錄</p>
+      <p class="log-sub">紀錄 ${state.log.length} 條｜家園紀錄</p>
     </div>`;
     return;
   }
@@ -11253,7 +11253,7 @@ function renderHomeRewardPanel() {
   const productionBlock = prod
     ? `<div class="loot-section"><span>本輪生產（第 ${prod.day} 天）</span><div class="loot-chips">${Object.entries(prod.resources || {}).filter(([, v]) => v > 0).map(([k, v]) => `<span class="loot-chip">${resourceText(k, v)}</span>`).join('') || '<span class="muted">本輪無產出</span>'}</div><div class="muted">${(prod.members || []).map(m => `${m.name} +${m.expGain ?? 1} EXP`).join('、') || '無指定工人'}</div></div>`
     : '';
-  box.innerHTML = `<div class="loot-title">${reward.title}</div><p class="log-sub">紀錄</p>
+  box.innerHTML = `<div class="loot-title">${reward.title}</div><p class="log-sub">紀錄 ${state.log.length} 條｜最新在前</p>
     <div class="loot-row"><span>來源</span><strong>${sourceText}</strong></div>
     ${reward.bossNote ? `<div class="loot-row boss-row"><span>首領</span><strong>${reward.bossNote}</strong></div>` : ''}
     ${reward.clearNote ? `<div class="loot-row clear-row"><span>清剿</span><strong>${reward.clearNote}</strong></div>` : ''}
