@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-946';
+const APP_VERSION = 'prototype-947';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11454,7 +11454,7 @@ function heroCard(h, opts = {}) {
     ? Object.entries(POSITIONS).map(([p, pos]) => `<button data-action="position" data-id="${h.uid}" data-position="${p}" ${h.position === p ? 'class="active"' : ''}>${pos.icon} ${pos.name}</button>`).join('')
     : '';
   const positionText = canSetPosition && h.position ? ` · ${POSITIONS[h.position].name}` : '';
-  const promoteButton = info.canPromote ? `<button data-action="promote-hero" data-id="${h.uid}" class="${promotion.ready ? '' : 'needs-material'}">晉升${info.nextName}（${promotion.ready ? `Lv.${info.nextLevel}｜轉職結晶 1/1｜${resourceEntriesText(promotion.cost, { sep: ' / ' })}` : promotion.hint}）</button>` : '';
+  const promoteButton = info.canPromote ? `<button data-action="promote-hero" data-id="${h.uid}" class="${promotion.ready ? '' : 'needs-material'}">晉升</button>` : '';
   const raceText = Object.entries(s.raceBonus || {}).map(([race, value]) => `剋${race} +${Math.round(value * 100)}%`).join('、');
   const attackLabel = attackTypeLabel(h.attackType || h.jobBase.attackType);
   const zone = currentZone();
@@ -11847,7 +11847,7 @@ function heroDetailModalHtml(h) {
     ? (promotion.ready ? '已可開啟主角分支選擇' : `待${promotion.hint}`)
     : promotionInfo.canPromote ? `下一階：${promotionInfo.nextName}｜${promotion.hint}` : '已達原型最終階段');
   const promoteButton = promotionInfo.canPromote
-    ? `<button data-action="promote-hero" data-id="${h.uid}" class="${promotion.ready ? '' : 'needs-material'}">晉升${promotionInfo.nextName}（${promotion.ready ? `Lv.${promotionInfo.nextLevel}｜轉職結晶 1/1｜${resourceEntriesText(promotion.cost, { sep: ' / ' })}` : promotion.hint}）</button>`
+    ? `<button data-action="promote-hero" data-id="${h.uid}" class="${promotion.ready ? '' : 'needs-material'}">晉升</button>`
     : '';
   const setSkillNames2 = (typeof setSkillOf === 'function' ? setSkillOf(h) : []).map(id => SET_SKILLS[id].name);
   const setText = `${equippedSetSummary(h)}${activeSetBonuses(h).length ? `｜${activeSetBonuses(h).map(b => b.desc).join('；')}` : '｜目前未啟動套裝效果'}${setSkillNames2.length ? `｜套裝技能：${setSkillNames2.join('、')}` : ''}`;
@@ -11855,7 +11855,7 @@ function heroDetailModalHtml(h) {
   const guardianRow = finalGuardianText(h) ? detailRow('守衛定位', finalGuardianText(h)) : '';
   const variantRow = h.jobBase.variants ? detailRow('技能分支', h.jobBase.variants.map(v => v.branch).join('、')) : '';
   const basicRows = [
-    detailRow('等級 / 經驗', expBarHtml(h)),
+    detailRow('等級 / 經驗', `Lv.${h.level} EXP ${h.exp||0}/${expNextThreshold(h)}`),
     // 實機 D137：主角已經 Lv.36、advanceStage=3（聖殿騎士），詳情「職業」卻寫「聖盾戰士」——
     // jobBase.name 是分支的終階名，不是目前階段名，玩家會以為已經四轉。
     detailRow('職業', (h.jobBase.stages && h.jobBase.stages.length) ? stageInfo(h).currentName : h.jobBase.name),
@@ -11876,7 +11876,6 @@ function heroDetailModalHtml(h) {
     })()),
     detailRow('星級', h.isPlayer ? '主角以轉職強化（不入召喚池）' : heroStars(h) ? `${heroStarText(h)}（${heroStars(h)}/${HERO_STAR_MAX} 星，數值 +${heroStars(h) * 8}%）` : '☆☆☆☆☆（抽到重複同職可升星）'),
     detailRow('被動定位', jobPassive(h.job).name || '一般'),
-    detailRow('定位', roleText),
     promotionRow,
     guardianRow,
     variantRow

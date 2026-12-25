@@ -4356,3 +4356,7 @@ body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
 .detail-status .ro-panel .muted,.detail-status .ro-equipment-panel .muted{display:none}
 .exp-bar{height:20px}.exp-label{font-size:12px;font-weight:700;z-index:1}
 .unit-actions{flex-wrap:wrap;gap:8px}.unit-actions button{position:static}
+
+/* v947 詳情不裁切 */
+.detail-status h2,.detail-status h3{white-space:normal;overflow:visible}
+.ro-stat-row b{white-space:normal;word-break:break-word}
