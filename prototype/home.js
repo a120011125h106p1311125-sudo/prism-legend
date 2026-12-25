@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-940';
+const APP_VERSION = 'prototype-941';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -7720,7 +7720,7 @@ function regularZoneCount() {
 function openMainEndingModal() {
   openModal(`<h2>✦ 結局：星界重綻</h2>
     <p class="muted">日蝕神凰・曜燼與天淵玄鯤・無垠先後陷落，吞噬世界的失衡裂縫終於收攏。Prism 之光重新落入晨星城，家園燈火再度點亮，倖存者終於可以在安定的星空下重整隊伍。</p>
-    <p>最終討伐獎勵：✨ 結晶 5、⛏️ 強化礦石 5、🃏 卡片碎片 10、💰 金幣 50。</p>
+    <p>最終討伐獎勵：結晶 5、強化礦石 5、卡片碎片 10、金幣 50。</p>
     <p class="muted">結局已記錄；後續仍可自由探索區域、培養同伴、挑戰精靈與首領。</p>
     <div class="unit-actions"><button data-close>繼續冒險</button></div>`);
 }
@@ -8531,7 +8531,7 @@ function buyStamina() {
   state.resources.coin -= STAMINA_PURCHASE.coin;
   state.stamina = Math.min(STAMINA_MAX, before + STAMINA_PURCHASE.stamina);
   state.staminaPurchase = { date: info.today, count: info.used + 1 };
-  addLog(`💰 用 ${STAMINA_PURCHASE.coin} 金幣換 ${state.stamina - before} 體力（今天第 ${info.used + 1}/${STAMINA_PURCHASE.dailyLimit} 次）。`);
+  addLog(`用 ${STAMINA_PURCHASE.coin} 金幣換 ${state.stamina - before} 體力（今天第 ${info.used + 1}/${STAMINA_PURCHASE.dailyLimit} 次）。`);
   afterChange();
 }
 function localDayKey(date = new Date()) {
@@ -10107,8 +10107,8 @@ function renderGacha() {
       <div class="gacha-status"><span>同伴 ${rosterCapText()}</span><span>金幣 ${Math.floor(state.resources.coin)}</span><span>體力 ${state.stamina}</span></div>
       ${(() => {
         const sp = staminaPurchaseInfo();
-        if (sp.used >= STAMINA_PURCHASE.dailyLimit) return `<p class="muted summon-gap">💰 今天的體力兌換已用完（${sp.used}/${STAMINA_PURCHASE.dailyLimit}），明天重置。</p>`;
-        return `<p class="muted summon-gap">💰 金幣換體力：${STAMINA_PURCHASE.coin} 金 → ${STAMINA_PURCHASE.stamina} 體力（今天 ${sp.used}/${STAMINA_PURCHASE.dailyLimit}）`
+        if (sp.used >= STAMINA_PURCHASE.dailyLimit) return `<p class="muted summon-gap">今天的體力兌換已用完（${sp.used}/${STAMINA_PURCHASE.dailyLimit}），明天重置。</p>`;
+        return `<p class="muted summon-gap">金幣換體力：${STAMINA_PURCHASE.coin} 金 → ${STAMINA_PURCHASE.stamina} 體力（今天 ${sp.used}/${STAMINA_PURCHASE.dailyLimit}）`
           + ` <button class="ghost small" data-action="buy-stamina" ${sp.canBuy ? '' : 'disabled'}>${sp.fullStamina ? '體力已滿' : sp.poor ? '金幣不足' : `換 ${STAMINA_PURCHASE.stamina} 體力`}</button></p>`;
       })()}
       <div class="summon-button-row">
@@ -11574,7 +11574,7 @@ function equipmentActionButtons(e) {
   const oreNeed = Number(upgrade.refineCost?.ore || 0);
   const oreHave = Number(state.resources.ore || 0);
   const refineOreNote = oreNeed > oreHave
-    ? `<p class="muted refine-ore-note">🔩 強化礦石 ${oreHave}／${oreNeed}：家園 → 製作與鍛造 → 提煉強化礦石（鐵 5／廢料 3）各 1 個，做好再回背包點「強化」</p>`
+    ? `<p class="muted refine-ore-note">強化礦石 ${oreHave}／${oreNeed}：家園 → 製作與鍛造 → 提煉強化礦石（鐵 5／廢料 3）各 1 個，做好再回背包點「強化」</p>`
     : '';
   const punchDisabled = !upgrade.punchable || !upgrade.punch.enough;
   const reforgeDisabled = !upgrade.reforge.enough;

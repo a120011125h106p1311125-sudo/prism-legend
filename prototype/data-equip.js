@@ -144,7 +144,7 @@ const SOCKET_POOL = [
 ];
 
 const RECIPES = [
-  { id: 'ore', name: '強化礦石', icon: '🔩', cost: { iron: 5, scrap: 3 }, desc: '提煉 1 個強化礦石，用於裝備強化。' },
+  { id: 'ore', name: '強化礦石', icon: '礦', cost: { iron: 5, scrap: 3 }, desc: '提煉 1 個強化礦石，用於裝備強化。' },
   { id: 'socket-pack', name: '隨機鑲嵌卡', icon: '🃏', cost: { shard: 5 }, desc: '用卡片碎片合成一張隨機鑲嵌卡。' },
   { id: 'repair-kit', name: '修理工具箱', icon: '🔧', cost: { wood: 5, stone: 3, scrap: 2 }, desc: '城牆立刻修復至滿耐久。' },
   { id: 'potion', name: '治療藥水', icon: '🧪', cost: { food: 5, dust: 2 }, desc: '治療所有受傷角色。' },
