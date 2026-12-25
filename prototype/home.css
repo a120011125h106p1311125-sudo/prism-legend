@@ -3825,9 +3825,6 @@ body.home-layout #units { border-color: rgba(154, 212, 178, 0.1); }
   position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
   font-size: 14px; line-height: 1; opacity: 0.9;
 }
-.summon-points li:nth-child(1)::before { content: '💰'; }
-.summon-points li:nth-child(2)::before { content: '♻️'; }
-.summon-points li:nth-child(3)::before { content: '🎴'; }
 .summon-points li b {
   display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 5px;
   font-size: 10px; color: #ffe6a8; background: rgba(255, 212, 84, 0.14);
