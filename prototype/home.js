@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-996';
+const APP_VERSION = 'prototype-997';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -10122,7 +10122,7 @@ function renderGacha() {
         return `<p class="muted summon-gap">距離十連還差 金幣 ${gapCoin}／體力 ${gapStam}（收入來源：守城、大世界戰鬥掉落、每日補給）。</p>`; // v895：拿掉晚數估算
       })()}
       <div class="effect-preview-row ritual-preview-panel">
-        <span class="muted">完整開卡流程測試：集結 → 撕裂 → 卡片揭示；不消耗資源、不加入隊伍、不寫入存檔。</span>
+        <span class="muted">開卡預覽</span>
         <button class="secondary rarity-common" data-action="preview-rarity" data-id="common">普通星光預覽</button>
         <button class="secondary rarity-rare" data-action="preview-rarity" data-id="rare">稀有藍光預覽</button>
         <button class="secondary rarity-holo" data-action="preview-rarity" data-id="holo">☕ 菁英奶茶光暈預覽</button>
@@ -10146,12 +10146,12 @@ function renderGacha() {
     </section>
     <section class="gacha-preview">
       <h3>✦ 傳說、神話與活動限定戰鬥 NPC 預覽</h3>
-      <p class="muted">八名傳說角色與兩名神話角色為未開放戰鬥預覽；深淵女皇為活動神話戰鬥 NPC，活動開放前無法抽取。點選卡片可查看完整角色參考圖與定位。</p>
+      <p class="muted">戰鬥預覽</p>
       <div class="preview-grid">${previewHtml}</div>
     </section>
     <section class="gacha-preview">
       <h3>✦ 活動 BOSS 預覽（尚未開放）</h3>
-      <p class="muted">暴食暴君已列入未來活動 BOSS 檔案；活動何時開啟稍後規劃，目前不會進入常駐掉落、夜戰序列或一般區域首領戰。</p>
+      <p class="muted">活動預覽</p>
       <div class="preview-grid">${eventBossHtml}</div>
     </section>`;
   applyPoolFilter();
