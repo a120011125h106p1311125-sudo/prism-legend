@@ -4360,3 +4360,6 @@ body.home-layout .battlefield{height:auto;max-height:none;align-self:start}
 /* v947 詳情不裁切 */
 .detail-status h2,.detail-status h3{white-space:normal;overflow:visible}
 .ro-stat-row b{white-space:normal;word-break:break-word}
+
+/* v948 系統長句收合 */
+.system-panel .muted,.settings-panel .muted{display:none}
