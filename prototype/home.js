@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-966';
+const APP_VERSION = 'prototype-967';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -12013,14 +12013,14 @@ function openRosterModal() {
     return `<p class="muted">${compare}${better ? '' : '（候補沒有更強的人）'}</p><div class="unit-actions"><button data-action="swap-reserve-best" ${better ? '' : 'disabled'}>🔄 用候補最強的換掉隊上最弱的</button></div>`;
   })();
   const reserveHtml = reserve.length
-    ? `<section class="bag-section"><h3>候補名單 ${reserve.length} 人（名冊 ${rosterCapText()}）</h3>${reserveSwapHtml}<p class="muted">名冊＝能收藏幾個人（兵營每級 +2 格、主角每轉一階再 +2 格、另有固定 10 格收藏位，目前 ${rosterCap()} 格）；上場＝一晚最多幾個人出戰（目前 ${fieldCap()} 人，兵營等級決定）。名冊還有多餘位子時，戰鬥型同伴可以直接召回；家園人手類（農夫、伐木者、礦工、鍛造師、藥劑師）不佔名冊，抽到直接進隊。</p><div class="card-row">${reserve.map(h => `<article class="unit-card"><div class="unit-head"><span>${h.icon || '🙂'}</span><strong>${h.name}</strong><span class="pill">${RARITIES[h.rarity]?.name || ''}</span></div><p class="muted">Lv.${h.level}・${JOBS.find(j => j.id === h.job)?.name || h.job}</p><div class="unit-actions"><button data-action="recall-reserve" data-id="${h.uid}" ${rosterHasRoomFor(h) ? '' : 'disabled'}>召回 ${h.name}${rosterHasRoomFor(h) ? '（名冊還有位子）' : `（名冊已滿 ${rosterCapText()}：先對一張戰鬥卡按「移至候補」再召回）`}</button></div></article>`).join('')}</div></section>`
+    ? `<section class="bag-section"><h3>候補名單 ${reserve.length} 人（名冊 ${rosterCapText()}）</h3>${reserveSwapHtml}<details class="roster-desc"><summary>說明</summary><p class="muted">名冊與上場上限說明</p></details><div class="card-row">${reserve.map(h => `<article class="unit-card"><div class="unit-head"><span>${h.icon || '🙂'}</span><strong>${h.name}</strong><span class="pill">${RARITIES[h.rarity]?.name || ''}</span></div><p class="muted">Lv.${h.level}・${JOBS.find(j => j.id === h.job)?.name || h.job}</p><div class="unit-actions"><button data-action="recall-reserve" data-id="${h.uid}" ${rosterHasRoomFor(h) ? '' : 'disabled'}>召回 ${h.name}${rosterHasRoomFor(h) ? '（名冊還有位子）' : `（名冊已滿 ${rosterCapText()}：先對一張戰鬥卡按「移至候補」再召回）`}</button></div></article>`).join('')}</div></section>`
     : '';
   // 全隊受傷時（例如首領波撤退）玩家要一張一張點「休息」，六個人六次；守軍直接變 0 卻沒有捷徑。
   const injuredHeroes = state.roster.filter(hero => hero.injured);
   const restAllHtml = injuredHeroes.length
     ? `<p class="muted">🩹 ${injuredHeroes.length} 名同伴受傷中：休息是免費的，休養後要重新指派「駐守防守」。</p><div class="unit-actions"><button data-action="rest-all">全部休養（${injuredHeroes.length} 人，免費）</button></div>`
     : '';
-  openModal(`<h2>同伴名單</h2><p class="muted roster-note">${worldCapNote}</p>${restAllHtml}<div class="card-row">${state.roster.map(heroCard).join('')}</div>${reserveHtml}<div class="unit-actions"><button data-close>關閉</button></div>`);
+  openModal(`<h2>同伴名單</h2><details class="roster-desc" ${state.ui?.rosterOpen?'open':''} ontoggle="state.ui.rosterOpen=this.open"><summary>說明</summary><p class="muted roster-note">${worldCapNote}</p></details>${restAllHtml}<div class="card-row">${state.roster.map(heroCard).join('')}</div>${reserveHtml}<div class="unit-actions"><button data-close>關閉</button></div>`);
   // 名單原本不在 activeModal 追蹤裡：按「休息／全部休養」後整個名單會被關掉，玩家得重新打開。
   activeModal = { view: 'roster' };
 }
