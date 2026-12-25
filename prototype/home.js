@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-954';
+const APP_VERSION = 'prototype-955';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -10100,7 +10100,7 @@ function renderGacha() {
           <li><b>重複</b>抽到重複同職轉升星（每星數值 +8%，上限 5 星）；滿星後重複才轉卡片碎片，高稀有度額外給結晶</li>
           <li><b>卡池</b>基礎／資深／稀有／菁英與里程碑支援 NPC，低機率特殊角色；傳說・史詩・神話留給活動與戰鬥預覽，主角轉職分支不入池</li>
         </ul>
-        <details class="summon-detail"><summary>完整規則與開放規劃</summary>
+        <details class="summon-detail" ${state.ui?.summonDetailOpen?'open':''} ontoggle="state.ui.summonDetailOpen=this.open"><summary>完整規則與開放規劃</summary>
           <p class="muted">召喚台會先展開星空召喚陣與星塵卡包；卡包集結完成後會化為漂浮的星靈卡片，點擊卡片才會打開揭示結果。卡池包含基礎、資深、稀有、菁英與里程碑支援家園 NPC，以及低機率特殊角色；傳說、史詩、神話與活動神話保留給未來戰鬥預覽或活動角色。主角轉職分支不進入抽取，後續依主角轉職階段或家園進度規劃對應開放。單次召喚消耗 ${SUMMON_SINGLE_COST} 金幣與 ${SUMMON_SINGLE_STAMINA} 體力；十連召喚金幣 9 折為 ${SUMMON_TEN_COST}，體力 ${SUMMON_TEN_STAMINA}。抽到重複同職會轉為該職業最高等級同伴升星（每星數值 +8%，上限 5 星）；滿星後重複才依稀有度轉成卡片碎片，高稀有度額外給結晶。</p>
         </details>
       </div>
@@ -10711,7 +10711,7 @@ function renderBattle() {
     const head = lines.slice(0, headCount).map(hintRow).join('');
     const rest = lines.slice(headCount);
     earlyNightHint.innerHTML = rest.length
-      ? `${head}<details class="hint-more"><summary>還有 ${rest.length} 條提醒</summary>${rest.map(hintRow).join('')}</details>`
+      ? `${head}<details class="hint-more" ${state.ui?.hintMoreOpen?'open':''} ontoggle="state.ui.hintMoreOpen=this.open"><summary>還有 ${rest.length} 條提醒</summary>${rest.map(hintRow).join('')}</details>`
       : head;
     earlyNightHint.classList.toggle('hidden', !lines.length);
     earlyNightHint.classList.toggle('blocked', Boolean(blocker));
