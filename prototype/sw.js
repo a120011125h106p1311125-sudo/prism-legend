@@ -1,4 +1,4 @@
-const CACHE = 'prism-home-pwa-v969';
+const CACHE = 'prism-home-pwa-v970';
 // v883：sprite／角色圖改 WebP 衍生檔並延遲載入，不再 precache 全部圖檔；
 // 首次用到時由下方 fetch handler 的 runtime cache 接手，離線也能重播已看過的圖。
 const CORE = [
