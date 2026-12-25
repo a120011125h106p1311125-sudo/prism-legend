@@ -103,8 +103,8 @@ function renderBuildings() {
   const unplacedText = unplaced.length ? `<span class="unplaced-label">未放置 ${unplaced.length} 座</span><span class="unplaced-chips">${unplaced.map(d => `<span class="unplaced-chip">${buildingIconHtml(d.id, true)}${d.name}</span>`).join('')}</span>` : '所有建設都已配置。';
   const globalRepBonus = bestReputationBonus();
   const reputationDiscountText = globalRepBonus.craftDiscount > 0
-    ? `目前配方折扣 ${Math.round(globalRepBonus.craftDiscount * 100)}%（取自全域最高區域聲望）`
-    : '目前配方無折扣；提升任一區域聲望可降低製作成本。';
+    ? `配方折扣 ${Math.round(globalRepBonus.craftDiscount * 100)}%`
+    : '配方折扣 0%';
   workshop += `<div class="stat-line muted">${reputationDiscountText}</div>`;
 
   RECIPES.forEach(recipe => {
@@ -113,9 +113,7 @@ function renderBuildings() {
     const costText = resourceEntriesText(recipeState.cost, { sep: ' / ' });
     workshop += `<div class="building-card">
       <div class="building-head"><strong>${recipe.icon} ${recipe.name}</strong><span class="building-meta">${costText}</span></div>
-      <div class="muted">${recipe.desc}</div>
-      <div class="muted">${preview.text}</div>
-      <div class="muted">材料狀態：${recipeState.hint}</div>
+      <details class="building-desc" ${state.ui?.buildingOpen?.[recipe.id]?'open':''} ontoggle="state.ui.buildingOpen=state.ui.buildingOpen||{};state.ui.buildingOpen['${recipe.id}']=this.open"><summary>說明</summary><div class="muted">${recipe.desc}</div><div class="muted">${preview.text}</div><div class="muted">材料：${recipeState.hint}</div></details>
       <div class="building-actions"><button data-action="craft" data-id="${recipe.id}" ${recipeState.enough ? '' : 'disabled'}>製作｜${recipeState.hint}</button>`
         + ` <button data-action="craft-batch" data-id="${recipe.id}" ${recipeState.enough ? '' : 'disabled'}>×5 一鍵加工</button></div>
     </div>`;
@@ -132,9 +130,7 @@ function renderBuildings() {
     const statusText = locked ? '尚未解鎖' : recipeState.hint;
     workshop += `<div class="building-card">
       <div class="building-head"><strong>${recipe.icon} ${recipe.name}</strong><span class="building-meta">${locked ? '未解鎖' : costText}</span></div>
-      <div class="muted">${recipe.desc}${locked ? '（擊退 5 波怪物後解鎖）' : ''}</div>
-      <div class="muted">${preview.text}</div>
-      <div class="muted">材料狀態：${statusText}</div>
+      <details class="building-desc" ${state.ui?.buildingOpen?.[recipe.id]?'open':''} ontoggle="state.ui.buildingOpen=state.ui.buildingOpen||{};state.ui.buildingOpen['${recipe.id}']=this.open"><summary>說明</summary><div class="muted">${recipe.desc}${locked ? '（擊退 5 波怪物後解鎖）' : ''}</div><div class="muted">${preview.text}</div><div class="muted">材料：${statusText}</div></details>
       <div class="building-actions"><button data-action="craft" data-id="${recipe.id}" ${disabled ? 'disabled' : ''}>${locked ? '尚未解鎖' : `鍛造｜${recipeState.hint}`}</button></div>
     </div>`;
   });
@@ -155,9 +151,7 @@ function renderBuildings() {
     const status = claimed ? '已完成' : !unlocked ? `未解鎖：先完成「${prev?.name || ''}」` : done ? '可領取' : '進行中';
     quest += `<div class="building-card quest-card${unlocked ? '' : ' locked'}${guideStep ? ' guide-quest' : ''}">
       <div class="building-head"><strong>${milestone.icon} ${milestone.name}</strong><span class="building-meta">${status}${progressText ? `｜${progressText}` : ''}</span></div>
-      <div class="muted">${milestone.desc}</div>
-      <div class="quest-hint">${milestone.hint || ''}</div>
-      ${guideStep ? `<div class="guide-step">${guideStep}</div>` : ''}
+      <details class="building-desc" ${state.ui?.buildingOpen?.[milestone.id]?'open':''} ontoggle="state.ui.buildingOpen=state.ui.buildingOpen||{};state.ui.buildingOpen['${milestone.id}']=this.open"><summary>說明</summary><div class="muted">${milestone.desc}</div><div class="quest-hint">${milestone.hint || ''}</div>${guideStep ? `<div class="guide-step">${guideStep}</div>` : ''}</details>
       <div class="muted">獎勵：${[rewardText, grantText].filter(Boolean).join('、')}</div>
       <div class="building-actions"><button data-action="claim-milestone" data-id="${milestone.id}" ${claimed || !done ? 'disabled' : ''}>${claimed ? '已領取' : !unlocked ? '等待前一任務' : done ? '領取獎勵' : '未達成'}</button></div>
     </div>`;
