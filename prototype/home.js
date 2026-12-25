@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-992';
+const APP_VERSION = 'prototype-993';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11795,7 +11795,6 @@ function cardDetailHtml(c) {
     detailRow('鎖定狀態', c.locked ? '已鎖定' : '未鎖定'),
     detailRow('效果強化', `+${Math.round((c.level - 1) * 25)}%`),
     detailRow('升級材料', upgrade.hint),
-    detailRow('卡片效果', c.desc),
     detailRow('重量', '0')
   ].join('');
   return `<div class="ro-card-window">
