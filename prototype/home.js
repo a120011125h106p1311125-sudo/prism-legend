@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-935';
+const APP_VERSION = 'prototype-936';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -12119,7 +12119,7 @@ document.addEventListener('click', (ev) => {
   }
   if (action === 'open-starter') return openStarterDraft();
   if (action === 'starter-pick') return starterPick(id);
-  if (action === 'toggle-records') { // v935：戰鬥/家園獎勵紀錄預設收合，按鈕切換展開
+  if (action === 'toggle-records') { // v936：戰鬥/家園獎勵紀錄預設收合，按鈕切換展開
     const el = document.getElementById(btn.dataset.target);
     if (el) {
       const open = el.classList.toggle('records-open');
@@ -13214,7 +13214,7 @@ if (
   };
 }
 
-// v935 怪物預覽入口（?preview=monsters，不影響正式玩法）
+// v936 怪物預覽入口（?preview=monsters，不影響正式玩法）
 if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('preview') === 'monsters') {
   window.addEventListener('load', () => {
     const names = [['frost-yeti','霜原雪怪'],['bog-wisp','沼靈鬼火'],['mud-lizard','軟泥蜥蜴'],['cave-crawler','洞窟蛛獸']];
