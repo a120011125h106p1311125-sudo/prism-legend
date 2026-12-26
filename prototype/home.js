@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1053';
+const APP_VERSION = 'prototype-1054';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11357,7 +11357,7 @@ function advancementHtml(h) {
 }
 
 function renderSkillBook() {
-  const rows = state.roster.filter(h => h.jobBase.skill || h.jobBase.variants).map(h => {
+  const rows = state.roster.map(h => {
     const s = heroStats(h);
     const promotion = promotionState(h);
     const info = promotion.info;
@@ -11373,7 +11373,7 @@ function renderSkillBook() {
     const promoteText = info.canPromote ? `｜下一階：${info.nextName}（Lv.${info.nextLevel}｜結晶 ${material}/1｜${resourceEntriesText(promotion.cost, { sep: ' / ' })}｜${promotion.hint}）` : '｜已滿階';
     return `<div class="item-card">
       <div class="item-top"><strong>${h.icon} ${h.name}</strong><span class="muted">${h.jobBase.line || '生活生產系'}｜進階 ${info.stage + 1}/5</span></div>
-      <div class="muted skill-stats">戰力 ${combatPower(h)}｜血 ${s.hp}｜攻 ${s.atk}｜防 ${s.def}｜治療 ${s.heal}${info.canPromote?'':'｜已滿階'}</div>
+      <div class="muted skill-stats">戰力 ${combatPower(h)}｜血 ${s.hp}｜攻 ${s.atk}｜防 ${s.def}｜治療 ${s.heal}</div>
       ${expBarHtml(h)}
       <p class="skill-goal">技能：${h.jobBase.skill ? `${h.jobBase.skill.name}｜${h.jobBase.skill.desc}` : '無主動技能'}</p><details class="skill-desc" ${state.ui?.skillOpen?.[h.uid]?'open':''} ontoggle="state.ui.skillOpen=state.ui.skillOpen||{};state.ui.skillOpen['${h.uid}']=this.open"><summary>說明</summary>
       <div class="muted">進階路線：${chain}</div>
