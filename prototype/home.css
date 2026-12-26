@@ -4454,3 +4454,6 @@ body.home-layout .log.records-open,body.home-layout .loot-report.records-open{di
 .equip-desc:not([open]) .ro-equip-info,.equip-desc:not([open]) .ro-equip-desc{display:none}
 
 .card-desc:not([open]) .ro-equip-info{display:none}
+
+.hero-desc:not([open]) .ro-status-grid{display:none}
+.hero-sub{display:block}

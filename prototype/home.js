@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1044';
+const APP_VERSION = 'prototype-1045';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11890,11 +11890,11 @@ function heroDetailModalHtml(h) {
     // v895：套裝共鳴只留下方完整面板，戰鬥數值區不再重複摘要列。
   ].join('');
   return `<div class="detail-status">
-    <p class="hero-sub">角色詳情｜Lv.${h.level}</p><div class="modal-hero rarity-${h.rarity} rarity-border-${h.rarity}">${avatarHtml(h.job, h.rarity)}<div><h2>${h.name}</h2></div></div>
-    <div class="ro-status-grid">
+    <p class="hero-sub">${h.name}｜Lv.${h.level}｜HP ${s.hp}｜攻擊 ${s.atk}</p><div class="modal-hero rarity-${h.rarity} rarity-border-${h.rarity}">${avatarHtml(h.job, h.rarity)}<div><h2>${h.name}</h2></div></div>
+    <details class="hero-desc"><summary>說明</summary><div class="ro-status-grid">
       <section class="ro-panel"><h3>基礎資料</h3>${basicRows}</section>
       <section class="ro-panel"><h3>戰鬥數值</h3>${combatRows}</section>
-    </div>
+    </div></details>
     <section class="ro-equipment-panel"><h3>裝備與卡片</h3>${equipmentSlotsHtml(h)}</section>
     ${heroSetPanelHtml(h)}
     ${advancementHtml(h)}
