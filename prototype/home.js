@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1070';
+const APP_VERSION = 'prototype-1071';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -10709,7 +10709,7 @@ function renderBattle() {
     const head = lines.slice(0, headCount).map(hintRow).join('');
     const rest = lines.slice(headCount);
     earlyNightHint.innerHTML = rest.length
-      ? `<p class="hint-sub">提醒 ${lines.length} 條｜第 ${state.day} 天</p>${head}<details class="hint-more" ${state.ui?.hintMoreOpen?'open':''} ontoggle="state.ui.hintMoreOpen=this.open"><summary>提醒 ${rest.length}｜任務／備份</summary>${rest.map(hintRow).join('')}</details>`
+      ? `<p class="hint-sub">提醒 ${lines.length} 條｜第 ${state.day} 天</p>${head}<details class="hint-more" ${state.ui?.hintMoreOpen?'open':''} ontoggle="state.ui.hintMoreOpen=this.open"><summary>還有 ${rest.length} 條｜共 ${lines.length} 條</summary>${rest.map(hintRow).join('')}</details>`
       : `<p class="hint-sub">提醒 ${lines.length} 條｜第 ${state.day} 天</p>${head}`;
     earlyNightHint.classList.toggle('hidden', !lines.length);
     earlyNightHint.classList.toggle('blocked', Boolean(blocker));
@@ -11578,17 +11578,17 @@ function equipmentActionButtons(e) {
   return `
       <button data-action="equip" data-id="${e.uid}" ${equipDisabled ? 'disabled' : ''}>${equipLabel}</button>
       <button data-action="socket-ui" data-id="${e.uid}">鑲嵌卡片</button>
-      <button data-action="punch-socket" data-id="${e.uid}" ${punchDisabled ? 'disabled' : ''}>${upgrade.punchable ? `打孔 ${Math.round(punchChance(e) * 100)}%` : '孔位已滿'}</button>
-      <button data-action="refine-equipment" data-id="${e.uid}" ${refineDisabled ? 'disabled' : ''}>強化</button>
-      <button data-action="reforge-equipment" data-id="${e.uid}" ${reforgeDisabled ? 'disabled' : ''}>重鑄</button>
+      <button data-action="punch-socket" data-id="${e.uid}" ${punchDisabled ? 'disabled' : ''}>${upgrade.punchable ? (punchDisabled ? `打孔｜${upgrade.punch.hint}` : `打孔 ${Math.round(punchChance(e) * 100)}%`) : '孔位已滿'}</button>
+      <button data-action="refine-equipment" data-id="${e.uid}" ${refineDisabled ? 'disabled' : ''}>${refineDisabled ? `強化｜${upgrade.refine.hint}` : '強化'}</button>
+      <button data-action="reforge-equipment" data-id="${e.uid}" ${reforgeDisabled ? 'disabled' : ''}>${reforgeDisabled ? `重鑄｜${upgrade.reforge.hint}` : '重鑄'}</button>
       ${e.set && EQUIP_SETS[e.set] ? `<div class="set-reforge"><div class="muted">套裝洗練</div>`
         + Object.entries(SET_REFORGE).map(([key, plan]) => {
           const st = resourceCostState(plan.cost);
           return `<button data-action="reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="${st.hint}">${plan.name}</button>`;
         }).join('') + `</div>` : ''}
-      <button data-action="upgrade-equipment" data-id="${e.uid}" ${upgradeDisabled ? 'disabled' : ''}>升階</button>
+      <button data-action="upgrade-equipment" data-id="${e.uid}" ${upgradeDisabled ? 'disabled' : ''}>${upgradeDisabled ? `升階｜${owner ? '已裝備中' : e.locked ? '已鎖定' : !upgrade.nextQuality ? '已滿階' : dupCount === 0 ? '缺同名裝備' : upgrade.upgrade.hint}` : '升階'}</button>
       <button data-action="lock-equipment" data-id="${e.uid}">${e.locked ? '🔓 解鎖裝備' : '🔒 鎖定裝備'}</button>
-      <button data-action="decompose-equipment" data-id="${e.uid}" ${owner || e.locked ? 'disabled' : ''}>分解換材料</button>${refineOreNote}`;
+      <button data-action="decompose-equipment" data-id="${e.uid}" ${owner || e.locked ? 'disabled' : ''}>${owner ? '分解｜已裝備中' : e.locked ? '分解｜已鎖定' : '分解換材料'}</button>${refineOreNote}`;
 }
 
 function equipmentCard(e) {

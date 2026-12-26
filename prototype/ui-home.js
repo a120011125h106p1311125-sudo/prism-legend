@@ -44,8 +44,8 @@ function renderBuildings() {
       const def = BUILDINGS[id];
       const plot = state.buildings[id].plot;
       return plot
-        ? `<span class="pb-chip" title="${def.name} Lv.${state.buildings[id].level}（${plotLabel(plot)}）"><i>${buildingIconHtml(id)}</i><b>Lv.${state.buildings[id].level}</b></span>`
-        : `<span class="pb-chip is-unplaced" title="${def.name}：還沒放上空地，不產出"><i>${buildingIconHtml(id)}</i><b>未放置</b></span>`;
+        ? `<span class="pb-chip" title="${def.name} Lv.${state.buildings[id].level}（${plotLabel(plot)}）"><i>${buildingIconHtml(id)}</i><b>${def.name} Lv.${state.buildings[id].level}</b></span>`
+        : `<span class="pb-chip is-unplaced" title="${def.name}：還沒放上空地，不產出"><i>${buildingIconHtml(id)}</i><b>${def.name} 未放置</b></span>`;
     }).join('');
     const costChips = Object.entries(plan.spend || {}).map(([key, value]) => {
       const have = state.resources[key] || 0;
