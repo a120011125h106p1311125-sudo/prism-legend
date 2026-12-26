@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1057';
+const APP_VERSION = 'prototype-1058';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -12690,7 +12690,7 @@ document.addEventListener('click', (ev) => {
     const cloudPanel = `
       <div class="admin-panel">
         <div class="admin-badge">雲端存檔</div>
-        <p class="muted">自設一組存檔碼（至少 4 字），換裝置輸入同一組即可同步。碼只送雜湊。</p>
+        <p class="system-sub">存檔碼至少 4 字｜換裝置同步</p><details class="system-desc"><summary>說明</summary><p class="muted">自設一組存檔碼，換裝置輸入同一組即可同步。碼只送雜湊。</p></details>
         <input id="cloudCode" placeholder="自設存檔碼" value="${(localStorage.getItem('prism-cloud-code') || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box" />
         <button data-action="cloud-upload">上傳雲端存檔</button>
         <button data-action="cloud-restore">從雲端還原</button><button data-action="leaderboard-submit">送出排行榜成績</button><button data-action="export-balance">匯出平衡數據</button>
@@ -12708,7 +12708,7 @@ document.addEventListener('click', (ev) => {
       </div>` : `
       <div class="admin-panel">
         <button data-action="admin-login">管理員登入（本機除錯）</button>
-        <p class="muted">僅供本機原型測試；不會建立雲端帳號、後端權限或伺服器存檔。</p>
+        <details class="system-desc"><summary>說明</summary><p class="muted">僅供本機原型測試；不會建立雲端帳號、後端權限或伺服器存檔。</p></details>
       </div>`;
     const soundLabel = state.settings.soundMuted ? '背景音樂與音效：靜音' : '背景音樂與音效：開啟';
     return openModal(`<h2>系統</h2><div class="system-menu-list"><button data-action="save">手動存檔</button><button data-action="title-volume">${soundLabel}</button><button data-action="update-app">一鍵更新</button><button data-action="export-save">匯出存檔</button><button data-action="import-save">匯入存檔</button><button data-action="open-daily-archive">每日存檔備份</button><button data-action="toggle-daily-download">每日自動下載存檔檔：${state.ui?.dailyAutoDownload === false ? '關' : '開'}</button><button data-action="reset" class="danger">重開存檔</button></div>${cloudPanel}${adminPanel}<div class="unit-actions"><button data-close>關閉</button></div>`);
