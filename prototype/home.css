@@ -4460,3 +4460,5 @@ body.home-layout .log.records-open,body.home-layout .loot-report.records-open{di
 .hero-sub{display:block}
 
 .hint-more[open]{gap:6px}.hint-more[open]>summary{margin-bottom:2px}.hint-more .hint-row{width:100%;box-sizing:border-box}
+
+.set-row{gap:4px}.set-name,.set-tier,.set-skill{display:block;line-height:1.55}.set-name em{display:block;margin-top:1px}.hero-set-tiers li{line-height:1.55;margin:2px 0}

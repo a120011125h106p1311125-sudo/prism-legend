@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1077';
+const APP_VERSION = 'prototype-1078';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -7146,10 +7146,10 @@ function settleWorld(win) {
     w.report = eventBoss
       ? `遠征小隊擊退活動首領 ${eventBoss.name}，已帶回試戰獎勵。`
       : w.isBoss
-        ? `首領討伐成功：擊退 ${bossName}（Lv.${zone.bossLevel || zone.level}）！收穫 ${lootText}${loot.bonuses.length ? `｜${loot.bonuses.join('、')}` : ''}`
+        ? `首領討伐成功：擊退 ${bossName}（${zone.bossLevel ? `Lv.${zone.bossLevel}` : zone.level}）！收穫 ${lootText}${loot.bonuses.length ? `｜${loot.bonuses.join('、')}` : ''}`
         : `遠征小隊擊退${zone.name}的野外怪物，已帶回區域材料。`;
     w.cooldown = 4;
-    addLog(w.isBoss ? `區域首領討伐成功：${zone.name} ${bossName}（Lv.${zone.bossLevel || zone.level}），區域收穫 ${lootText}，小隊 EXP +${expGain}。` : `大世界遭遇戰勝利：${zoneName}，區域收穫 ${lootText}，小隊 EXP +${expGain}。`);
+    addLog(w.isBoss ? `區域首領討伐成功：${zone.name} ${bossName}（${zone.bossLevel ? `Lv.${zone.bossLevel}` : zone.level}），區域收穫 ${lootText}，小隊 EXP +${expGain}。` : `大世界遭遇戰勝利：${zoneName}，區域收穫 ${lootText}，小隊 EXP +${expGain}。`);
   } else {
     state.stats.worldDefeats += 1;
     w.defenders.filter(d => d.dead).forEach(d => {
@@ -7173,7 +7173,7 @@ function settleWorld(win) {
       })
     };
     w.report = w.isBoss
-      ? `首領戰失利：${zone.boss?.name || zoneName}（Lv.${zone.bossLevel || zone.level}）仍據守 ${zone.name}，小隊撤回家園休養。`
+      ? `首領戰失利：${zone.boss?.name || zoneName}（${zone.bossLevel ? `Lv.${zone.bossLevel}` : zone.level}）仍據守 ${zone.name}，小隊撤回家園休養。`
       : '遠征小隊撤退，受傷角色需要治療。';
     w.cooldown = 6;
     addLog(w.isBoss ? `區域首領討伐失敗：${zone.name} ${zone.boss?.name || zoneName} 未擊破，小隊撤回家園。` : '大世界遭遇戰失敗，小隊撤回家園休養。');
