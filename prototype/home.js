@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1079';
+const APP_VERSION = 'prototype-1080';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11305,7 +11305,7 @@ function renderWorldLootPanel() {
   ];
   const reportBlock = reportHtml(loot.report || state.world?.combatReport || {});
   box.innerHTML = `<div class="loot-title">${loot.win ? '✦ 本次收穫紀錄' : '✧ 撤退紀錄'}</div>
-    <div class="loot-row"><span>區域</span><strong>${loot.zoneName} Lv.${loot.zoneLevel}</strong></div>
+    <div class="loot-row"><span>區域</span><strong>${loot.zoneName} ${String(loot.zoneLevel).startsWith('Lv.') ? loot.zoneLevel : `Lv.${loot.zoneLevel}`}</strong></div>
     <div class="loot-row"><span>目標</span><strong>${loot.target}</strong></div>
     <div class="loot-row"><span>消耗</span><strong>體力 ${loot.staminaCost || '—'}</strong></div>
     <div class="loot-row"><span>支援</span><strong>${supportText}</strong></div>
@@ -11598,7 +11598,7 @@ function equipmentCard(e) {
   const filled = e.slots.filter(Boolean).length;
   const setInfo = e.set && EQUIP_SETS[e.set] ? EQUIP_SETS[e.set] : null;
   const setName = setInfo ? setInfo.name : '無套裝';
-  const setBonusText = setInfo ? Object.entries(setInfo.bonus || {}).map(([tier,bonus]) => `${tier} 件｜${bonus.desc.replace(/^\d+ 件：/,'').split('、').join('｜')}`).join('；') : '';
+  const setBonusText = setInfo ? Object.entries(setInfo.bonus || {}).map(([tier,bonus]) => `${tier} 件｜${bonus.desc.replace(/^\d+ 件：/,'').split('、').join('<br>')}`).join('<br>') : '';
   const qualityName = EQUIP_QUALITY[e.quality]?.name || e.quality;
   const compareHero = heroById(state.selectedHero);
   const currentSlot = compareHero && !owner ? state.equipment.find(x => x.boundHero === compareHero.uid && x.slot === e.slot && x.uid !== e.uid) : null;
@@ -11622,7 +11622,7 @@ function equipmentDetailHtml(e) {
   const slotMeta = EQUIP_SLOTS.find(slot => slot.id === e.slot) || { id: e.slot, name: slotName(e.slot), icon: '物' };
   const setInfo = e.set && EQUIP_SETS[e.set] ? EQUIP_SETS[e.set] : null;
   const setName = setInfo ? setInfo.name : '無套裝';
-  const setBonusText = setInfo ? Object.entries(setInfo.bonus || {}).map(([tier,bonus]) => `${tier} 件｜${bonus.desc.replace(/^\d+ 件：/,'').split('、').join('｜')}`).join('；') : '';
+  const setBonusText = setInfo ? Object.entries(setInfo.bonus || {}).map(([tier,bonus]) => `${tier} 件｜${bonus.desc.replace(/^\d+ 件：/,'').split('、').join('<br>')}`).join('<br>') : '';
   const qualityName = EQUIP_QUALITY[e.quality]?.name || e.quality;
   const upgrade = equipmentUpgradeState(e);
   const recommendation = equipmentRecommendation(e);
