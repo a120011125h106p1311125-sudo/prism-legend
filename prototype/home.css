@@ -4480,6 +4480,6 @@ body.home-layout .log.records-open,body.home-layout .loot-report.records-open{di
 @media (max-width:720px){.res-group,.res-group-row,.page-tabs{flex-wrap:wrap!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important}.resource{flex:0 1 auto!important}}
 @media (max-width:720px){.page-tabs{width:auto!important;max-width:calc(100vw - 28px)!important}}
 
-.bottom-nav{display:none}
+body{padding-bottom:64px}.bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:999;background:#111827;padding:8px;gap:6px}.bottom-nav button{flex:1}details:not([open])>.group-grid{display:none!important}
 .quick-shortcuts{display:none}
 @media(max-width:720px){body{padding-bottom:64px}.bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:999;background:#111827;padding:8px;gap:6px}.bottom-nav button{flex:1}.quick-shortcuts{display:flex;position:sticky;top:0;z-index:998;gap:6px;padding:6px;background:#111827}.quick-shortcuts button{flex:1}}
