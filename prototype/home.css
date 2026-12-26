@@ -4452,3 +4452,5 @@ body.home-layout .log.records-open,body.home-layout .loot-report.records-open{di
 .codex-count{display:block}
 
 .equip-desc:not([open]) .ro-equip-info,.equip-desc:not([open]) .ro-equip-desc{display:none}
+
+.card-desc:not([open]) .ro-equip-info{display:none}
