@@ -252,10 +252,10 @@ function openBuildingModal(buildingId) {
     ? `${busyNote}<label class="muted">指派工作者（主角或同伴）<select data-action="assign-building" data-building="${def.id}">${options}</select></label>`
     : '';
   openModal(`<h2>${buildingIconHtml(def.id)} ${def.name}</h2>
-    <p class="building-goal">${def.name}｜${buildingFunctionText(def.id)}｜${meta}</p><details class="building-desc"><summary>說明</summary><div class="muted">預覽：${preview.text}</div></details>
+    <p class="building-goal">${def.name}｜${buildingFunctionText(def.id)}｜${meta}｜升級｜${resourceEntriesText(upgrade.cost, { sep: ' / ' })}｜${upgrade.hint}</p><details class="building-desc"><summary>說明</summary><div class="muted">預覽：${preview.text}</div></details>
     ${workerSelect}
     <div class="unit-actions">
-      <button data-action="${upgradeAction}" data-id="${def.id}" ${upgradeDisabled}>升級｜${resourceEntriesText(upgrade.cost, { sep: ' / ' })}｜${upgrade.hint}</button>
+      <button data-action="${upgradeAction}" data-id="${def.id}" ${upgradeDisabled}>升級</button>
       <button data-action="move-building" data-id="${def.id}">移動位置</button>
       <button data-close>關閉</button>
     </div>`);

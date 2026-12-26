@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1064';
+const APP_VERSION = 'prototype-1065';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -188,7 +188,7 @@ function bootState() {
   // 卻完全沒有說明，只覺得「進度不見了」。真的全新開局時補一條提示，指向每日自動下載的備份檔。
   if (state.day <= 1 && !(state.stats && state.stats.wins) && !state.starterCapBonus) {
     state.log = Array.isArray(state.log) ? state.log : [];
-    const warn = '這是全新存檔。如果先前已經玩到後面的天數卻突然回到第 1 天，代表瀏覽器把本機存檔清掉了：用 ⚙️ 系統選單 →「匯入存檔」，選每天自動下載的 prism-save-dayN.json 就能還原進度。';
+    const warn = '全新存檔：若進度回到第 1 天，用系統選單匯入 prism-save-dayN.json 還原。';
     if (!state.log.includes(warn)) state.log.unshift(warn);
   }
   repairMilestoneGrants();
@@ -10770,9 +10770,9 @@ function renderBattle() {
   if (worldUnits) worldUnits.className = `units world-scene big-world`;
   renderUnits();
   const homeLog = document.getElementById('log');
-  if (homeLog) homeLog.innerHTML = state.log.slice(0, 5).map(l => `<div>• ${l.length>60?l.slice(0,60)+'…':l}</div>`).join('');
+  if (homeLog) homeLog.innerHTML = state.log.slice(0, 5).map(l => `<div>• ${l}</div>`).join('');
   const worldLog = document.getElementById('worldLog');
-  if (worldLog) worldLog.innerHTML = state.log.slice(0, 10).map(l => `<div>• ${l.length>60?l.slice(0,60)+'…':l}</div>`).join('');
+  if (worldLog) worldLog.innerHTML = state.log.slice(0, 10).map(l => `<div>• ${l}</div>`).join('');
 }
 
 function renderUnits() {
