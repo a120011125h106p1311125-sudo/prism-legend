@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1045';
+const APP_VERSION = 'prototype-1046';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -1197,7 +1197,7 @@ function openDailyArchive() {
         + `<div class="building-actions"><button data-action="restore-daily" data-day="${entry.day}">還原這一天</button></div></div>`;
     }).join('')
     : '<p class="muted">尚無備份</p>';
-  openModal(`<h2>每日存檔備份</h2><p class="system-sub">系統選單｜最近 ${DAILY_ARCHIVE_LIMIT} 天</p>${rows}<div class="unit-actions"><button data-action="export-save">匯出目前存檔</button><button data-close>關閉</button></div>`);
+  openModal(`<h2>每日存檔備份</h2><p class="system-sub">備份 ${list.length} 份｜最近 ${DAILY_ARCHIVE_LIMIT} 天｜第 ${state.day} 天</p><details class="system-desc"><summary>說明</summary><p class="muted">還原會覆蓋之後進度</p></details>${rows}<div class="unit-actions"><button data-action="export-save">匯出目前存檔</button><button data-close>關閉</button></div>`);
 }
 
 const CLOUD_SAVE_API = 'https://game-cloud-saves.yiyu-games.workers.dev/api/save';
