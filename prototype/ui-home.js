@@ -63,7 +63,7 @@ function renderBuildings() {
       ? `<div class="batch-place">`
         + `<button class="small place-btn ${placeEnough ? 'ready' : 'is-short'}" data-action="place-production-set">${buildingIconHtml('farm', true)} 一鍵鋪設生產建築 ${todo.length} 座</button>`
         + `<div class="batch-cost"><span class="cost-label">鋪設花費</span><span class="cost-chips">${placeChips}</span></div>`
-        + `<div class="cost-hint building-sub">尚無生產建築</div><details class="building-desc"><summary>說明</summary><div class="muted">未放置的建築不產出，也不能升級：先鋪到空地，再派同伴上班。</div></details>`
+        + `<div class="cost-hint building-sub">已放置 ${productionBuildingIds().filter(id=>state.buildings[id].plot).length} 座｜待鋪設 ${todo.length} 座</div><details class="building-desc"><summary>說明</summary><div class="muted">未放置的建築不產出，也不能升級：先鋪到空地，再派同伴上班。</div></details>`
         + `</div>`
       : '';
     batchBar.innerHTML = `<div class="batch-head"><span class="batch-levels">生產建築</span><span class="pb-chips">${levelChips}</span></div>`
@@ -165,7 +165,7 @@ function renderBuildings() {
     </section>
     <section class="home-group">
       <h3>${buildingIconHtml('farm', true)} 我的家園配置</h3>
-      <div class="panel-note unplaced-note"><span class="building-sub">尚無生產建築</span>${unplacedText}</div>
+      <div class="panel-note unplaced-note"><span class="building-sub">已放置 ${Object.values(state.buildings).filter(b=>b.plot).length} 座</span>${unplacedText}</div>
       <div class="home-grid">${homeGrid}</div>
     </section>
     <details class="home-group home-craft" ${state.ui.homeCraftOpen ? 'open' : ''}>
