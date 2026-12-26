@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1085';
+const APP_VERSION = 'prototype-1086';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -463,7 +463,7 @@ function normalizeState(s) {
   s.ui = s.ui && typeof s.ui === 'object' && !Array.isArray(s.ui) ? s.ui : {};
   const allowedUiKeys = new Set(['homeCraftOpen', 'homeQuestOpen', 'bagEquipFilter', 'bagCardFilter', 'dailyAutoDownload']);
   Object.keys(s.ui).forEach(key => { if (!allowedUiKeys.has(key)) delete s.ui[key]; });
-  s.ui.homeCraftOpen = Boolean(s.ui.homeCraftOpen);
+  s.ui.homeCraftOpen = false;
   s.ui.homeQuestOpen = Boolean(s.ui.homeQuestOpen);
   s.ui.bagEquipFilter = ['all', 'equipped', 'locked', 'loose'].includes(s.ui.bagEquipFilter) ? s.ui.bagEquipFilter : 'all';
   s.ui.bagCardFilter = ['all', 'bound', 'loose'].includes(s.ui.bagCardFilter) ? s.ui.bagCardFilter : 'all';
@@ -12915,7 +12915,7 @@ document.addEventListener('click', (ev) => {
   if (action === 'open-daily-archive') return openDailyArchive();
   // 首頁「看任務面板」：把兩個 <details> 打開並捲到任務區，否則玩家得自己在家園裡找。
   if (action === 'open-milestones') {
-    state.ui.homeCraftOpen = true;
+    state.ui.homeCraftOpen = false;
     state.ui.homeQuestOpen = true;
     state.page = 'home';
     closeModal();

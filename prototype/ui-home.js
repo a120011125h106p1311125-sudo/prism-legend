@@ -168,7 +168,7 @@ function renderBuildings() {
       <div class="panel-note unplaced-note"><span class="building-sub">已放置 ${Object.values(state.buildings).filter(b=>b.plot).length} 座</span>${unplacedText}</div>
       <div class="home-grid">${homeGrid}</div>
     </section>
-    <details class="home-group home-craft" ${state.ui.homeCraftOpen ? 'open' : ''}>
+    <details class="home-group home-craft">
       <summary>⚒️ 製作與鍛造</summary>
       <div class="group-grid">${workshop}</div>
     </details>
