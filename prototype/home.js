@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1078';
+const APP_VERSION = 'prototype-1079';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -2225,7 +2225,7 @@ function heroSetPanelHtml(hero) {
     const tiers = Object.keys(set.bonus).map(Number).sort((a, b) => a - b);
     const tierRows = tiers.map(tier => {
       const active = count >= tier;
-      return `<li class="${active ? 'is-active' : ''}">${active ? '✅' : '⬜'} ${tier} 件｜${set.bonus[tier].desc.replace(/^\d+ 件：/,'').split('、').join('｜')}${active ? '' : `（還差 ${tier - count} 件）`}</li>`;
+      return `<li class="${active ? 'is-active' : ''}">${active ? '✅' : '⬜'} ${tier} 件｜${set.bonus[tier].desc.replace(/^\d+ 件：/,'').split('、').map(x=>`<span class="set-bonus-part">${x}</span>`).join('')}${active ? '' : `（還差 ${tier - count} 件）`}</li>`;
     }).join('');
     const pieceRows = set.pieces.map(templateId => {
       const template = EQUIPMENT_POOL.find(e => e.id === templateId);
@@ -10269,7 +10269,7 @@ function setCollectionHtml() {
     const skillLine = skill
       ? `<span class="set-skill">套裝技能 ${skillNeed} 件｜${skill.name}｜${skill.desc}</span>`
       : '';
-    const tierLines = tiers.map(tier => `<span class="set-tier${equippedCount >= tier ? ' is-active' : ''}">${equippedCount >= tier ? '✅' : '⬜'} ${tier} 件｜${set.bonus[tier].desc.replace(/^\d+ 件：/,'').split('、').join('｜')}</span>`).join('');
+    const tierLines = tiers.map(tier => `<span class="set-tier${equippedCount >= tier ? ' is-active' : ''}">${equippedCount >= tier ? '✅' : '⬜'} ${tier} 件｜${set.bonus[tier].desc.replace(/^\d+ 件：/,'').split('、').map(x=>`<span class="set-bonus-part">${x}</span>`).join('')}</span>`).join('');
     const pieceLines = set.pieces.map(templateId => {
       const template = EQUIPMENT_POOL.find(e => e.id === templateId);
       const has = ownedTemplates.has(templateId);
@@ -10771,9 +10771,9 @@ function renderBattle() {
   if (worldUnits) worldUnits.className = `units world-scene big-world`;
   renderUnits();
   const homeLog = document.getElementById('log');
-  if (homeLog) homeLog.innerHTML = state.log.slice(0, 5).map(l => `<div>• ${l}</div>`).join('');
+  if (homeLog) homeLog.innerHTML = state.log.slice(0, 5).map(l => `<div>• ${String(l).replace(/Lv\.Lv\./g,'Lv.')}</div>`).join('');
   const worldLog = document.getElementById('worldLog');
-  if (worldLog) worldLog.innerHTML = state.log.slice(0, 10).map(l => `<div>• ${l}</div>`).join('');
+  if (worldLog) worldLog.innerHTML = state.log.slice(0, 10).map(l => `<div>• ${String(l).replace(/Lv\.Lv\./g,'Lv.')}</div>`).join('');
 }
 
 function renderUnits() {
