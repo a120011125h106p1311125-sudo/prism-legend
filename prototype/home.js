@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1056';
+const APP_VERSION = 'prototype-1057';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -2241,7 +2241,7 @@ function heroSetPanelHtml(hero) {
       : '';
     return `<div class="hero-set-row"><div class="hero-set-head"><b>${set.name}</b><span>已穿 ${count}/${set.pieces.length} 件</span></div><ul class="hero-set-tiers">${tierRows}</ul>${skillLine}<div class="set-pieces">${pieceRows}</div></div>`;
   }).join('');
-  return `<section class="ro-set-panel"><h3>套裝共鳴</h3><p class="set-sub">尚無套裝</p><details class="set-desc"><summary>說明</summary>${rows}</details></section>`;
+  const setSummary=relevant.map(([setId,set])=>`${set.name} 已穿 ${counts[setId]||0}/${set.pieces.length} 件`).join('｜'); return `<section class="ro-set-panel"><h3>套裝共鳴</h3><p class="set-sub">${setSummary}</p><details class="set-desc"><summary>說明</summary>${rows}</details></section>`;
 }
 
 function equipmentRecommendation(eq) {
@@ -10281,7 +10281,7 @@ function setCollectionHtml() {
       + `<span class="set-pieces">${pieceLines}</span>`
       + `</div>`;
   }).join('');
-  return `<div class="set-board"><div class="set-head">🧩 套裝圖鑑<span>部件要自己鍛造（掉落池只有散裝）；同一位角色穿同套 2／3／4／5 件會逐階啟動</span></div>${rows}</div>`;
+  return `<div class="set-board"><div class="set-head">🧩 套裝圖鑑<span class="set-sub">同套 2／3／4／5 件逐階啟動</span></div><details class="set-desc"><summary>說明</summary><div class="muted">部件要自己鍛造，掉落池只有散裝。</div></details>${rows}</div>`;
 }
 
 function equipmentUpgradeState(e) {
