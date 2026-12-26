@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1076';
+const APP_VERSION = 'prototype-1077';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -2237,9 +2237,9 @@ function heroSetPanelHtml(hero) {
     const skillId = Object.keys(SET_SKILLS).find(id => SET_SKILLS[id].setId === setId);
     const skillNeed = skillId ? (setId === 'ironguard' || setId === 'arcane' ? 5 : 4) : 0;
     const skillLine = skillId
-      ? `<p class="set-skill-line">${count >= skillNeed ? '✅' : '⬜'} 套裝技能（${skillNeed} 件）：${SET_SKILLS[skillId].name}｜${SET_SKILLS[skillId].desc}</p>`
+      ? `<p class="set-skill-line">${count >= skillNeed ? '✅' : '⬜'} 套裝技能 ${skillNeed} 件｜${SET_SKILLS[skillId].name}｜${SET_SKILLS[skillId].desc}</p>`
       : '';
-    return `<div class="hero-set-row"><div class="hero-set-head"><b>${set.name}</b><span>已穿 ${count}/${set.pieces.length} 件</span></div><ul class="hero-set-tiers">${tierRows}</ul>${skillLine}<div class="set-pieces">${pieceRows}</div></div>`;
+    return `<div class="hero-set-row"><div class="hero-set-head"><b>${set.name}</b></div><ul class="hero-set-tiers">${tierRows}</ul>${skillLine}<div class="set-pieces">${pieceRows}</div></div>`;
   }).join('');
   const setSummary=relevant.map(([setId,set])=>`${set.name} 已穿 ${counts[setId]||0}/${set.pieces.length} 件`).join('｜'); return `<section class="ro-set-panel"><h3>套裝共鳴</h3><p class="set-sub">${setSummary}</p><details class="set-desc"><summary>說明</summary>${rows}</details></section>`;
 }
@@ -3739,7 +3739,7 @@ function combatReportAnalysis(report) {
     recommendations.push('攜帶中毒、燃燒、減益或控制角色測試');
   }
   if (attacks === 0 && damage === 0 && taken === 0) causes.push('尚無戰鬥資料');
-  const text = `戰報分析：傷害 ${damage}｜承傷 ${taken}｜治療 ${heal}｜未命中 ${Math.round(missRate * 100)}%｜嘲諷 ${taunted}｜狀態 ${statuses}｜技能 ${skills}｜走位 ${moves}｜目標切換 ${targetSwitches}${setSkillProcs ? `｜套裝技能觸發 ${setSkillProcs}` : ''}${causes.length ? `｜${causes.join('、')}` : '｜節奏平穩'}`;
+  const text = `分析｜未命中 ${Math.round(missRate * 100)}%${causes.length ? `｜${causes.join('｜')}` : '｜節奏平穩'}`;
   return { report: r, metrics: { attacks, damage, taken, heal, crits, misses, statuses, taunted, skills, moves, targetSwitches, missRate, healRatio, sustainGap }, causes, recommendations, text };
 }
 
@@ -3747,7 +3747,7 @@ function reportAdviceHtml(report) {
   const analysis = combatReportAnalysis(report);
   const { attacks, damage, taken } = analysis.metrics;
   if (attacks === 0 && damage === 0 && taken === 0) return '';
-  const advices = analysis.recommendations.length ? analysis.recommendations : ['戰報節奏平穩，後續可依怪物弱點調整屬性對策。'];
+  const advices = analysis.recommendations.length ? analysis.recommendations : ['節奏平穩｜依怪物弱點調整'];
   return `<div class="loot-section report-advice"><span>戰報建議</span><div class="loot-chips">${advices.map(advice => `<span class="loot-chip">${advice}</span>`).join('')}</div></div>`;
 }
 
@@ -10267,7 +10267,7 @@ function setCollectionHtml() {
     const skill = skillId ? SET_SKILLS[skillId] : null;
     const skillNeed = skillId ? (setId === 'ironguard' || setId === 'arcane' ? 5 : 4) : 0;
     const skillLine = skill
-      ? `<span class="set-skill">套裝技能（${skillNeed} 件）：${skill.name}｜${skill.desc}</span>`
+      ? `<span class="set-skill">套裝技能 ${skillNeed} 件｜${skill.name}｜${skill.desc}</span>`
       : '';
     const tierLines = tiers.map(tier => `<span class="set-tier${equippedCount >= tier ? ' is-active' : ''}">${equippedCount >= tier ? '✅' : '⬜'} ${tier} 件｜${set.bonus[tier].desc.replace(/^\d+ 件：/,'').split('、').join('｜')}</span>`).join('');
     const pieceLines = set.pieces.map(templateId => {
