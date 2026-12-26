@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1073';
+const APP_VERSION = 'prototype-1074';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -10085,14 +10085,14 @@ function renderGacha() {
   const disabledSingle = poorSingle;
   const disabledTen = poorTen;
   const reasonSingle = poorSingle ? '單次召喚金幣或體力不足' : full ? `單次召喚（名額已滿 → 新同伴進候補 ${state.reserveRoster?.length || 0} 人）` : '單次召喚';
-  const reasonTen = poorTen ? '十連召喚金幣或體力不足' : full ? `十連召喚｜金幣 9 折（名額已滿 → 新同伴進候補）` : '十連召喚｜金幣 9 折';
+  const reasonTen = poorTen ? '十連召喚金幣或體力不足' : full ? `十連召喚｜金幣 7.5 折（省 200）（名額已滿 → 新同伴進候補）` : '十連召喚｜金幣 7.5 折（省 200）';
 
   box.innerHTML = `
     <section class="gacha-hero">
       <div>
         <span class="gacha-kicker">STAR REALM SUMMON ARCHIVE</span>
         <h2>✦ 星界召喚台</h2>
-        <p class="summon-sub">單抽 ${SUMMON_SINGLE_COST} 金・${SUMMON_SINGLE_STAMINA} 體｜十連 ${SUMMON_TEN_COST} 金・${SUMMON_TEN_STAMINA} 體｜金幣 ${Math.floor(state.resources.coin)}｜體力 ${state.stamina}</p>
+        <p class="summon-sub">單抽 ${SUMMON_SINGLE_COST} 金・${SUMMON_SINGLE_STAMINA} 體｜十連 ${SUMMON_TEN_COST} 金・${SUMMON_TEN_STAMINA} 體（7.5 折，省 200）｜金幣 ${Math.floor(state.resources.coin)}｜體力 ${state.stamina}</p>
         <p class="summon-rates">稀有度機率｜${entries.map(([id,r])=>{const locked=!r.pool&&Number.isInteger(r.minStage)&&protagonistStage()<r.minStage; const chance=locked?0:r.weight/total*100; return r.pool?`${r.name} 未開放`:locked?`${r.name} 主角${protagonistStageLabel(r.minStage)}解鎖`:`${r.name} ${chance.toFixed(1)}%`;}).join('｜')}</p>
         <ul class="summon-points">
           <li><b>消耗</b>單抽 ${SUMMON_SINGLE_COST}｜十連 ${SUMMON_TEN_COST}</li>
@@ -10100,7 +10100,7 @@ function renderGacha() {
           <li><b>卡池</b>基礎／資深／稀有／菁英</li>
         </ul>
         <details class="summon-detail" ${state.ui?.summonDetailOpen?'open':''} ontoggle="state.ui.summonDetailOpen=this.open"><summary>完整規則與開放規劃</summary>
-          <p class="muted">召喚台會先展開星空召喚陣與星塵卡包；卡包集結完成後會化為漂浮的星靈卡片，點擊卡片才會打開揭示結果。卡池包含基礎、資深、稀有、菁英與里程碑支援家園 NPC，以及低機率特殊角色；傳說、史詩、神話與活動神話保留給未來戰鬥預覽或活動角色。主角轉職分支不進入抽取，後續依主角轉職階段或家園進度規劃對應開放。單次召喚消耗 ${SUMMON_SINGLE_COST} 金幣與 ${SUMMON_SINGLE_STAMINA} 體力；十連召喚金幣 9 折為 ${SUMMON_TEN_COST}，體力 ${SUMMON_TEN_STAMINA}。抽到重複同職會轉為該職業最高等級同伴升星（每星數值 +8%，上限 5 星）；滿星後重複才依稀有度轉成卡片碎片，高稀有度額外給結晶。</p>
+          <p class="muted">召喚台會先展開星空召喚陣與星塵卡包；卡包集結完成後會化為漂浮的星靈卡片，點擊卡片才會打開揭示結果。卡池包含基礎、資深、稀有、菁英與里程碑支援家園 NPC，以及低機率特殊角色；傳說、史詩、神話與活動神話保留給未來戰鬥預覽或活動角色。主角轉職分支不進入抽取，後續依主角轉職階段或家園進度規劃對應開放。單次召喚消耗 ${SUMMON_SINGLE_COST} 金幣與 ${SUMMON_SINGLE_STAMINA} 體力；十連召喚金幣 7.5 折（省 200）為 ${SUMMON_TEN_COST}，體力 ${SUMMON_TEN_STAMINA}。抽到重複同職會轉為該職業最高等級同伴升星（每星數值 +8%，上限 5 星）；滿星後重複才依稀有度轉成卡片碎片，高稀有度額外給結晶。</p>
         </details>
       </div>
       <div class="gacha-status"><span>同伴 ${rosterCapText()}</span><span>金幣 ${Math.floor(state.resources.coin)}</span><span>體力 ${state.stamina}</span></div>
@@ -10112,7 +10112,7 @@ function renderGacha() {
       })()}
       <div class="summon-button-row">
         <button class="primary ritual-summon-btn" data-action="recruit" ${disabledSingle ? 'disabled' : ''}>${disabledSingle ? reasonSingle : `✦ 單次召喚｜${SUMMON_SINGLE_COST} 金幣・${SUMMON_SINGLE_STAMINA} 體力`}${full && !disabledSingle ? '（名額已滿→候補）' : ''}</button>
-        <button class="secondary ritual-summon-btn" data-action="recruit-ten" ${disabledTen ? 'disabled' : ''}>${disabledTen ? reasonTen : `✦ 十連召喚｜${SUMMON_TEN_COST} 金幣・${SUMMON_TEN_STAMINA} 體力（9 折）`}${full && !disabledTen ? '（名額已滿→候補）' : ''}</button>
+        <button class="secondary ritual-summon-btn" data-action="recruit-ten" ${disabledTen ? 'disabled' : ''}>${disabledTen ? reasonTen : `✦ 十連召喚｜${SUMMON_TEN_COST} 金幣・${SUMMON_TEN_STAMINA} 體力（7.5 折，省 200）`}${full && !disabledTen ? '（名額已滿→候補）' : ''}</button>
       </div>
       ${(() => {
         const gapCoin = Math.max(0, SUMMON_TEN_COST - Math.floor(state.resources.coin));
@@ -10269,7 +10269,7 @@ function setCollectionHtml() {
     const skillLine = skill
       ? `<span class="set-skill">套裝技能（${skillNeed} 件）：${skill.name}｜${skill.desc}</span>`
       : '';
-    const tierLines = tiers.map(tier => `<span class="set-tier${equippedCount >= tier ? ' is-active' : ''}">${equippedCount >= tier ? '✅' : '⬜'} ${set.bonus[tier].desc}</span>`).join('');
+    const tierLines = tiers.map(tier => `<span class="set-tier${equippedCount >= tier ? ' is-active' : ''}">${equippedCount >= tier ? '✅' : '⬜'} ${tier} 件｜${set.bonus[tier].desc.replace(/^\d+ 件：/,'').split('、').join('｜')}</span>`).join('');
     const pieceLines = set.pieces.map(templateId => {
       const template = EQUIPMENT_POOL.find(e => e.id === templateId);
       const has = ownedTemplates.has(templateId);
@@ -11038,7 +11038,7 @@ function renderWorldMap() {
       <span class="zone-status-pill ${statusClass}">${statusText}</span>
     </div>
     <div class="zone-map-hero">${cleared ? '<span class="zone-map-stamp">已攻略</span>' : ''}<img class="zone-map-img" src="${zone.map}" alt="${zone.name}地圖" loading="lazy" onerror="this.remove()"></div>
-    <p class="world-sub">${zone.name} ${zone.level}｜隊伍 Lv.${level}｜${statusText}｜一般 ${regularCleared}/${regularZoneCount()}</p><details class="zone-desc-fold"><summary>說明</summary><p class="zone-desc">${zone.desc}</p></details>
+    <p class="world-sub">隊伍 Lv.${level}｜${statusText}｜一般 ${regularCleared}/${regularZoneCount()}</p><details class="zone-desc-fold"><summary>說明</summary><p class="zone-desc">${zone.desc}</p></details>
     <div class="zone-kpi">${kpi}</div>
     <div class="zone-advice">${advice}</div>
     <details class="zone-fold">
@@ -11376,7 +11376,7 @@ function renderSkillBook() {
       <div class="item-top"><strong>${h.icon} ${h.name}</strong><span class="muted">${h.jobBase.line || '生活生產系'}｜進階 ${info.stage + 1}/5</span></div>
       <div class="muted skill-stats">戰力 ${combatPower(h)}｜血 ${s.hp}｜攻 ${s.atk}｜防 ${s.def}｜治療 ${s.heal}</div>
       ${expBarHtml(h)}
-      <p class="skill-goal">技能：${h.jobBase.skill ? `${h.jobBase.skill.name}｜${h.jobBase.skill.desc}` : '無主動技能'}</p><details class="skill-desc" ${state.ui?.skillOpen?.[h.uid]?'open':''} ontoggle="state.ui.skillOpen=state.ui.skillOpen||{};state.ui.skillOpen['${h.uid}']=this.open"><summary>說明</summary>
+      <p class="skill-goal">技能：${h.jobBase.skill ? `${h.jobBase.skill.name}｜${h.jobBase.skill.desc}｜攻 ${s.atk}｜治療 ${s.heal}｜冷卻 ${cooldown || 3} 回合` : `無主動技能｜攻 ${s.atk}｜治療 ${s.heal}`}</p><details class="skill-desc" ${state.ui?.skillOpen?.[h.uid]?'open':''} ontoggle="state.ui.skillOpen=state.ui.skillOpen||{};state.ui.skillOpen['${h.uid}']=this.open"><summary>說明</summary>
       <div class="muted">進階路線：${chain}</div>
       <div class="muted">被動定位：${passive.desc || '一般作戰單位'}｜屬性：${attackLabel}${cooldownText}</div>
       ${guardianText ? `<div class="muted">守城定位：${guardianText}</div>` : draftText ? `<div class="muted">${draftText}</div>` : ''}
@@ -11582,10 +11582,10 @@ function equipmentActionButtons(e) {
       <button data-action="punch-socket" data-id="${e.uid}" ${punchDisabled ? 'disabled' : ''}>${upgrade.punchable ? (punchDisabled ? `打孔｜${upgrade.punch.hint}` : `打孔 ${Math.round(punchChance(e) * 100)}%`) : '孔位已滿'}</button>
       <button data-action="refine-equipment" data-id="${e.uid}" ${refineDisabled ? 'disabled' : ''}>${refineDisabled ? `強化｜${upgrade.refine.hint}` : '強化'}</button>
       <button data-action="reforge-equipment" data-id="${e.uid}" ${reforgeDisabled ? 'disabled' : ''}>${reforgeDisabled ? `重鑄｜${upgrade.reforge.hint}` : '重鑄'}</button>
-      ${e.set && EQUIP_SETS[e.set] ? `<div class="set-reforge"><div class="muted">套裝洗練</div>`
+      ${e.set && EQUIP_SETS[e.set] ? `<div class="set-reforge"><div class="muted">套裝洗練｜方向決定副屬性，成本如下</div>`
         + Object.entries(SET_REFORGE).map(([key, plan]) => {
           const st = resourceCostState(plan.cost);
-          return `<button data-action="reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="${st.hint}">${plan.name}</button>`;
+          return `<button data-action="reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="${st.hint}">${plan.name}｜${plan.hint}｜${resourceEntriesText(plan.cost, { sep: ' / ' })}${st.enough ? '' : `｜${st.hint}`}</button>`;
         }).join('') + `</div>` : ''}
       <button data-action="upgrade-equipment" data-id="${e.uid}" ${upgradeDisabled ? 'disabled' : ''}>${upgradeDisabled ? `升階｜${owner ? '已裝備中' : e.locked ? '已鎖定' : !upgrade.nextQuality ? '已滿階' : dupCount === 0 ? '缺同名裝備' : upgrade.upgrade.hint}` : '升階'}</button>
       <button data-action="lock-equipment" data-id="${e.uid}">${e.locked ? '🔓 解鎖裝備' : '🔒 鎖定裝備'}</button>
