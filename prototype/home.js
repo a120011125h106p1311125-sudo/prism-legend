@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1075';
+const APP_VERSION = 'prototype-1076';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -10282,7 +10282,7 @@ function setCollectionHtml() {
       + `<span class="set-pieces">${pieceLines}</span>`
       + `</div>`;
   }).join('');
-  return `<div class="set-board"><div class="set-head">🧩 套裝圖鑑<span class="set-sub">同套 2／3／4／5 件逐階啟動</span></div><details class="set-desc"><summary>說明</summary><div class="muted">部件要自己鍛造，掉落池只有散裝。</div></details>${rows}</div>`;
+  return `<div class="set-board"><div class="set-head">🧩 套裝圖鑑<span class="set-sub">同套 2／3／4／5 件逐階啟動</span></div><details class="set-desc"><summary>說明</summary><div class="muted">部件自己鍛造｜掉落只有散裝</div></details>${rows}</div>`;
 }
 
 function equipmentUpgradeState(e) {
@@ -11223,7 +11223,7 @@ function renderHomeRewardPanel() {
   if (!reward) {
     box.innerHTML = `<div class="loot-empty">
       <strong>家園紀錄</strong>
-      <p class="log-sub">紀錄 ${state.log.length} 條｜家園紀錄</p>
+      <p class="log-sub">紀錄 ${state.log.length} 條｜最新在前</p>
     </div>`;
     return;
   }
@@ -11996,7 +11996,7 @@ function bagHtml(opts = {}) {
 }
 
 function openRosterModal() {
-  const worldCapNote = `大世界同行上限：主角 + ${worldCompanionCap()} 名同伴（目前 ${worldCompanions().length}/${worldCompanionCap()}，每次轉職 +1）；駐守防守與生產指派不受此限。`;
+  const worldCapNote = `同行：主角 + ${worldCompanionCap()} 人｜目前 ${worldCompanions().length}/${worldCompanionCap()}｜轉職 +1`;
   const reserve = Array.isArray(state.reserveRoster) ? state.reserveRoster : [];
   const reserveSwapHtml = (() => {
     if (!reserve.length) return '';

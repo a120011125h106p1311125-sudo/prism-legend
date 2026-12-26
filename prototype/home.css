@@ -4458,3 +4458,5 @@ body.home-layout .log.records-open,body.home-layout .loot-report.records-open{di
 
 .hero-desc:not([open]) .ro-status-grid{display:none}
 .hero-sub{display:block}
+
+.hint-more[open]{gap:6px}.hint-more[open]>summary{margin-bottom:2px}.hint-more .hint-row{width:100%;box-sizing:border-box}
