@@ -10,13 +10,34 @@ let otherTabNoticeShown = false;
 // 已經寫入更新的存檔時，這個分頁直接停止自動儲存，避免覆蓋，並在首頁提示重新整理。
 let staleTabBlocked = false;
 let allowSaveDayRegression = false; // v1164：玩家主動還原/匯入/重開才允許天數倒退落盤
+let pendingRegressionAckMax = 0; // fresh=1 二次確認後，本次開局允許低於此最高天數
+function parseSaveRaw(raw) { try { const v = JSON.parse(raw); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch (e) { return null; } }
+function saveCandidates() {
+  const out = [];
+  const pushRaw = (source, raw) => { const parsed = raw ? parseSaveRaw(raw) : null; if (parsed && Number(parsed.day) > 0) out.push({ source, raw, parsed, day: Number(parsed.day) }); };
+  try {
+    pushRaw('主存檔', localStorage.getItem(SAVE_KEY));
+    pushRaw('備份存檔', localStorage.getItem(SAVE_BACKUP_KEY));
+    pushRaw('最高天數快照', localStorage.getItem(SAVE_SNAPSHOT_KEY));
+    const list = JSON.parse(localStorage.getItem('prism-home-daily-archive-v1') || '[]');
+    if (Array.isArray(list)) list.forEach(e => { if (e && e.code) { try { const parsed = decodeSave(e.code); if (Number(parsed.day) > 0) out.push({ source: '每日備份', raw: JSON.stringify(parsed), parsed, day: Number(parsed.day) }); } catch (err) {} } });
+  } catch (e) {}
+  return out;
+}
+function knownMaxSaveDay() { return saveCandidates().reduce((m, c) => Math.max(m, c.day), 0); }
+function confirmDayRegression(actionText, lowDay, highDay) {
+  if (!(highDay > lowDay)) return true;
+  if (typeof confirm !== 'function') return false;
+  return confirm(`${actionText}：將使用第 ${lowDay} 天存檔，低於已知最高第 ${highDay} 天。所有備份會保留，確定嗎？`)
+    && confirm(`再次確認：真的要用第 ${lowDay} 天覆蓋目前進度嗎？（最高第 ${highDay} 天備份仍可還原）`);
+}
 const SAVE_BACKUP_KEY = 'prism-home-backup-v1';
 // 讀檔失敗時先把原始字串留在這裡，避免預設存檔覆寫掉玩家進度後無法救援。
 const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1164';
+const APP_VERSION = 'prototype-1165';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -183,8 +204,10 @@ function bootState() {
       const prev = raw ? JSON.parse(raw) : null;
       const hasProgress = prev && (Number(prev.day) > 1 || Number(prev.stats?.wins) > 0);
       // v1164 存檔安全：fresh=1 不得默默刪有進度的存檔。先備份到救援/快照，再二次確認。
-      if (!hasProgress || (typeof confirm === 'function' && confirm(`偵測到第 ${prev.day} 天存檔。確定要清除並重開嗎？舊存檔會先備份到救援副本。`))) {
-        if (raw) { localStorage.setItem(SAVE_RESCUE_KEY, raw); const snap = localStorage.getItem(SAVE_SNAPSHOT_KEY); if (!snap || (Number(JSON.parse(snap)?.day)||0) < Number(prev?.day||0)) localStorage.setItem(SAVE_SNAPSHOT_KEY, raw); }
+      const knownMax = knownMaxSaveDay();
+      if (!hasProgress || confirmDayRegression('清除並重開', 1, Math.max(knownMax, Number(prev?.day) || 0))) {
+        if (raw) { localStorage.setItem(SAVE_RESCUE_KEY, raw); const snap = localStorage.getItem(SAVE_SNAPSHOT_KEY); if (!snap || (Number(parseSaveRaw(snap)?.day)||0) < Number(prev?.day||0)) localStorage.setItem(SAVE_SNAPSHOT_KEY, raw); }
+        pendingRegressionAckMax = Math.max(knownMax, Number(prev?.day) || 0);
         localStorage.removeItem(SAVE_KEY);
         localStorage.removeItem(SAVE_BACKUP_KEY);
       }
@@ -192,6 +215,7 @@ function bootState() {
   }
 
   state = loadState();
+  if (pendingRegressionAckMax > 0) state.regressionAckMax = Math.max(Number(state.regressionAckMax) || 0, pendingRegressionAckMax);
   // 瀏覽器把整個 localStorage 清掉時（換 profile、清網站資料、無痕分頁），玩家會直接看到一份全新存檔，
   // 卻完全沒有說明，只覺得「進度不見了」。真的全新開局時補一條提示，指向每日自動下載的備份檔。
   if (state.day <= 1 && !(state.stats && state.stats.wins) && !state.starterCapBonus) {
@@ -307,38 +331,24 @@ function defaultState() {
 }
 
 function loadState() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw);
-      return normalizeState(saved);
-    }
-  } catch (e) {
-    try { const raw = localStorage.getItem(SAVE_KEY); if (raw) localStorage.setItem(SAVE_RESCUE_KEY, raw); } catch (_) { /* 容量不足時放棄救援副本 */ }
-    console.warn('主存檔讀取失敗，已保留救援副本，嘗試還原備份。', e);
+  // v1164 天數倒退保護：主檔被換成低天數、損壞或消失時，自動還原已知最高進度，
+  // 不讓第 1 天新檔默默接管；只有玩家二次確認重開/匯入（regressionAckMax 標記）才放行低天數。
+  const candidates = saveCandidates();
+  const mainRaw = (() => { try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; } })();
+  const main = candidates.find(c => c.source === '主存檔') || null;
+  if (mainRaw && !main) { try { localStorage.setItem(SAVE_RESCUE_KEY, mainRaw); } catch (e) {} console.warn('主存檔讀取失敗，已保留救援副本，嘗試還原最高進度。'); }
+  const highest = candidates.slice().sort((a, b) => b.day - a.day)[0] || null;
+  const ackMax = Math.max(pendingRegressionAckMax, Number(main?.parsed?.regressionAckMax) || 0);
+  if (highest && (!main || highest.day > main.day) && ackMax < highest.day) {
+    if (mainRaw && main) { try { localStorage.setItem(SAVE_RESCUE_KEY, mainRaw); } catch (e) {} }
+    const restored = normalizeState(JSON.parse(JSON.stringify(highest.parsed)));
+    restored.log = Array.isArray(restored.log) ? restored.log : [];
+    restored.log.unshift(main
+      ? `⚠️ 偵測到天數倒退（主存檔第 ${main.day} 天、已知最高第 ${highest.day} 天來自${highest.source}），已自動還原最高進度並保留所有備份。`
+      : `⚠️ 主存檔無法讀取，已自動用第 ${highest.day} 天${highest.source}還原最高進度。`);
+    return restored;
   }
-
-  try {
-    const backup = localStorage.getItem(SAVE_BACKUP_KEY);
-    if (backup) {
-      const saved = JSON.parse(backup);
-      return normalizeState(saved);
-    }
-  } catch (e) {
-    try { const raw = localStorage.getItem(SAVE_BACKUP_KEY); if (raw) localStorage.setItem(SAVE_RESCUE_KEY, raw); } catch (_) { /* 同上 */ }
-    console.warn('備份存檔讀取失敗，已保留救援副本。', e);
-  }
-
-  // v1164：主檔與備份都壞時，再依序用最高天數快照、每日備份還原，不直接變第 1 天。
-  try {
-    const snap = localStorage.getItem(SAVE_SNAPSHOT_KEY);
-    if (snap) { const saved = JSON.parse(snap); const restored = normalizeState(saved); restored.log = Array.isArray(restored.log) ? restored.log : []; restored.log.unshift(`存檔損壞，已自動用第 ${restored.day} 天快照還原。`); return restored; }
-  } catch (e) { console.warn('快照還原失敗。', e); }
-  try {
-    const list = JSON.parse(localStorage.getItem('prism-home-daily-archive-v1') || '[]');
-    const latest = Array.isArray(list) ? list.slice().sort((a,b)=>Number(b.day)-Number(a.day))[0] : null;
-    if (latest?.code) { const restored = normalizeState(decodeSave(latest.code)); restored.log = Array.isArray(restored.log) ? restored.log : []; restored.log.unshift(`存檔損壞，已自動用第 ${latest.day} 天每日備份還原。`); return restored; }
-  } catch (e) { console.warn('每日備份還原失敗。', e); }
+  if (main) return normalizeState(main.parsed);
   const s = defaultState();
   seedState(s);
   return s;
@@ -363,7 +373,9 @@ function normalizeState(s) {
     // 金幣換體力的每日次數（不在白名單 → 重載後每天都能無限換）。
     'staminaPurchase',
     // 角色圖鑑收集記錄（jobId -> 累計次數）。原本完全不在白名單裡，抽到什麼都會被存檔正規化刪掉。
-    'codex'
+    'codex',
+    // 玩家二次確認重開/匯入低天數後允許的最高天數標記，沒它重載會被自動還原最高進度。
+    'regressionAckMax'
   ]);
   Object.keys(s).forEach(key => { if (!allowedTopLevelStateKeys.has(key)) delete s[key]; });
   const nonNegativeInt = value => {
@@ -396,6 +408,7 @@ function normalizeState(s) {
   s.codex = s.codex && typeof s.codex === 'object' && !Array.isArray(s.codex) ? s.codex : {};
   Object.keys(s.codex).forEach(k => { const n = Number(s.codex[k]); if (Number.isFinite(n) && n > 0) s.codex[k] = Math.min(9999, Math.round(n)); else delete s.codex[k]; });
   (Array.isArray(s.roster)?s.roster:[]).forEach(h=>{ const jid=h?.jobId||h?.job; if(jid && !s.codex[jid]) s.codex[jid]=1; });
+  s.regressionAckMax = Math.max(0, Math.round(Number(s.regressionAckMax) || 0));
   s.resources = s.resources && typeof s.resources === 'object' ? s.resources : {};
   resourceKeys.forEach(key => { s.resources[key] = nonNegativeInt(s.resources[key]); });
   Object.keys(s.resources).forEach(key => { if (!resourceKeys.includes(key)) delete s.resources[key]; });
@@ -1061,45 +1074,42 @@ function settleOfflineProgress() {
 
 function saveState() {
   state.lastSeen = Date.now();
-  try {
-    const prevRaw = localStorage.getItem(SAVE_KEY);
-    if (prevRaw) {
-      const prevStamp = JSON.parse(prevRaw)?.saveStamp || null;
-      if (prevStamp && lastWrittenStamp && prevStamp !== lastWrittenStamp) {
-        localStorage.setItem(SAVE_OTHER_TAB_KEY, prevRaw);
-        if (!otherTabNoticeShown) {
-          otherTabNoticeShown = true;
-          addLog('⚠️ 偵測到另一個分頁也在玩：對方進度已備份成「其他分頁存檔」，首頁可回溯。');
-        }
-        // 這一份已經不是我們載入／最後寫入的那一份 → 別人的存檔比較新。
-        // 舊分頁繼續寫只會讓玩家進度倒退，所以直接停手（本分頁的狀態不落盤）。
-        staleTabBlocked = true;
-        return;
-      }
-      const prevDay = Number(JSON.parse(prevRaw)?.day) || 0;
-      // v1164 天數倒退保護：本機狀態天數比已存檔低（例如讀不到存檔建了新檔）時停手不覆寫，
-      // 避免第 1 天新檔蓋掉高進度；玩家主動還原/匯入/重開會先開 allowSaveDayRegression。
-      const knownMaxDay = Math.max(prevDay,
-        Number(JSON.parse(localStorage.getItem(SAVE_BACKUP_KEY) || 'null')?.day) || 0,
-        Number(JSON.parse(localStorage.getItem(SAVE_SNAPSHOT_KEY) || 'null')?.day) || 0,
-        ...(JSON.parse(localStorage.getItem('prism-home-daily-archive-v1') || '[]').map(e => Number(e?.day) || 0)));
-      if (!allowSaveDayRegression && knownMaxDay > Number(state.day || 0)) {
-        localStorage.setItem(SAVE_RESCUE_KEY, prevRaw);
-        if (!otherTabNoticeShown) { otherTabNoticeShown = true; addLog(`⚠️ 偵測到天數倒退（本機第 ${state.day} 天、已知最高第 ${knownMaxDay} 天），已停止覆寫並保留所有備份，請到系統選單還原最高進度。`); }
-        staleTabBlocked = true;
-        return;
-      }
-      const snapRaw = localStorage.getItem(SAVE_SNAPSHOT_KEY);
-      const snapDay = snapRaw ? Number(JSON.parse(snapRaw)?.day) || 0 : 0;
-      // 只留「最高天數」的那一份，避免快照被反覆覆寫成最新（等於沒備份）。
-      if (prevDay > snapDay) localStorage.setItem(SAVE_SNAPSHOT_KEY, prevRaw);
+  const prevRaw = (() => { try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; } })();
+  const prev = prevRaw ? parseSaveRaw(prevRaw) : null;
+  const prevStamp = prev?.saveStamp || null;
+  if (prevStamp && lastWrittenStamp && prevStamp !== lastWrittenStamp) {
+    try { localStorage.setItem(SAVE_OTHER_TAB_KEY, prevRaw); } catch (e) {}
+    if (!otherTabNoticeShown) {
+      otherTabNoticeShown = true;
+      addLog('⚠️ 偵測到另一個分頁也在玩：對方進度已備份成「其他分頁存檔」，首頁可回溯。');
     }
-  } catch (e) { /* 快照失敗不影響主存檔 */ }
+    // 這一份已經不是我們載入／最後寫入的那一份 → 別人的存檔比較新，舊分頁停手不覆寫。
+    staleTabBlocked = true;
+    return;
+  }
+  // v1164 天數倒退保護：主檔損壞/被刪/被換低天數都一樣比對 backup、快照、每日備份的最高天數；
+  // 已知最高高於要寫入天數就停止覆寫、保留所有備份。玩家二次確認的低天數帶 regressionAckMax 標記放行。
+  const candidates = saveCandidates();
+  const highest = candidates.slice().sort((a, b) => b.day - a.day)[0] || null;
+  const knownMaxDay = highest?.day || 0;
+  const ackMax = Math.max(Number(state.regressionAckMax) || 0, pendingRegressionAckMax);
+  if (!allowSaveDayRegression && ackMax < knownMaxDay && knownMaxDay > Number(state.day || 0)) {
+    try { if (highest?.raw) localStorage.setItem(SAVE_RESCUE_KEY, highest.raw); } catch (e) {}
+    if (!otherTabNoticeShown) { otherTabNoticeShown = true; addLog(`⚠️ 偵測到天數倒退（本機第 ${state.day} 天、已知最高第 ${knownMaxDay} 天），已停止覆寫並保留所有備份，請到系統選單還原最高進度。`); }
+    staleTabBlocked = true;
+    return;
+  }
+  if (allowSaveDayRegression && knownMaxDay > Number(state.day || 0)) state.regressionAckMax = Math.max(Number(state.regressionAckMax) || 0, knownMaxDay);
   state.saveStamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   lastWrittenStamp = state.saveStamp;
   const finalRaw = JSON.stringify(state);
   localStorage.setItem(SAVE_KEY, finalRaw);
   localStorage.setItem(SAVE_BACKUP_KEY, finalRaw);
+  // 快照只留最高天數那一份：本機天數不低於快照才更新，低天數重開不洗掉快照。
+  try {
+    const snapDay = Number(parseSaveRaw(localStorage.getItem(SAVE_SNAPSHOT_KEY))?.day) || 0;
+    if (Number(state.day) >= snapDay) localStorage.setItem(SAVE_SNAPSHOT_KEY, finalRaw);
+  } catch (e) { /* 快照失敗不影響主存檔 */ }
   scheduleCloudBackup();
 }
 
@@ -1156,10 +1166,12 @@ async function autoCloudBackup(code) {
 function resetState() {
   // v1164：重開前先把舊存檔備份到救援/快照/每日備份，backup 不被新檔默默蓋掉最高進度。
   try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { localStorage.setItem(SAVE_RESCUE_KEY, raw); const snap = localStorage.getItem(SAVE_SNAPSHOT_KEY); if (!snap || (Number(JSON.parse(snap)?.day)||0) < (Number(JSON.parse(raw)?.day)||0)) localStorage.setItem(SAVE_SNAPSHOT_KEY, raw); } archiveDailySave('reset'); } catch (e) {}
+  const knownMax = knownMaxSaveDay();
   localStorage.removeItem(SAVE_KEY);
   state = defaultState();
   seedState(state);
-  saveState();
+  state.regressionAckMax = knownMax;
+  allowSaveDayRegression = true; saveState(); allowSaveDayRegression = false;
   render();
 }
 
@@ -1238,6 +1250,7 @@ function downloadDailySave(code) {
 function restoreDailySave(day) {
   const entry = readDailyArchive().find(item => Number(item.day) === Number(day));
   if (!entry) { addLog(`找不到第 ${day} 天的每日備份。`); render(); return; }
+  if (!confirmDayRegression('還原每日備份', Number(entry.day), Math.max(knownMaxSaveDay(), Number(state.day) || 0))) { addLog('已取消還原每日備份。'); render(); return; }
   try {
     state = normalizeState(decodeSave(entry.code));
     allowSaveDayRegression = true; saveState(); allowSaveDayRegression = false;
@@ -1272,6 +1285,18 @@ async function cloudUpload(force) {
   try {
     localStorage.setItem('prism-cloud-code', code);
     const hashed = await cloudHashCode(code);
+    // v1164：上傳前先比雲端天數，禁止低天數默默蓋高天數；強制覆蓋也要二次確認。
+    try {
+      const check = await fetch(`${CLOUD_SAVE_API}?game=prism&code=${encodeURIComponent(hashed)}`);
+      if (check.ok) {
+        const body = await check.json(); const data = body.data || body.save || body.payload?.data;
+        const cloudDay = data ? Number(decodeSave(data)?.day) || 0 : 0;
+        if (cloudDay > Number(state.day || 0)) {
+          if (!force) { openModal(`<h2>雲端有較高天數存檔</h2><p class="muted">雲端第 ${cloudDay} 天、本機第 ${state.day} 天。低天數不會默默覆蓋雲端。要載入雲端存檔，還是用本機覆蓋雲端？</p><div class="unit-actions"><button data-action="cloud-download">載入雲端</button><button data-action="cloud-force-upload">本機覆蓋雲端</button><button data-close>取消</button></div>`); return; }
+          if (!confirmDayRegression('用本機覆蓋雲端', Number(state.day) || 0, cloudDay)) { addLog('已取消覆蓋雲端存檔。'); render(); return; }
+        }
+      }
+    } catch (e) { /* 查不到雲端天數時靠伺服器 baseUpdatedAt/409 擋舊覆寫 */ }
     const res = await fetch(CLOUD_SAVE_API, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ game: 'prism', code: hashed, data: encodeSave(), updatedAt: Date.now(), baseUpdatedAt: Number(localStorage.getItem('prism-cloud-base') || 0), force: Boolean(force) }) });
     if (res.status === 409) {
@@ -1296,7 +1321,9 @@ async function cloudDownload() {
     const body = await res.json();
     const data = body.data || body.save || body.payload?.data;
     if (!data) throw new Error('no data');
-    state = normalizeState(decodeSave(data)); allowSaveDayRegression = true;
+    const cloudParsed = decodeSave(data);
+    if (!confirmDayRegression('載入雲端存檔', Number(cloudParsed.day) || 0, Math.max(knownMaxSaveDay(), Number(state.day) || 0))) { addLog('已取消載入雲端存檔，本機進度未受影響。'); render(); return; }
+    state = normalizeState(cloudParsed); allowSaveDayRegression = true;
     localStorage.setItem('prism-cloud-base', String(body.updatedAt || Date.now()));
     saveState(); allowSaveDayRegression = false; addLog('已載入雲端存檔。');
   } catch (e) { addLog('雲端載入失敗，本機存檔未受影響。'); }
@@ -1721,6 +1748,7 @@ function confirmImportSave() {
   if (!text) { addLog('存檔碼空白，無法匯入。'); render(); return; }
   try {
     const saved = decodeSave(text);
+    if (!confirmDayRegression('匯入存檔', Number(saved.day) || 0, Math.max(knownMaxSaveDay(), Number(state.day) || 0))) { addLog('已取消匯入，本機進度未受影響。'); render(); return; }
     state = normalizeState(saved);
     allowSaveDayRegression = true; saveState(); allowSaveDayRegression = false;
     closeModal();
