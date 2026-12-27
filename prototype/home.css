@@ -4504,3 +4504,12 @@ body:has(#titleMenu:not(.hidden)) #siegeWarning,body:has(#selectScreen:not(.hidd
 @media(max-width:720px){
  .game-logo{top:76px;font-size:clamp(36px,11vw,52px);letter-spacing:.08em}
 }
+
+/* v1154 手機 modal 確認鈕不被底部導覽遮住 */
+body:has(#modalBackdrop:not(.hidden)) .bottom-nav,body:has(#modalBackdrop:not(.hidden)) .quick-shortcuts{display:none!important}
+/* v1154 手機野外戰場框高度修正：max-width:900px 時 .world-stage min-height:auto，
+   stage 只剩 HUD+日誌約 123px，絕對定位的戰場框 top:58px/bottom:92px 被壓成 2px，
+   手機上完全看不到野外戰鬥。戰鬥中給 stage 足夠高度讓戰場框正常顯示。 */
+@media (max-width:900px){
+ .world-stage:has(.ro-battle-frame.ro-active){min-height:min(62vh,560px)}
+}

@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1153';
+const APP_VERSION = 'prototype-1154';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -12135,7 +12135,12 @@ document.addEventListener('click', (ev) => {
   if (action === 'toggle-hero') return toggleHeroCollapse(id);
   if (action === 'collapse-all') return setAllHeroesCollapsed(true);
   if (action === 'expand-all') return setAllHeroesCollapsed(false);
-  if (action === 'auto-defenders') return autoFillDefenders();
+  if (action === 'auto-defenders') {
+    const fromNoDefender = document.getElementById('modalBackdrop')?.innerText?.includes('守軍 0 人');
+    autoFillDefenders();
+    if (fromNoDefender) closeModal(); // v1154：排好後舊彈窗的「0 人」數字已過期，不要留著誤導
+    return;
+  }
   if (action === 'auto-defenders-night') {
     // v870：全新存檔第一次按「入夜」時，這個彈窗以前只有「自動排守軍／我自己編」，
     // 沒有一顆按下去就會繼續入夜的按鈕 —— 玩家補完守軍還得自己再按一次入夜。
@@ -12392,7 +12397,12 @@ document.addEventListener('click', (ev) => {
     if (state.world.mode !== 'idle') { addLog('遠征隊正在戰鬥中：先按「撤退回城」再入夜。'); return afterChange(); }
     away.forEach(h => { h.assignment = 'idle'; });
     if (away.length) addLog(`🏃 已召回 ${away.length} 名遠征同伴：${away.map(h => h.name).join('、')}。`);
-    return autoFillDefenders();
+    // v1154 實玩：從「守軍 0 人」彈窗按這顆，排好守軍後舊彈窗還留著寫「0 人」，
+    // 再按一次也只是重排、永遠進不了夜晚。比照 auto-defenders-night：關窗並直接入夜。
+    const fromNoDefender = document.getElementById('modalBackdrop')?.innerText?.includes('守軍 0 人');
+    autoFillDefenders();
+    if (fromNoDefender) { closeModal(); if (defenders().length) return startNight(); }
+    return;
   }
   if (action === 'recall-expedition') {
     const away = worldDefenders();
