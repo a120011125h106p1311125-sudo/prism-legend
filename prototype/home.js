@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1088';
+const APP_VERSION = 'prototype-1089';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -282,7 +282,7 @@ function defaultState() {
     advancement: { traveler: 0, knight: 0, archer: 0, mage: 0, priest: 0, rogue: 0, smith: 0 },
     market: { day: 0, listings: [] },
     potions: { hp: 3, sp: 2 },
-    stats: { wins: 0, socketed: 0, refined: 0, worldWins: 0, worldDefeats: 0, clearedZones: {}, finalBosses: {}, bossKills: 0, statusApplied: 0, decomposes: 0, producedOnce: 0 },
+    stats: { wins: 0, socketed: 0, refined: 0, worldWins: 0, worldKills: 0, worldDefeats: 0, clearedZones: {}, finalBosses: {}, bossKills: 0, statusApplied: 0, decomposes: 0, producedOnce: 0 },
     endingDone: false,
     milestones: { claimed: {} },
     worldQuests: {},
@@ -545,7 +545,7 @@ function normalizeState(s) {
   s.stats = s.stats && typeof s.stats === 'object' ? s.stats : {};
   // defeatStreak（連敗次數）先前不在白名單，存檔一正規化就被刪，
   // 連敗救濟等於永遠不會觸發（讀回來永遠是 0）。
-  const validStatKeys = new Set(['wins', 'socketed', 'refined', 'worldWins', 'worldDefeats', 'bossKills', 'punched', 'statusApplied', 'decomposes', 'producedOnce', 'defeatStreak', 'clearedZones', 'finalBosses']);
+  const validStatKeys = new Set(['wins', 'socketed', 'refined', 'worldWins', 'worldKills', 'worldDefeats', 'bossKills', 'punched', 'statusApplied', 'decomposes', 'producedOnce', 'defeatStreak', 'clearedZones', 'finalBosses']);
   Object.keys(s.stats).forEach(key => {
     if (!validStatKeys.has(key)) delete s.stats[key];
     else if (key !== 'clearedZones' && key !== 'finalBosses') s.stats[key] = nonNegativeInt(s.stats[key]);
@@ -7026,6 +7026,7 @@ function settleWorld(win) {
 
   if (win) {
     state.stats.worldWins += 1;
+    state.stats.worldKills = (state.stats.worldKills || 0) + w.enemies.filter(e => e.hp <= 0).length;
     const firstClear = !eventBoss && !state.stats.clearedZones[zone.id];
     if (!eventBoss) state.stats.clearedZones[zone.id] = true;
     const loot = {
@@ -9727,7 +9728,7 @@ function claimMilestone(id) {
 }
 
 function worldQuestProgress(quest) {
-  const current = quest.metric === 'wins'
+  const current = quest.metric === 'kills' ? (state.stats.worldKills || 0) : quest.metric === 'wins'
     ? (state.stats.worldWins || 0)
     : quest.metric === 'boss'
       ? (state.stats.bossKills || 0)
@@ -10722,7 +10723,7 @@ function renderBattle() {
     if (earlyNight) earlyNight.title = blocker ? blocker.text : (warning || (forecast ? forecast.text : '進入夜晚守城'));
   }
   const morningBtn = document.getElementById('morningBtn');
-  if (morningBtn) morningBtn.classList.toggle('hidden', !state.postNight && state.phase !== 'night');
+  if (morningBtn) morningBtn.classList.toggle('hidden', !state.postNight);
   const worldStart = document.getElementById('worldStart');
   if (worldStart) {
     // v858：這裡原本有 `!worldDefenders().length`，導致新局第一次進大世界時
@@ -12930,7 +12931,7 @@ document.addEventListener('click', (ev) => {
   }
   if (action === 'craft') return craft(id);
   if (btn.dataset.tab) { state.selectedTab = btn.dataset.tab; document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b === btn)); return afterChange(); }
-  if (action) {
+  if (action && action !== 'world-zone' && action !== 'assign-outpost' && action !== 'bag-owner') {
     addLog(`操作「${action}」尚未接線或目前版本不支援；已記錄此原型問題。`);
     render();
   }

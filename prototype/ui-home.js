@@ -165,10 +165,10 @@ function renderBuildings() {
     </section>
     <section class="home-group">
       <h3>${buildingIconHtml('farm', true)} 我的家園配置</h3>
-      <div class="panel-note unplaced-note"><span class="building-sub">已放置 ${Object.values(state.buildings).filter(b=>b.plot).length} 座</span>${unplacedText}</div>
+      <div class="panel-note unplaced-note"><span class="building-sub">已放置 ${Object.values(state.buildings).filter(b=>b.plot).length + Object.values(state.defense||{}).filter(b=>b.plot).length + Object.values(state.facilities||{}).filter(b=>b.plot).length} 座</span>${unplacedText}</div>
       <div class="home-grid">${homeGrid}</div>
     </section>
-    <details class="home-group home-craft">
+    <details class="home-group home-craft" ${state.ui.homeCraftOpen ? 'open' : ''}>
       <summary>⚒️ 製作與鍛造</summary>
       <div class="group-grid">${workshop}</div>
     </details>

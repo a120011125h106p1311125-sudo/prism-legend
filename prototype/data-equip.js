@@ -198,7 +198,7 @@ function milestoneProgressText(milestone) {
 
 const WORLD_QUESTS = [
   { id: 'world-first', name: '初次遠征', icon: '🗺️', metric: 'wins', target: 1, desc: '擊退 1 隻野外怪物，熟悉大世界半即時戰鬥。', reward: { food: 15, wood: 10, coin: 20 }, check: s => s.stats.worldWins >= 1 },
-  { id: 'world-hunt-5', name: '野外狩獵', icon: '🏹', metric: 'wins', target: 5, desc: '累計擊退 5 隻野外怪物，攜回實用戰鬥物資。', reward: { stone: 12, iron: 6, leather: 6 }, check: s => s.stats.worldWins >= 5 },
+  { id: 'world-hunt-5', name: '野外狩獵', icon: '🏹', metric: 'kills', target: 5, desc: '累計擊退 5 隻野外怪物，攜回實用戰鬥物資。', reward: { stone: 12, iron: 6, leather: 6 }, check: s => (s.stats.worldKills || 0) >= 5 },
   { id: 'world-explore-2', name: '踏足新區域', icon: '🧭', metric: 'zones', target: 2, desc: '攻略 2 個不同探索區域，累積冒險材料。', reward: { dust: 6, ore: 2, shard: 4 }, check: s => Object.keys(s.stats.clearedZones || {}).length >= 2 },
   { id: 'world-boss-1', name: '首領討伐', icon: '👿', metric: 'boss', target: 1, desc: '擊退 1 名區域首領，取得高階強化材料。', reward: { essence: 2, ore: 2, scrap: 4 }, check: s => s.stats.bossKills >= 1 },
   { id: 'world-ending', name: '星界重綻', icon: '🌟', metric: 'ending', target: 1, desc: '討伐兩名滅世級首領，完成主線結局；此任務只記錄結局進度，不發放額外資源。', reward: {}, check: s => Boolean(s.endingDone) }
