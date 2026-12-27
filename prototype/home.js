@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1089';
+const APP_VERSION = 'prototype-1090';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -2777,7 +2777,7 @@ const POSITIONS = {
 };
 
 function defaultPosition(job) {
-  if (job === 'knight' || job === 'berserker' || job === 'beastrider') return 'front';
+  if (['knight','berserker','beastrider','angelknight','gateguard','earthwalker','hearn','eleora','chaosannihilation'].includes(job)) return 'front';
   if (job === 'archer' || job === 'rogue' || job === 'shadowblade') return 'tower';
   return 'back';
 }
@@ -8720,7 +8720,7 @@ function openGachaFx(pending) {
   const canvas = document.getElementById('gachaFxCanvas');
   if (!overlay || !canvas) return;
   if (!gachaFxBound) {
-    const charge = event => { if (gachaFx?.stage === 2) gachaFx.energy = Math.min(1, gachaFx.energy + (event.type === 'pointermove' && !event.buttons ? 0 : 0.16)); };
+    const charge = event => { if (gachaFx?.stage === 2) gachaFx.energy = Math.min(1, gachaFx.energy + (event.type === 'pointermove' && !event.buttons ? 0 : 0.34)); };
     overlay.addEventListener('pointerdown', charge);
     overlay.addEventListener('pointermove', charge);
     gachaFxBound = true;
@@ -10736,6 +10736,8 @@ function renderBattle() {
   if (worldBoss) {
     worldBoss.disabled = state.phase !== 'day' || !defenders().length || world.mode !== 'idle' || world.cooldown > 0 || state.stamina < 25;
     worldBoss.textContent = defenders().length ? '挑戰區域首領（25 體力）' : '首領需先派家園防守角色';
+    worldBoss.title = worldBoss.disabled ? (defenders().length ? '目前不能挑戰：白天、體力 25、野外閒置時才能挑戰' : '先派 1 人駐守防守，再挑戰首領') : '挑戰區域首領';
+    if (worldStart) worldStart.title = worldStart.disabled ? '目前不能探索：白天、體力 15、野外閒置時才能出發' : '探索野外';
   }
   const worldHint = document.getElementById('worldActionHint');
   if (worldHint) {
@@ -12025,7 +12027,7 @@ function openRosterModal() {
   const restAllHtml = injuredHeroes.length
     ? `<p class="muted">🩹 ${injuredHeroes.length} 名受傷</p><div class="unit-actions"><button data-action="rest-all">全部休養（${injuredHeroes.length} 人，免費）</button></div>`
     : '';
-  openModal(`<h2>同伴名單</h2><p class="roster-sub">同伴 ${state.roster.length} 人｜名冊 ${rosterCapText()}</p><details class="roster-desc" ${state.ui?.rosterOpen?'open':''} ontoggle="state.ui.rosterOpen=this.open"><summary>說明</summary><p class="muted roster-note">${worldCapNote}</p></details>${restAllHtml}<div class="card-row">${state.roster.map(heroCard).join('')}</div>${reserveHtml}<div class="unit-actions"><button data-close>關閉</button></div>`);
+  openModal(`<h2>同伴名單</h2><p class="roster-sub">同伴 ${state.roster.length} 人（戰鬥 ${combatRosterCount()}・家園人手 ${homeSupportCount()}）｜名冊 ${rosterCapText()}</p><details class="roster-desc" ${state.ui?.rosterOpen?'open':''} ontoggle="state.ui.rosterOpen=this.open"><summary>說明</summary><p class="muted roster-note">${worldCapNote}</p></details>${restAllHtml}<div class="card-row">${state.roster.map(heroCard).join('')}</div>${reserveHtml}<div class="unit-actions"><button data-close>關閉</button></div>`);
   // 名單原本不在 activeModal 追蹤裡：按「休息／全部休養」後整個名單會被關掉，玩家得重新打開。
   activeModal = { view: 'roster' };
 }
