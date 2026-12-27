@@ -4494,3 +4494,13 @@ body:has(#titleMenu:not(.hidden)) .bottom-nav,body:has(#selectScreen:not(.hidden
 .select-actions button{flex:1 1 40%;padding:11px 8px}
 .select-heading{top:2%}
 }
+
+/* v1153 首屏大標題與頂部提醒列交疊修正：標題／選角畫面不顯示家園提醒列，
+   大標題下移避開頂部版號列，手機直式維持單行不與提醒列交疊。 */
+body.title-open #earlyNightHint,body.title-open #siegeWarning{display:none!important}
+body:has(#titleMenu:not(.hidden)) #earlyNightHint,body:has(#selectScreen:not(.hidden)) #earlyNightHint,
+body:has(#titleMenu:not(.hidden)) #siegeWarning,body:has(#selectScreen:not(.hidden)) #siegeWarning{display:none!important}
+.game-logo{top:max(9%,72px);white-space:nowrap;z-index:2}
+@media(max-width:720px){
+ .game-logo{top:76px;font-size:clamp(36px,11vw,52px);letter-spacing:.08em}
+}
