@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1090';
+const APP_VERSION = 'prototype-1091';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -2550,7 +2550,7 @@ function gainExp(hero, amount) {
     hero.exp -= threshold;
     hero.level += 1;
     threshold = expNextThreshold(hero);
-    addLog(`${hero.icon} ${hero.name} 升到 ${hero.level} 級！`);
+    addLog(`${hero.name} 升到 ${hero.level} 級！`);
   }
 }
 
