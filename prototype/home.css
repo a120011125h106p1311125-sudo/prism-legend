@@ -4513,3 +4513,6 @@ body:has(#modalBackdrop:not(.hidden)) .bottom-nav,body:has(#modalBackdrop:not(.h
 @media (max-width:900px){
  .world-stage:has(.ro-battle-frame.ro-active){min-height:min(62vh,560px)}
 }
+
+/* v1155 出征名單確認列固定 modal 底部 */
+#modalBody .advisor-actions{position:sticky;bottom:0;z-index:3;background:#14201a;padding:10px 0 2px;margin-top:12px;border-top:1px solid var(--line)}
