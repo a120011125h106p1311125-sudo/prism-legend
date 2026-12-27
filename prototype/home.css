@@ -4483,3 +4483,14 @@ body.home-layout .log.records-open,body.home-layout .loot-report.records-open{di
 body{padding-bottom:64px}.bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:999;background:#111827;padding:8px;gap:6px}.bottom-nav button{flex:1}details:not([open])>.group-grid{display:none!important}
 .quick-shortcuts{display:none}
 @media(max-width:720px){body{padding-bottom:64px}.bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:999;background:#111827;padding:8px;gap:6px}.bottom-nav button{flex:1}.quick-shortcuts{display:flex;position:sticky;top:0;z-index:998;gap:6px;padding:6px;background:#111827}.quick-shortcuts button{flex:1}}
+/* v1087 選角/主選單不被底部導覽與快捷蓋住；手機選角堆疊 */
+body.title-open .bottom-nav,body.title-open .quick-shortcuts{display:none!important}
+body:has(#titleMenu:not(.hidden)) .bottom-nav,body:has(#selectScreen:not(.hidden)) .bottom-nav,body:has(#titleMenu:not(.hidden)) .quick-shortcuts,body:has(#selectScreen:not(.hidden)) .quick-shortcuts{display:none!important}
+@media(max-width:720px){
+.select-roster{left:3%;right:3%;width:94%;top:11%;height:46%}
+.select-sprite{width:84px;height:126px}
+.select-detail{left:3%;right:3%;width:auto;top:auto;bottom:96px;height:auto;max-height:24%;overflow:auto;padding:10px 12px}
+.select-actions{left:3%;right:3%;bottom:12px;flex-wrap:wrap;justify-content:center}
+.select-actions button{flex:1 1 40%;padding:11px 8px}
+.select-heading{top:2%}
+}

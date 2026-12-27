@@ -15,7 +15,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1086';
+const APP_VERSION = 'prototype-1088';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -29,7 +29,7 @@ function isEarlyRegularZone(zone) {
 const MAX_OUTPOST_LEVEL = 3;
 const GAME_TITLE = '星界傳說';
 let autoHuntEnabled = true;
-const LEGACY_COMBAT_METHOD = false;
+const LEGACY_COMBAT_METHOD = true; // v1088 楊城市拍板先恢復舊戰鬥，能玩再說
 
 const RARITIES = {
   common: { name: '普通', mult: 1.0, weight: 55, minStage: 0 },
@@ -377,10 +377,12 @@ function normalizeState(s) {
   const allowedSocketCardKeys = new Set(['uid', 'id', 'name', 'slot', 'effects', 'desc', 'level', 'locked', 'boundEquip']);
   s.codex = s.codex && typeof s.codex === 'object' && !Array.isArray(s.codex) ? s.codex : {};
   Object.keys(s.codex).forEach(k => { const n = Number(s.codex[k]); if (Number.isFinite(n) && n > 0) s.codex[k] = Math.min(9999, Math.round(n)); else delete s.codex[k]; });
+  (Array.isArray(s.roster)?s.roster:[]).forEach(h=>{ const jid=h?.jobId||h?.job; if(jid && !s.codex[jid]) s.codex[jid]=1; });
   s.resources = s.resources && typeof s.resources === 'object' ? s.resources : {};
   resourceKeys.forEach(key => { s.resources[key] = nonNegativeInt(s.resources[key]); });
   Object.keys(s.resources).forEach(key => { if (!resourceKeys.includes(key)) delete s.resources[key]; });
-  s.enemy = null;
+  s.enemy = (s.enemy && Array.isArray(s.enemy.units) && s.enemy.units.some(u=>u && Number(u.hp)>0)) ? s.enemy : null;
+  if (s.phase==='night' && s.enemy) s.postNight = false;
   const validArchiveObject = item => item && typeof item === 'object' && !Array.isArray(item);
   s.equipment = Array.isArray(s.equipment) ? s.equipment.filter(validArchiveObject) : [];
   s.socketCards = Array.isArray(s.socketCards) ? s.socketCards.filter(validArchiveObject) : [];
@@ -496,6 +498,7 @@ function normalizeState(s) {
   const interruptedBoss = Boolean(s.world.isBoss);
   s.world.active = false;
   s.world.mode = 'idle';
+  (s.roster||[]).forEach(h=>{ if(h.assignment==='world') h.assignment='idle'; });
   s.world.targetEid = null;
   s.world.isBoss = false;
   s.world.approaching = false;
@@ -506,6 +509,7 @@ function normalizeState(s) {
   s.world.lastDefenderDamage = 0;
   s.world.combatReport = sanitizeCombatReport(s.world.combatReport);
   if (interruptedWorld) {
+    (s.roster||[]).forEach(h=>{ if(h.assignment==='world') h.assignment='idle'; });
     s.world.report = `上一場${interruptedBoss ? '首領戰' : '野外遭遇戰'}（${s.world.zone || '野外'}）在重新整理時中斷：已擊退 ${interruptedKilled}/${interruptedTotal}，體力不退、戰利品保留。請按「探索野外」重新出發。`;
   }
   s.battle = s.battle && typeof s.battle === 'object' ? s.battle : {};
@@ -2267,7 +2271,7 @@ function equipmentRecommendation(eq) {
         ? '偏支援生產'
         : '綜合配件';
   const setText = setInfo
-    ? `套裝 ${setCount}/${setInfo.pieces.length} 件${nextTier ? `｜还差 ${nextTier - setCount} 件啟動 ${nextTier} 件共鳴` : '｜共鳴件數已達'}`
+    ? `套裝 ${setCount}/${setInfo.pieces.length} 件${nextTier ? `｜還差 ${nextTier - setCount} 件啟動 ${nextTier} 件共鳴` : '｜共鳴件數已達'}`
     : '一般裝備，無套裝共鳴';
   const cardText = emptySlots > 0 && looseCards.length
     ? `相容未鑲卡 ${looseCards.length} 張`
@@ -9804,7 +9808,7 @@ function renderWorldQuests() {
     // v822：獎勵原本是「食物 15、木材 10、金幣 20」一行灰字，改成三顆小膠囊；
     // 進度從括號數字變成進度條＋右上角金膠囊，任務狀態另外給邊框色（可領取/進行中/已領取）。
     const rewardChips = Object.entries(quest.reward || {})
-      .map(([key, value]) => `<span class="quest-reward">${RESOURCE_ICONS[key] || '物'}${resourceText(key, value)}</span>`)
+      .map(([key, value]) => `<span class="quest-reward">${resourceText(key, value)}</span>`)
       .join('') || '<span class="quest-reward quest-reward-none">無額外資源</span>';
     const pct = Math.max(0, Math.min(100, Math.round((progress.current / Math.max(1, progress.target)) * 100)));
     const questState = claimed ? 'is-claimed' : done ? 'is-ready' : 'is-progress';
@@ -13008,8 +13012,9 @@ document.querySelectorAll('.tabs button').forEach(btn => btn.addEventListener('c
   afterChange();
 }));
 
+let productionTickCounter = 0;
 setInterval(() => {
-  productionTick();
+  if (++productionTickCounter % 10 === 0) productionTick(); // v1088 生產每10秒一輪，避免資源秒滿、上班秒升級
   defenseRoTick();
   tickWorldCooldown();
 }, 1000);
