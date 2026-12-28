@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1196';
+const APP_VERSION = 'prototype-1197';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -1647,13 +1647,13 @@ function openStarterDraft() {
     const rar = RARITIES[rarity] || RARITIES.common;
     const on = picked.has(jobId);
     return `<button type="button" class="starter-card rar-${rarity} ${on ? 'picked' : ''}" data-action="starter-pick" data-id="${job.id}">
-      <span class="starter-card-icon">${job.icon || '✦'}</span>
+      <span class="starter-card-icon">${job.name.slice(0,1)}</span>
       <strong>${job.name}</strong>
       <span class="starter-card-rar">${rar.name}</span>
       <span class="starter-card-note">${job.skill ? `技能：${job.skill.name}` : (job.type === 'hero' ? '戰鬥型' : '支援型')}</span>
     </button>`;
   }).join('');
-  openModal(`<h2>✦ 新手十連（免費）</h2>
+  openModal(`<h2>新手十連（免費）</h2>
     <p class="muted">開局一次性福利：從這 10 位裡挑 <strong>${STARTER_PICK_COUNT}</strong> 位留下，其餘放走。
     選完會再加開一個補給箱（有機會直接出<strong>菁英</strong>）。</p>
     <div class="starter-grid">${cards}</div>
@@ -1701,8 +1701,8 @@ function starterConfirm() {
   const rows = d.picked.map(jobId => {
     const rarity = starterRarityOf(jobId);
     const hero = starterAddHero(jobId, rarity);
-    if (hero.duplicate) { dupeDust += hero.dust; return `${hero.icon} ${hero.name}（重複 → 星辰塵 ×${hero.dust}）`; }
-    return `${hero.icon} ${hero.name}（${(RARITIES[rarity] || RARITIES.common).name}）`;
+    if (hero.duplicate) { dupeDust += hero.dust; return `${hero.name}（重複 → 星辰塵 ×${hero.dust}）`; }
+    return `${hero.name}（${(RARITIES[rarity] || RARITIES.common).name}）`;
   });
   const bonusRarity = Math.random() < STARTER_BONUS_HOLO_RATE ? 'holo' : 'rare';
   // v869：保底箱如果玩家手上完全沒有坦職，優先給該稀有度的坦職（沒有才退回隨機戰鬥職）。
@@ -1721,12 +1721,12 @@ function starterConfirm() {
   d.done = true;
   addLog(`新手十連：留下 ${rows.join('、')}${bonusHero ? `；補給箱開出 ${bonusHero.icon} ${bonusHero.name}（${(RARITIES[bonusHero.rarity] || RARITIES.common).name}）` : ''}。`);
   saveState();
-  openModal(`<h2>✦ 開局隊伍成形</h2>
+  openModal(`<h2>開局隊伍成形</h2>
     <p class="muted">這 5 位加入了你的隊伍：</p>
     <ul class="starter-result">${rows.map(t => `<li>${t}</li>`).join('')}</ul>
-    ${bonusHero ? `<p class="starter-bonus rar-${bonusHero.rarity}">🎁 額外補給箱：<strong>${bonusHero.icon} ${bonusHero.name}</strong>${bonusHero.duplicate ? ` 已擁有，轉為<strong>星辰塵 ×${bonusHero.dust}</strong>` : `（${(RARITIES[bonusHero.rarity] || RARITIES.common).name}）`}</p>` : ''}
-    ${dupeDust ? `<p class="muted">♻️ 重複角色已轉成星辰塵 ×${dupeDust}（可在召喚卡池累積）。</p>` : ''}
-    ${state.roster.some(h => TAUNT_DEFENDER_JOBS.has(h.job)) ? '<p class="muted">🛡️ 隊上有坦職：入夜時他會站在「前排城門」吸怪，後排才不會被直接打。</p>' : '<p class="muted">⚠️ 隊上還沒有坦職：入夜前記得到「同伴」用前排站位，或先抽一張坦。</p>'}
+    ${bonusHero ? `<p class="starter-bonus rar-${bonusHero.rarity}">額外補給箱：<strong>${bonusHero.name}</strong>${bonusHero.duplicate ? ` 已擁有，轉為<strong>星辰塵 ×${bonusHero.dust}</strong>` : `（${(RARITIES[bonusHero.rarity] || RARITIES.common).name}）`}</p>` : ''}
+    ${dupeDust ? `<p class="muted">重複角色已轉成星辰塵 ×${dupeDust}（可在召喚卡池累積）。</p>` : ''}
+    ${state.roster.some(h => TAUNT_DEFENDER_JOBS.has(h.job)) ? '<p class="muted">隊上有坦職：入夜時他會站在「前排城門」吸怪，後排才不會被直接打。</p>' : '<p class="muted">隊上還沒有坦職：入夜前記得到「同伴」用前排站位，或先抽一張坦。</p>'}
     <p class="muted">名冊上限已提高到 ${rosterCap()}（兵營升級可再往上）。守城前記得到「同伴」把最強的幾位設成「駐守防守」。</p>
     <div class="unit-actions"><button data-action="starter-finish">開始遊戲</button></div>`, { hideClosePreview: true });
 }
@@ -2997,7 +2997,7 @@ function openBranchChoice(heroId) {
     const combat = job.combat || {};
     const healText = combat.heal ? `｜治療 ${combat.heal}` : '';
     return `<button type="button" class="branch-choice preview-job" data-action="choose-branch" data-id="${branchId}" data-hero="${hero.uid}">
-      <div class="item-top"><strong>${job.icon} ${meta.line}</strong><span class="muted">第一步：${firstStage.name || meta.chain[1]}</span></div>
+      <div class="item-top"><strong>${meta.line}</strong><span class="muted">第一步：${firstStage.name || meta.chain[1]}</span></div>
       <div class="muted">${meta.chain.slice(1).join(' → ')}</div>
       <div class="muted">屬性：${attackTypeLabel(job.attackType)}｜血 ${combat.hp || 0}｜攻 ${combat.atk || 0}｜防 ${combat.def || 0}${healText}</div>
       <div class="muted">技能：${job.skill ? job.skill.name : '—'}</div>
@@ -3030,7 +3030,7 @@ function chooseBranch(heroId, branchId) {
   const meta = JOB_META[branch.id];
   const nextStageName = meta?.stages[1]?.name || branch.name;
   closeModal();
-  addLog(`${hero.icon} ${hero.name} 選擇${meta?.line || branch.name}，成為${nextStageName}（轉職費：金幣 ${cost.coin}、星界精華 ${cost.essence}、主角轉職結晶 1）；HP/攻擊/防禦依分支成長。`);
+  addLog(`${hero.name} 選擇${meta?.line || branch.name}，成為${nextStageName}（轉職費：金幣 ${cost.coin}、星界精華 ${cost.essence}、主角轉職結晶 1）；HP/攻擊/防禦依分支成長。`);
   afterChange();
 }
 
@@ -3044,11 +3044,11 @@ function openAdminJobChoice() {
     if (!job || !meta) return '';
     const active = hero.job === branchId;
     return `<button type="button" class="branch-choice ${active ? 'preview-job' : ''}" data-action="admin-choose-job" data-id="${branchId}" data-hero="${hero.uid}">
-      <div class="item-top"><strong>${job.icon} ${meta.line}</strong>${active ? '<span class="muted">目前職業</span>' : ''}</div>
+      <div class="item-top"><strong>${meta.line}</strong>${active ? '<span class="muted">目前職業</span>' : ''}</div>
       <div class="muted">${meta.chain.join(' → ')}</div>
     </button>`;
   }).join('');
-  openModal(`<h2>🛠️ 自由轉職（除錯）</h2><p class="muted">選中同伴：${hero.name}；不受等級、結晶、金幣或解鎖前置限制，只影響本機測試存檔。</p><div class="branch-grid">${choices}</div><div class="unit-actions"><button data-close>關閉</button></div>`);
+  openModal(`<h2>自由轉職（除錯）</h2><p class="muted">選中同伴：${hero.name}；不受等級、結晶、金幣或解鎖前置限制，只影響本機測試存檔。</p><div class="branch-grid">${choices}</div><div class="unit-actions"><button data-close>關閉</button></div>`);
 }
 
 function expBarHtml(hero) {
@@ -3102,7 +3102,7 @@ function promoteHero(heroId) {
     hero.name = info.nextName;
   }
   if (promotedStage.icon) hero.icon = promotedStage.icon;
-  addLog(`${hero.icon} ${hero.name} 晉升為 ${info.nextName}（轉職費：金幣 ${cost.coin}、星界精華 ${cost.essence}、轉職結晶 1），HP/攻擊/防禦提升 12%。`);
+  addLog(`${hero.name} 晉升為 ${info.nextName}（轉職費：金幣 ${cost.coin}、星界精華 ${cost.essence}、轉職結晶 1），HP/攻擊/防禦提升 12%。`);
   afterChange();
   refreshRelatedModal();
 }
@@ -3182,7 +3182,7 @@ function defenderPreview(hero) {
   const taunting = defenderTaunting(projected);
   const pos = POSITIONS[position] || POSITIONS.back;
   const power = combatPower(projected);
-  const text = `守城預覽：${pos.icon}${pos.name}｜${role === 'worker' ? '工人後備' : '戰鬥型'}｜${taunting ? '可嘲諷前排' : '不嘲諷'}｜HP ${stats.hp}｜防禦 ${stats.def}｜戰力 ${power}${stats.guardianBonus ? '｜最終守護加成生效' : ''}`;
+  const text = `守城預覽：${pos.name}｜${role === 'worker' ? '工人後備' : '戰鬥型'}｜${taunting ? '可嘲諷前排' : '不嘲諷'}｜HP ${stats.hp}｜防禦 ${stats.def}｜戰力 ${power}${stats.guardianBonus ? '｜最終守護加成生效' : ''}`;
   return { position, role, taunting, stats, power, text };
 }
 
@@ -3335,7 +3335,7 @@ function worldSquadPreview(zoneArg) {
       counter,
       stats,
       power,
-      text: `遠征預覽：${hero.icon}${hero.name}｜${role === 'worker' ? '工人後備' : '戰鬥型'}｜${taunting ? '前排嘲諷' : '非嘲諷'}｜${healerSkill ? '治療技能' : healerStat ? '治療數值・非治療技' : '無治療'}｜${counter ? '克制首領弱點' : '未克制弱點'}｜戰力 ${power}`
+      text: `遠征預覽：${hero.name}｜${role === 'worker' ? '工人後備' : '戰鬥型'}｜${taunting ? '前排嘲諷' : '非嘲諷'}｜${healerSkill ? '治療技能' : healerStat ? '治療數值・非治療技' : '無治療'}｜${counter ? '克制首領弱點' : '未克制弱點'}｜戰力 ${power}`
     };
   });
   const totalPower = items.reduce((sum, item) => sum + item.power, 0);
@@ -3485,7 +3485,7 @@ function growthGapPreview() {
       emptySlots,
       promotionReady: promotion.ready,
       issues,
-      text: `${hero.icon}${hero.name}：${issues.length ? issues.join('、') : '編制狀態平穩'}`
+      text: `${hero.name}：${issues.length ? issues.join('、') : '編制狀態平穩'}`
     };
     let group = 'idle';
     if (hero.assignment === 'defense') group = 'defense';
@@ -3529,10 +3529,10 @@ function investmentOrderPreview() {
     if (hero.assignment === 'defense' || hero.assignment === 'world') score += 20;
     if (equipped.length === 0) score += 10;
     const text = promotion.ready
-      ? `${hero.icon}${hero.name}：可晉升｜戰力 ${power}｜${hero.assignment === 'idle' ? '閒置中' : '已編制'}`
+      ? `${hero.name}：可晉升｜戰力 ${power}｜${hero.assignment === 'idle' ? '閒置中' : '已編制'}`
       : promotion.info.canPromote
-        ? `${hero.icon}${hero.name}：晉升待補 ${promotion.hint}｜戰力 ${power}`
-        : `${hero.icon}${hero.name}：${promotion.hint}｜戰力 ${power}`;
+        ? `${hero.name}：晉升待補 ${promotion.hint}｜戰力 ${power}`
+        : `${hero.name}：${promotion.hint}｜戰力 ${power}`;
     return { type: 'hero', uid: hero.uid, name: hero.name, icon: hero.icon, assignment: hero.assignment, power, promotionReady: promotion.ready, promotionHint: promotion.hint, missing, score, text };
   });
   const equipmentRecords = state.equipment.map(eq => {
@@ -4432,8 +4432,8 @@ function worldSkillBarHtml() {
   return heroes.map(h => {
     const job = JOBS.find(j => j.id === h.job);
     const cd = h.worldSkillCooldown || 0;
-    if (!job || !job.skill) return `<span class="chip">${h.icon} ${h.name} 支援</span>`;
-    return `<button type="button" data-action="world-skill" data-id="${h.uid}" ${cd > 0 ? 'disabled' : ''}>${job.icon} ${job.skill.name}${cd > 0 ? `（${cd}）` : ''}</button>`;
+    if (!job || !job.skill) return `<span class="chip">${h.name} 支援</span>`;
+    return `<button type="button" data-action="world-skill" data-id="${h.uid}" ${cd > 0 ? 'disabled' : ''}>${job.skill.name}${cd > 0 ? `（${cd}）` : ''}</button>`;
   }).join(''); // v1178 自動練功鈕移到出征操作列固定可見（原在技能列深處判定 not_visible）
 }
 
@@ -7797,7 +7797,7 @@ function settleWorldInner(win) {
       if (dropHero && Math.random() < 0.55) {
         const advanceKey = dropHero.isPlayer ? 'traveler' : dropHero.job;
         state.advancement[advanceKey] = (state.advancement[advanceKey] || 0) + 1;
-        loot.crystals.push(`${dropHero.icon} ${dropHero.name} 轉職結晶`);
+        loot.crystals.push(`${dropHero.name} 轉職結晶`);
         addLog(`首領掉落 ${dropHero.name} 對應的轉職結晶。`);
       } else if (Math.random() < 0.35) {
         awardResource('essence', 1);
@@ -9582,7 +9582,7 @@ function openGachaFocus(result) {
     const img = document.createElement('img'); img.src = job.reference; img.alt = result.jobName;
     img.onerror = () => img.classList.add('is-hidden'); portrait.append(img);
   }
-  document.getElementById('gachaFocusName').textContent = `${result.icon} ${result.jobName}`;
+  document.getElementById('gachaFocusName').textContent = `${result.jobName}`;
   document.getElementById('gachaFocusJob').textContent = `${RARITIES[result.rarityId]?.name || '星靈'}｜${result.typeLabel}`;
   document.getElementById('gachaFocusQuote').textContent = job.desc || job.skill?.desc || result.prodText || '星靈軌跡在召喚陣上顯現。';
   document.getElementById('gachaFocusOverlay').classList.remove('hidden');
@@ -9617,7 +9617,7 @@ function recruitResultCardHtml(result, index) {
         <span class="flip-card-front">
           ${avatarHtml(result.jobId, result.rarityId)}
           <span class="flip-card-info">
-            <strong class="rarity-${result.rarityId}">${result.icon} ${result.jobName}</strong>
+            <strong class="rarity-${result.rarityId}">${result.jobName}</strong>
             <p>稀有度：${RARITIES[result.rarityId].name}｜${result.typeLabel}${result.duplicate ? (result.starUp ? '｜重複升星' : '｜重複轉換') : ''}</p>
             <p>${result.starUp ? `⭐ ${result.starUp.name} 升至 ${result.starUp.stars} 星（數值 +${result.starUp.stars * 8}%）` : result.duplicate ? `已滿星，轉換 ${result.bonusShard} 張卡片碎片${result.bonusEssence ? ` 與 ${result.bonusEssence} 結晶` : ''}` : `生產：${result.prodText}｜數值 ×${result.hero.rarityMult}`}</p>
           </span>
@@ -9811,7 +9811,7 @@ function previewRitual(rarityId, count = 1) {
     ? Array.from({ length: 10 }, (_, index) => ({ ...previewResult, jobName: `${job.name} · 預覽 ${index + 1}` }))
     : [previewResult];
   const html = results.length === 1
-    ? `<div class="modal-hero reveal-result rarity-${rarityId}">${avatarHtml(job.id, rarityId)}<div><h2 class="rarity-${rarityId}">${job.icon} ${job.name}</h2><p>稀有度：${rarity.name}｜完整開卡特效預覽</p><p class="muted">這只是視覺測試，不會消耗金幣或體力，也不會把角色加入隊伍或寫入存檔。</p><div class="unit-actions"><button data-close>繼續</button></div></div></div>`
+    ? `<div class="modal-hero reveal-result rarity-${rarityId}">${avatarHtml(job.id, rarityId)}<div><h2 class="rarity-${rarityId}">${job.name}</h2><p>稀有度：${rarity.name}｜完整開卡特效預覽</p><p class="muted">這只是視覺測試，不會消耗金幣或體力，也不會把角色加入隊伍或寫入存檔。</p><div class="unit-actions"><button data-close>繼續</button></div></div></div>`
     : `<div class="modal-hero reveal-result recruit-result-modal rarity-${rarityId}"><h2>十連翻牌特效預覽｜不消耗資源、不入隊伍、不寫存檔</h2><div class="recruit-result-grid">${results.map(recruitResultCardHtml).join('')}</div><div class="unit-actions"><button data-action="reveal-all-result-cards">一鍵翻開</button><button data-close>繼續</button></div></div>`;
   pendingRecruit = {
     count: results.length,
@@ -10463,12 +10463,12 @@ function claimMilestone(id) {
   if (milestone.requires && !state.milestones.claimed[milestone.requires]) return;
   Object.entries(milestone.reward).forEach(([k, v]) => state.resources[k] = (state.resources[k] || 0) + v);
   const granted = (milestone.grant || []).map(grantCompanion).filter(Boolean);
-  const grantNotes = (milestone.grant || []).map(jobId => { const job = JOBS.find(j => j.id === jobId); const got = granted.find(c => c.job === jobId); return got ? `同伴 ${got.icon} ${got.name} 加入` : `同伴 ${job ? job.name : jobId} 已在隊伍／候補（獎勵已記錄，不重複加入）`; }); // v1175 領獎紀錄必顯示
+  const grantNotes = (milestone.grant || []).map(jobId => { const job = JOBS.find(j => j.id === jobId); const got = granted.find(c => c.job === jobId); return got ? `同伴 ${got.name} 加入` : `同伴 ${job ? job.name : jobId} 已在隊伍／候補（獎勵已記錄，不重複加入）`; }); // v1175 領獎紀錄必顯示
   if (milestone.grantAdvance) state.advancement[milestone.grantAdvance] = (state.advancement[milestone.grantAdvance] || 0) + 1;
   state.milestones.claimed[id] = true;
   const rewardText = resourceEntriesText(milestone.reward);
   const advanceText = milestone.grantAdvance ? '主角轉職結晶 ×1' : '';
-  const grantText = [granted.map(c => `${c.icon} ${c.name}`).join('、'), advanceText].filter(Boolean).join('、');
+  const grantText = [granted.map(c => `${c.name}`).join('、'), advanceText].filter(Boolean).join('、');
   state.homeReward = {
     source: 'milestone',
     win: true,
@@ -10693,7 +10693,7 @@ function openRecruitJobPreview(jobId) {
       <div class="preview-hero-card">
         <div class="preview-avatar">${avatarHtml(job.id, rarityId)}</div>
         <div>
-          <h2 class="rarity-${rarityId}">${job.icon} ${job.name}</h2>
+          <h2 class="rarity-${rarityId}">${job.name}</h2>
           <p>定位：${job.line || (job.type === 'special' ? '特殊召喚角色' : '生活生產系')}｜稀有度：<span class="preview-rarity-text rarity-${rarityId}">${rarity.name}</span></p>
           <p>技能：${job.skill ? `${job.skill.name}：${job.skill.desc}` : '無主動技能'}</p>
           <p class="muted">被動：${jobPassive(job.id).desc || '一般作戰單位'}</p>
@@ -10810,7 +10810,7 @@ function renderGacha() {
     return `<button type="button" class="gacha-job preview-job rarity-border-${rarityId}" data-action="preview-job" data-id="${job.id}">
       <img class="preview-thumb" src="${job.reference}" alt="${job.name}完整參考圖" loading="lazy" decoding="async"/>
       <span class="job-copy">
-        <span class="item-top"><strong class="rarity-${rarityId}">${job.icon} ${job.name}</strong><span class="muted"><span class="preview-rarity-text rarity-${rarityId}">${rarity.name}</span>｜${status}</span></span>
+        <span class="item-top"><strong class="rarity-${rarityId}">${job.name}</strong><span class="muted"><span class="preview-rarity-text rarity-${rarityId}">${rarity.name}</span>｜${status}</span></span>
         <span class="muted">${job.line}｜${attackTypeLabel(job.attackType)}｜${combat}</span>
         <span class="muted">${job.skill ? `${job.skill.name}：${job.skill.desc}` : ''}</span>
         <span class="preview-open">✦ 打開完整瀏覽圖</span>
@@ -10858,7 +10858,7 @@ function renderGacha() {
       : `<div class="gj-stats"><span class="gj-attr">屬性：${attackLabel}｜無戰鬥定位</span></div>`;
     return `<button type="button" class="${cardClass}" ${cardOpen} data-rarity="${rarityId}" title="${job.name}｜${rarity.name}｜${typeLabel}">
       <span class="gj-head">
-        <span class="gj-badge">${job.icon}</span>
+        <span class="gj-badge">職</span>
         <span class="gj-id">
           <span class="gj-name rarity-${rarityId}">${job.name}</span>
           <span class="gj-tags">
@@ -11152,7 +11152,7 @@ function renderBattle() {
   document.getElementById('defPower').textContent = defensePower();
   document.getElementById('defenders').innerHTML = defenders().map(h => {
     const pos = POSITIONS[h.position] || POSITIONS.back;
-    return `<span class="chip">${pos.icon} ${h.icon} ${h.name} · ${pos.name}</span>`;
+    return `<span class="chip">${h.name} · ${pos.name}</span>`;
   }).join('') || '<span class="muted">無駐守英雄</span>';
   const defList = defenders();
   if (defList.length) {
@@ -11173,7 +11173,7 @@ function renderBattle() {
   document.getElementById('worldPower').textContent = worldPower();
   document.getElementById('worldSquad').innerHTML = worldDefenders().map(h => {
     const pos = POSITIONS[h.position] || POSITIONS.back;
-    return `<span class="chip">${pos.icon} ${h.icon} ${h.name} · ${pos.name}</span>`;
+    return `<span class="chip">${h.name} · ${pos.name}</span>`;
   }).join('') || '<span class="muted">尚未指派遠征角色</span>';
   const skillBar = document.getElementById('worldSkillBar');
   if (skillBar) skillBar.innerHTML = worldSkillBarHtml();
@@ -11815,14 +11815,14 @@ function outpostPanelHtml(zone) {
     `<option value="" ${!preview.hero ? 'selected' : ''}>釋出駐點者</option>`,
     ...preview.available.map(h => {
       const amount = h.uid === preview.hero?.uid ? preview.amount : Math.max(1, productionOf(h, preview.resource) + 1);
-      const heroLabel = h.isPlayer ? `🧭 主角：${h.name}` : `${h.icon} ${h.name}`;
+      const heroLabel = h.isPlayer ? `主角：${h.name}` : `${h.name}`;
       return `<option value="${h.uid}" ${preview.hero?.uid === h.uid ? 'selected' : ''}>${heroLabel}｜${resourceText(preview.resource, amount, '+')}</option>`;
     })
   ].join('');
   const upgrade = outpostUpgradeState(zone);
   const nextProductionText = preview.hero && !preview.maxed ? `｜下一週期 ${resourceText(preview.resource, preview.nextAmount, '+')}` : '';
   const workerText = preview.hero
-    ? `${preview.hero.icon} ${preview.hero.name}｜預估每生產週期 ${resourceText(preview.resource, preview.amount, '+')}${nextProductionText}`
+    ? `${preview.hero.name}｜預估每生產週期 ${resourceText(preview.resource, preview.amount, '+')}${nextProductionText}`
     : '目前尚未指派駐點者。';
   const upgradeButton = preview.maxed
     ? `<p class="muted">採集點已達最高等級 Lv.${MAX_OUTPOST_LEVEL}。</p>`
@@ -11844,7 +11844,7 @@ function renderWorldMap() {
   const reputationSummary = `區域${repPreview.text}`;
   const bossWeaknessText = weaknessLabelText(zone.boss.weakness);
   const counterJobs = JOBS.filter(job => (job.type === 'hero' || job.type === 'final') && !job.draft && zone.boss.weakness.includes(job.attackType));
-  const counterText = counterJobs.length ? `｜對策：${counterJobs.map(job => `${job.icon}${job.name}`).join('、')}` : '';
+  const counterText = counterJobs.length ? `｜對策：${counterJobs.map(job => `${job.name}`).join('、')}` : '';
   const eliteWeaknessText = zone.elite ? weaknessLabelText(zone.elite.weakness) : '';
   const fieldMonsters = (ZONE_NORMAL_POOL[zone.id] || []).map(id => MONSTERS.find(monster => monster.id === id)).filter(Boolean);
   const fieldMonsterText = fieldMonsters.length ? fieldMonsters.map(monster => `<span class="monster-chip">${monster.spriteUrl ? `<span class="monster-sprite" style="background-image:url('${monster.spriteUrl}')"></span>` : monster.icon}${monster.name}</span>`).join(' ') : '依區域種族隨機遭遇'; // v917 怪物列表精靈圖
@@ -11861,7 +11861,7 @@ function renderWorldMap() {
       : finalDefeated
         ? (state.endingDone ? '結局已達成｜首領已討伐' : '首領已討伐')
         : unlockedNow ? '可探索' : zoneLockReasonText(targetZone);
-    const eliteText = targetZone.elite ? `｜菁英 ${targetZone.elite.icon} ${targetZone.elite.name}` : '';
+    const eliteText = targetZone.elite ? `｜菁英 ${targetZone.elite.name}` : '';
     const tierText = targetZone.boss.tier === 'apocalypse' ? '滅世級首領' : '區域首領';
     const current = targetZone.id === zone.id;
     return `<div class="zone-progress-item ${clearedNow ? 'cleared' : unlockedNow ? 'open' : 'locked'}${current ? ' current' : ''}">
@@ -11903,7 +11903,7 @@ function renderWorldMap() {
       <summary>首領情報</summary>
       <div class="stat-line muted">${zone.boss.tier === 'apocalypse' ? '滅世級首領' : '區域首領'}：${zone.boss.name} Lv.${zone.bossLevel}｜弱點：${bossWeaknessText}${counterText}${zone.boss.trait ? `｜特性：${zone.boss.trait}` : ''}｜建議留守軍。${zone.boss.reference && zone.boss.profile ? ` <button type="button" class="boss-ref-button" data-action="preview-zone-boss" data-id="${zone.boss.profile}">完整美術圖</button>` : ''}</div>
       <div class="stat-line muted">${BOSS_PHASE_HINT}</div>
-      ${zone.elite ? `<div class="stat-line muted">菁英小王：${zone.elite.icon} ${zone.elite.name} Lv.${zone.eliteLevel || zone.bossLevel - 1}｜弱點：${eliteWeaknessText}${zone.elite.trait ? `｜特性：${zone.elite.trait}` : ''}</div>` : ''}
+      ${zone.elite ? `<div class="stat-line muted">菁英小王：${zone.elite.name} Lv.${zone.eliteLevel || zone.bossLevel - 1}｜弱點：${eliteWeaknessText}${zone.elite.trait ? `｜特性：${zone.elite.trait}` : ''}</div>` : ''}
       <div class="chips">${zone.nodes.map((node, index) => `<button type="button" class="chip map-node" data-action="inspect-map-node" data-zone="${zone.id}" data-index="${index}">${node}</button>`).join('')}</div>
     </details>
     <details class="zone-fold">
@@ -12226,7 +12226,7 @@ function renderSkillBook() {
     const chain = (h.jobBase.chain || [h.jobBase.first || '初心居民', h.name]).join(' → ');
     const promoteText = info.canPromote ? `｜下一階：${info.nextName}（Lv.${info.nextLevel}｜結晶 ${material}/1｜${resourceEntriesText(promotion.cost, { sep: ' / ' })}｜${promotion.hint}）` : '｜已滿階';
     return `<div class="item-card">
-      <div class="item-top"><strong>${h.icon} ${h.name}</strong><span class="muted">${h.jobBase.line || '生活生產系'}｜進階 ${info.stage + 1}/5</span></div>
+      <div class="item-top"><strong>${h.name}</strong><span class="muted">${h.jobBase.line || '生活生產系'}｜進階 ${info.stage + 1}/5</span></div>
       <div class="muted skill-stats">戰力 ${combatPower(h)}｜血 ${s.hp}｜攻 ${s.atk}｜防 ${s.def}｜治療 ${s.heal}</div>
       ${expBarHtml(h)}
       <p class="skill-goal">技能：${h.jobBase.skill ? `${h.jobBase.skill.name}｜${h.jobBase.skill.desc}｜攻 ${s.atk}｜治療 ${s.heal}｜冷卻 ${cooldown || 3} 回合` : `無主動技能｜攻 ${s.atk}｜治療 ${s.heal}`}</p><details class="skill-desc" ${state.ui?.skillOpen?.[h.uid]?'open':''} ontoggle="state.ui.skillOpen=state.ui.skillOpen||{};state.ui.skillOpen['${h.uid}']=this.open"><summary>說明</summary>
@@ -12302,7 +12302,7 @@ function heroCard(h, opts = {}) {
   // 站位同時影響守城與大世界（前排 -10% 承傷、後排給脆皮），所以兩種指派都要能調。
   const canSetPosition = h.assignment === 'defense' || h.assignment === 'world';
   const positionButtons = canSetPosition
-    ? Object.entries(POSITIONS).map(([p, pos]) => `<button data-action="position" data-id="${h.uid}" data-position="${p}" ${h.position === p ? 'class="active"' : ''}>${pos.icon} ${pos.name}</button>`).join('')
+    ? Object.entries(POSITIONS).map(([p, pos]) => `<button data-action="position" data-id="${h.uid}" data-position="${p}" ${h.position === p ? 'class="active"' : ''}>${pos.name}</button>`).join('')
     : '';
   const positionText = canSetPosition && h.position ? ` · ${POSITIONS[h.position].name}` : '';
   const runeState = starRuneState(h);
@@ -12800,9 +12800,9 @@ function bagHtml(opts = {}) {
   // 給伐木者補護甲時直接迷路（實測 selectedHero 仍是藥劑師）。這裡給下拉。
   const ownerSelect = `<select class="bag-owner-select" data-action="bag-owner">`
     + `<option value="">— 選角色 —</option>`
-    + state.roster.map(h => `<option value="${h.uid}"${selected && selected.uid === h.uid ? ' selected' : ''}>${h.icon} ${h.name}（Lv.${h.level}）${h.assignment === 'defense' ? '・駐守' : h.assignment === 'world' ? '・遠征' : ''}</option>`).join('')
+    + state.roster.map(h => `<option value="${h.uid}"${selected && selected.uid === h.uid ? ' selected' : ''}>${h.name}（Lv.${h.level}）${h.assignment === 'defense' ? '・駐守' : h.assignment === 'world' ? '・遠征' : ''}</option>`).join('')
     + `</select>`;
-  const ownerBanner = `<p class="bag-owner">角色：<strong>${selected ? `${selected.icon} ${selected.name}（Lv.${selected.level}）` : '未選擇'}</strong>${ownerSelect}</p>`;
+  const ownerBanner = `<p class="bag-owner">角色：<strong>${selected ? `${selected.name}（Lv.${selected.level}）` : '未選擇'}</strong>${ownerSelect}</p>`;
   // 實測 D151：守軍換上裝備、首頁的「裝備不足」警告消失後，換裝顧問整顆按鈕也跟著不見，
   // 結果背包 75 張卡、37 件裝完全沒有入口可以處置。顧問入口改放背包，永遠找得到。
   const advisorEntry = `<button class="ghost small" data-action="auto-gear-defense">顧問</button>`
@@ -13740,7 +13740,7 @@ document.addEventListener('click', (ev) => {
     if (!hero || (hero.assignment !== 'defense' && hero.assignment !== 'world')) return;
     if (POSITIONS[btn.dataset.position]) {
       hero.position = btn.dataset.position;
-      addLog(`${hero.icon} ${hero.name} 站位改為${POSITIONS[hero.position].name}${hero.assignment === 'world' ? '（遠征）' : ''}。`);
+      addLog(`${hero.name} 站位改為${POSITIONS[hero.position].name}${hero.assignment === 'world' ? '（遠征）' : ''}。`);
     }
     // 只 afterChange() 的話名單卡片還是顯示舊的「後排」，玩家會以為沒生效又點一次。
     afterChange();

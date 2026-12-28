@@ -115,7 +115,7 @@ function renderBuildings() {
     const preview = recipePreview(recipe);
     const costText = resourceEntriesText(recipeState.cost, { sep: ' / ' });
     workshop += `<div class="building-card">
-      <div class="building-head"><strong>${recipe.icon} ${recipe.name}</strong><span class="building-meta">${costText}</span></div>
+      <div class="building-head"><strong>${recipe.name}</strong><span class="building-meta">${costText}</span></div>
       <p class="building-goal">配方：${recipe.name}｜${recipe.desc}</p><details class="building-desc" ${state.ui?.buildingOpen?.[recipe.id]?'open':''} ontoggle="state.ui.buildingOpen=state.ui.buildingOpen||{};state.ui.buildingOpen['${recipe.id}']=this.open"><summary>說明</summary><div class="muted">${preview.text}</div><div class="muted">材料：${recipeState.hint}</div></details>
       <div class="building-actions"><button data-action="craft" data-id="${recipe.id}" ${recipeState.enough ? '' : 'disabled'}>製作｜${recipeState.hint}</button>`
         + ` <button data-action="craft-batch" data-id="${recipe.id}" ${recipeState.enough ? '' : 'disabled'}>×5 一鍵加工</button></div>
@@ -133,7 +133,7 @@ function renderBuildings() {
     const disabled = locked || !recipeState.enough;
     const statusText = locked ? '尚未解鎖' : recipeState.hint;
     workshop += `<div class="building-card">
-      <div class="building-head"><strong>${recipe.icon} ${recipe.name}</strong><span class="building-meta">${locked ? '未解鎖' : costText}</span></div>
+      <div class="building-head"><strong>${recipe.name}</strong><span class="building-meta">${locked ? '未解鎖' : costText}</span></div>
       <details class="building-desc" ${state.ui?.buildingOpen?.[recipe.id]?'open':''} ontoggle="state.ui.buildingOpen=state.ui.buildingOpen||{};state.ui.buildingOpen['${recipe.id}']=this.open"><summary>說明</summary><div class="muted">${recipe.desc}${locked ? '（擊退 5 波怪物後解鎖）' : ''}</div><div class="muted">${preview.text}</div><div class="muted">材料：${statusText}</div></details>
       <div class="building-actions"><button data-action="craft" data-id="${recipe.id}" ${disabled ? 'disabled' : ''}>${locked ? '尚未解鎖' : `鍛造｜${recipeState.hint}`}</button></div>
     </div>`;
@@ -148,7 +148,7 @@ function renderBuildings() {
     const rewardText = resourceEntriesText(milestone.reward);
     const grantText = (milestone.grant || []).map(jobId => {
       const job = JOBS.find(j => j.id === jobId);
-      return job ? `同伴 ${job.icon} ${job.name}` : '';
+      return job ? `同伴 ${job.name}` : '';
     }).filter(Boolean).join('、');
     const guideStep = guideId === milestone.id ? GUIDE_STEPS[milestone.id] : '';
     const progressText = milestoneProgressText(milestone);
@@ -238,7 +238,7 @@ function openBuildingModal(buildingId) {
     state.roster.filter(h => h.assignment === 'idle' || h.uid === b.worker)
       .map(h => {
         const estimate = workerTickEstimate(def.id, h);
-        const heroLabel = h.isPlayer ? `🧭 主角：${h.name}` : `${h.icon} ${h.name}`;
+        const heroLabel = h.isPlayer ? `主角：${h.name}` : `${h.name}`;
         return `<option value="${h.uid}" ${h.uid === b.worker ? 'selected' : ''}>${heroLabel}｜${estimate.text}</option>`;
       })
   ).join('');

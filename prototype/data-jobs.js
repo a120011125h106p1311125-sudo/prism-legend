@@ -291,7 +291,7 @@ function avatarHtml(jobId, rarity = 'common') { const sheet = heroSpriteSheet({j
       ${hat}
       ${scarf}
       <circle cx="45" cy="50" r="7.2" fill="rgba(20, 28, 36, 0.72)" stroke="${color.accent}" stroke-width="1.4"/>
-      <text x="45" y="53" text-anchor="middle" font-size="10" fill="${color.accent}">${job.icon}</text>
+      <text x="45" y="53" text-anchor="middle" font-size="10" fill="${color.accent}">${job.name.slice(0,1)}</text>
     </svg>
   </span>`;
 }
