@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1178';
+const APP_VERSION = 'prototype-1179';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -392,7 +392,7 @@ function normalizeState(s) {
     'uid', 'day', 'phase', 'timeLeft', 'pendingWorldStart', 'stamina', 'siegeStandby', 'prepareLeft',
     'postNight', 'settings', 'staminaReminderSnoozed', 'admin', 'resources', 'roster', 'equipment',
     'socketCards', 'buildings', 'defense', 'facilities', 'enemy', 'worldMode', 'world', 'zoneReputation',
-    'advancement', 'market', 'potions', 'stats', 'endingDone', 'milestones', 'worldQuests', 'homeReward', 'offlineReport', 'outposts',
+    'advancement', 'market', 'potions', 'stats', 'endingDone', 'milestones', 'worldQuests', 'homeReward', 'productionReward', 'offlineReport', 'outposts', // v1179 productionReward 進白名單，生產收益重整仍看得到
     'log', 'selectedHero', 'playerName', 'introDone', 'selectedTab', 'selectedWorldTab', 'page', 'ui', 'battle', 'lastSeen',
     // reserveRoster 之前不在白名單裡 → 存檔正規化時整批候補同伴被刪掉（抽到的治療角色一重載就消失）。
     'reserveRoster',
@@ -716,7 +716,7 @@ function normalizeState(s) {
           exp: nonNegativeInt(member.exp),
           expGain: nonNegativeInt(member.expGain),
           settleExp: nonNegativeInt(member.settleExp), killExp: nonNegativeInt(member.killExp), pickupExp: nonNegativeInt(member.pickupExp), isPlayer: Boolean(member.isPlayer),
-          threshold: nonNegativeInt(member.threshold),
+          threshold: expNextThreshold(nonNegativeInt(member.level) || 1), // v1179 舊結算存的舊門檻（2040）不再顯示，一律同一門檻函式重算
           leveledUp: Boolean(member.leveledUp),
           dead: Boolean(member.dead)
         };
@@ -770,6 +770,7 @@ function normalizeState(s) {
     return reward;
   };
   s.homeReward = sanitizeRewardSummary(s.homeReward, 'home');
+  s.productionReward = sanitizeRewardSummary(s.productionReward, 'home'); // v1179
   s.world.lastLoot = sanitizeRewardSummary(s.world.lastLoot, 'loot');
   s.offlineReport = (s.offlineReport && typeof s.offlineReport==='object' && Number(s.offlineReport.minutes)>=1) ? { minutes:Math.min(120,nonNegativeInt(s.offlineReport.minutes)), coin:nonNegativeInt(s.offlineReport.coin), expEach:nonNegativeInt(s.offlineReport.expEach), heroes:nonNegativeInt(s.offlineReport.heroes) } : null; // v1177 離線短句持久化，重整仍看得到來源
   s.log = Array.isArray(s.log) ? s.log.filter(entry => typeof entry === 'string').slice(0, 30) : [];
@@ -10657,10 +10658,33 @@ function equipmentUpgradeState(e) {
   };
 }
 
+// v1179 手機子分頁：家園（建設/戰況/角色）、大世界（出征/行囊/戰場）、召喚（召喚/卡池/預覽）。
+// 只切 data 屬性讓 CSS 顯示一區，內容全留 DOM；桌面 CSS 不套用、全部並排照舊。
+let lastWorldModeForSubtab = 'idle';
+function applyMobileSubtabs() {
+  state.ui = state.ui || {};
+  if (!['build','battle','roster'].includes(state.ui.homeTab)) state.ui.homeTab = 'build';
+  if (!['field','bag','stage'].includes(state.ui.worldTab)) state.ui.worldTab = 'field';
+  if (!['summon','pool','preview'].includes(state.ui.gachaTab)) state.ui.gachaTab = 'summon';
+  // 野外開戰瞬間自動切戰場子分頁，玩家不用自己找；之後手動切換不被搶
+  const wm = state.world?.mode || 'idle';
+  if (wm !== lastWorldModeForSubtab) {
+    if ((wm === 'combat' || wm === 'roam') && lastWorldModeForSubtab === 'idle') state.ui.worldTab = 'stage';
+    lastWorldModeForSubtab = wm;
+  }
+  const set = (id, attr, val) => { const el = document.getElementById(id); if (el) el.dataset[attr] = val; };
+  set('homePage', 'homeTab', state.ui.homeTab);
+  set('worldPage', 'worldTab', state.ui.worldTab);
+  set('gachaPage', 'gachaTab', state.ui.gachaTab);
+  document.querySelectorAll('[data-action="mobile-subtab"]').forEach(btn => {
+    btn.classList.toggle('active', state.ui[btn.dataset.group + 'Tab'] === btn.dataset.tab);
+  });
+}
 function renderBattle() {
   const mode = state.page === 'gacha' ? 'gacha' : state.page === 'world' ? 'world' : 'home';
   state.worldMode = mode === 'gacha' ? state.worldMode : mode;
-  document.body?.classList?.toggle('home-layout', mode === 'home'); if(document.body?.dataset) document.body.dataset.phase=state.phase||'day';
+  document.body?.classList?.toggle('home-layout', mode === 'home'); if(document.body?.dataset) { document.body.dataset.phase=state.phase||'day'; document.body.dataset.page=mode; }
+  applyMobileSubtabs(); // v1179 手機子分頁狀態同步
   const homePage = document.getElementById('homePage');
   const worldPage = document.getElementById('worldPage');
   const gachaPage = document.getElementById('gachaPage');
@@ -10781,7 +10805,11 @@ function renderBattle() {
       lines.push(`✦ <strong>免費十連</strong>`
         + ` <button class="ghost small" data-action="open-starter">現在挑</button>`);
     }
-    if (state.offlineReport) lines.unshift(`🌙 離線狩獵${state.offlineReport.minutes}分 金幣+${state.offlineReport.coin} EXP+${state.offlineReport.expEach}`); // v1176 來源行首屏可見（短句不被 hintRow 截斷）
+    if (state.offlineReport) lines.unshift(`🌙 離線收益 ${state.offlineReport.minutes}分 金+${state.offlineReport.coin} EXP+${state.offlineReport.expEach}`); // v1179 首屏短句講明來源（無冒號、不被 hintRow 截斷）
+    if (state.productionReward && (state.productionReward.members || []).length) {
+      const prodTop = Object.entries(state.productionReward.resources || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${(RESOURCE_LABELS[k] || k).slice(0, 1)}+${v}`).join(' ');
+      lines.unshift(`🏭 生產收益 ${prodTop} EXP+${state.productionReward.expGain || 0}`); // v1179 生產收益首屏短句
+    }
     const giftInfo = dailyGiftInfo();
     if (giftInfo.canClaim) {
       const giftBonus = giftInfo.nextStreak % 7 === 0;
@@ -11066,9 +11094,11 @@ function renderBattle() {
     if (restoreIdx > 0) lines.unshift(lines.splice(restoreIdx, 1)[0]);
     const otherIdx = lines.findIndex(l => String(l).includes('restore-other-tab'));
     if (otherIdx > 0) lines.unshift(lines.splice(otherIdx, 1)[0]); // v1176 舊備份回溯入口首屏可見可點
-    const offlineIdx = lines.findIndex(l => String(l).includes('離線狩獵'));
-    if (offlineIdx > 0) lines.unshift(lines.splice(offlineIdx, 1)[0]); // v1176 離線收益來源首屏
-    const headCount = 1; // v919 首屏只展開1條 // v898：夜晚首屏以守城為主，白天提醒收合
+    // v1179 離線/生產收益短句釘首屏展開，不收進「還有 N 條」
+    const gainLines = lines.filter(l => String(l).includes('離線收益') || String(l).includes('生產收益'));
+    gainLines.forEach(l => lines.splice(lines.indexOf(l), 1));
+    lines.unshift(...gainLines);
+    const headCount = Math.min(3, Math.max(1, gainLines.length)); // v919 首屏只展開1條，收益短句例外全展開
     const head = lines.slice(0, headCount).map(hintRow).join('');
     const rest = lines.slice(headCount);
     const hintHtml = rest.length
@@ -11602,7 +11632,7 @@ function renderHomeRewardPanel() {
     const levelText = member.leveledUp ? `Lv.${member.beforeLevel}→${member.level} ⬆` : `Lv.${member.level}`;
     const expGain = member.expGain ?? reward.expGain ?? 0;
     const detail = (member.killExp || member.pickupExp || member.settleExp) ? `（結算+${member.settleExp||0}／擊殺+${member.killExp||0}／拾取+${member.pickupExp||0}）` : '';
-    return `<span class="loot-chip">${member.isPlayer ? '主角 ' : ''}${member.name} ${levelText} · EXP ${member.exp}/${member.threshold} · 合計 +${expGain}${detail}</span>`;
+    return `<span class="loot-chip">${member.isPlayer ? '主角 ' : ''}${member.name} ${levelText} · EXP ${member.exp}/${expNextThreshold(member.level)} · 合計 +${expGain}${detail}</span>`;
   }).join('') || '<span class="muted">無成員 EXP 紀錄</span>';
   const extras = [
     ...(reward.equipment || []).map(item => `⚔️ ${item}`),
@@ -11660,7 +11690,7 @@ function renderWorldLootPanel() {
     const levelText = member.leveledUp ? `Lv.${member.beforeLevel}→${member.level} ⬆` : `Lv.${member.level}`;
     const expGain = member.expGain ?? loot.expGain ?? 0;
     const detail = `（結算+${member.settleExp||0}／擊殺+${member.killExp||0}／拾取+${member.pickupExp||0}）`; // v1176 世界收穫面板逐人拆分（v1175 只加在家園面板，毛毛看不到）
-    return `<span class="loot-chip">${member.isPlayer ? '主角 ' : ''}${member.name} ${levelText} · EXP ${member.exp}/${member.threshold} · 合計 +${expGain}${detail}</span>`;
+    return `<span class="loot-chip">${member.isPlayer ? '主角 ' : ''}${member.name} ${levelText} · EXP ${member.exp}/${expNextThreshold(member.level)} · 合計 +${expGain}${detail}</span>`;
   }).join('') || '<span class="muted">無小隊成員紀錄</span>';
   const expBlock = loot.win
     ? `<div class="loot-row"><span>EXP</span><strong>結算小隊各 +${loot.expGain}／擊殺與拾取見下方成員合計</strong></div>
@@ -12371,10 +12401,12 @@ function bagHtml(opts = {}) {
       </section>
       <button class="bag-open-full" data-action="open-bag">📦 開啟完整背包（${equipCounts.all} 件裝備／${cardCounts.all} 張卡／圖鑑）</button>`;
   }
-  return `${cleanupHint}<section class="bag-section"><h3>裝備</h3><div class="item-actions">${equipFilterButtons}</div><div class="card-row">${filteredEquip.map(equipmentCard).join('') || '<p class="muted">尚無裝備</p>'}</div></section>
-    <section class="bag-section"><h3>鑲嵌卡</h3><div class="item-actions">${cardFilterButtons}</div><div class="card-row">${filteredCards.map(socketCardHtml).join('') || '<p class="muted">尚無鑲嵌卡</p>'}</div></section>
-    ${codexHtml}
-    <section class="bag-section"><h3>雜物與材料</h3><div class="bag-misc">${misc}</div></section>`;
+  const bagTab = ['equip','card','codex','misc'].includes(state.ui?.bagTab) ? state.ui.bagTab : 'equip'; // v1179 背包拆子分頁不要拉超級長
+  const bagTabs = `<div class="bag-subtabs">${[['equip','⚔️ 裝備'],['card','🃏 卡片'],['codex','📖 圖鑑'],['misc','🧺 雜物']].map(([t, label]) => `<button data-action="bag-subtab" data-tab="${t}" class="${bagTab === t ? 'active' : ''}">${label}</button>`).join('')}</div>`;
+  return `${cleanupHint}<div class="bag-sections" data-bag-tab="${bagTab}">${bagTabs}<section class="bag-section" data-bag-section="equip"><h3>裝備</h3><div class="item-actions">${equipFilterButtons}</div><div class="card-row">${filteredEquip.map(equipmentCard).join('') || '<p class="muted">尚無裝備</p>'}</div></section>
+    <section class="bag-section" data-bag-section="card"><h3>鑲嵌卡</h3><div class="item-actions">${cardFilterButtons}</div><div class="card-row">${filteredCards.map(socketCardHtml).join('') || '<p class="muted">尚無鑲嵌卡</p>'}</div></section>
+    ${codexHtml.replace('class="bag-section"', 'class="bag-section" data-bag-section="codex"')}
+    <section class="bag-section" data-bag-section="misc"><h3>雜物與材料</h3><div class="bag-misc">${misc}</div></section></div>`;
 }
 
 function openRosterModal() {
@@ -12644,6 +12676,8 @@ document.addEventListener('click', (ev) => {
   }
   if (action === 'switch-page') { state.page = ['home', 'world', 'gacha'].includes(btn.dataset.page) ? btn.dataset.page : 'home'; state.worldMode = state.page === 'gacha' ? state.worldMode : state.page; return afterChange(); }
   if (action === 'world-tab') { state.selectedWorldTab = btn.dataset.wtab; renderWorldSidebar(); return afterChange(); }
+  if (action === 'mobile-subtab') { state.ui = state.ui || {}; state.ui[btn.dataset.group + 'Tab'] = btn.dataset.tab; applyMobileSubtabs(); window.scrollTo(0, 0); return; } // v1179
+  if (action === 'bag-subtab') { state.ui = state.ui || {}; state.ui.bagTab = btn.dataset.tab; const wrap = btn.closest('.bag-sections'); if (wrap) { wrap.dataset.bagTab = btn.dataset.tab; wrap.querySelectorAll('[data-action="bag-subtab"]').forEach(b => b.classList.toggle('active', b === btn)); } return; } // v1179 背包子分頁
   if (action === 'reset-expedition') { resetWorldExpedition('手動重置'); return afterChange(); }
   if (action === 'claim-world-quest') return claimWorldQuest(id);
   if (action === 'open-zone-picker') { const cur=currentZone(); openModal(`<h2>選擇探索區域</h2><div class="zone-picker">${WORLD_ZONES.map(z=>{const un=zoneUnlocked(z);return `<button class="zone-picker-item" data-action="pick-zone" data-zone="${z.id}" ${un?'':'disabled'}>${z.id===cur.id?'▶ ':''}${z.name} · ${z.level}${un?` · EXP 一般 +${worldExpGain(z,false)}／首領 +${worldExpGain(z,true)}`:` · ${zoneLockReasonText(z)}`}</button>`;}).join('')}</div><div class="unit-actions"><button data-close>關閉</button></div>`); return; }

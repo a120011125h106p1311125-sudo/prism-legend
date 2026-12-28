@@ -26,6 +26,15 @@
     @keyframes zoneBannerFade { 0% { opacity: 0; transform: translateX(-50%) translateY(-10px); } 18% { opacity: 1; transform: translateX(-50%) translateY(0); } 78% { opacity: 1; } 100% { opacity: .72; } }
     #errorBanner { position: absolute; left: 10px; right: 10px; top: 52px; z-index: 20; display: none; background: #7a1020; color: #fff; padding: 10px; border-radius: 12px; white-space: pre-wrap; font: 12px/1.55 monospace; }
   #speedButton{position:absolute;right:14px;top:56px;pointer-events:auto;border:1px solid rgba(196,205,255,.55);background:rgba(24,18,42,.72);color:#fff;border-radius:12px;padding:9px 13px;font-weight:700;cursor:pointer}
+  /* v1179 手機戰場視野拉高：技能列縮小，少遮戰場下半部 */
+  @media(max-width:560px){
+    #skillBar{bottom:8px;gap:6px;padding:6px;border-radius:14px}
+    .slot{width:48px;height:48px;border-radius:12px}
+    .slot .icon{font-size:20px}
+    #autoButton,#muteButton,#speedButton{padding:7px 10px}
+    #stateBadge{padding:7px 10px;font-size:12px}
+    #zoneBadge{font-size:11px;padding:6px 10px}
+  }
 </style>
 </head>
 <body>
@@ -366,14 +375,24 @@
   function project3DTo2D(x, y = 0, z = 0) {
     const dx = x - camera.x;
     const dz = z - camera.z;
-    const zoom = 1.45;
+    // v1179 手機視野拉高：原 sx=W/38（手機僅 8.6px/單位），小隊站位橫向只展開
+    // 約 87px、精靈卻約 100px 寬，必然全擠在一起。手機改 sx=W/29、sy 上限 18，
+    // zoom 1.45→1.62 角色等比放大，中心上移 0.58→0.54 露出更多縱深；桌面不變。
+    const mobileView = W < 560;
+    // v1179 桌面也放大拉開（毛毛複檢：桌面角色偏小集中中央名牌重疊）：
+    // zoom 1.45→1.65、sx 上限 22→26、sy 上限 15→18，中心 0.58→0.56。
+    const zoom = mobileView ? 1.62 : 1.65;
     const perspective = Math.max(0.72, Math.min(1.18, 1 + dz * 0.035)) * zoom;
-    const sx = Math.min(W / 38, 22);
-    const sy = Math.min(H / 26, 15);
-    const heightScale = Math.min(H / 18, 10);
+    const sx = mobileView ? Math.min(W / 30, 12.5) : Math.min(W / 34, 26);
+    const sy = mobileView ? Math.min(H / 29, 18) : Math.min(H / 22, 18);
+    const heightScale = mobileView ? Math.min(H / 16, 12) : Math.min(H / 16, 12);
+    const rawX = W / 2 + dx * sx * perspective;
+    // v1179 手機橫向軟夾：中央間距照放大、邊緣單位壓回畫面內不切邊（tanh 壓縮）
+    const softK = mobileView ? 0.4 : 0.44;
+    const viewX = W / 2 + Math.tanh((rawX - W / 2) / (W * softK)) * W * softK;
     return {
-      x: W / 2 + dx * sx * perspective,
-      y: H * 0.58 + dz * sy * perspective - y * heightScale * perspective,
+      x: viewX,
+      y: H * (mobileView ? 0.54 : 0.56) + dz * sy * perspective - y * heightScale * perspective,
       scale: perspective
     };
   }
@@ -412,9 +431,10 @@
   }
 
   // 守城站位：戰鬥單位在鎮外野地攔截，生產工人留守城鎮內。
+  // v1179 站位拉開：原橫向僅 -3.5..3.5，手機投影後全擠中央；改 -4.4..4.4、縱深拉開。
   const PARTY_SLOTS = [
-    { x: -2.3, z: 2.8 }, { x: 2.3, z: 2.8 }, { x: 0, z: 3.8 },
-    { x: -3.5, z: 4.1 }, { x: 3.5, z: 4.1 }, { x: 0, z: 4.7 }
+    { x: -3.2, z: 2.4 }, { x: 3.2, z: 2.4 }, { x: 0, z: 3.6 },
+    { x: -4.4, z: 4.2 }, { x: 4.4, z: 4.2 }, { x: 0, z: 5.0 }
   ];
   const COMBAT_SLOTS = [
     { x: -2.5, z: 1.4 }, { x: 2.5, z: 1.4 }, { x: 0, z: 2.6 },
@@ -1748,6 +1768,27 @@
     });
   }
 
+  // v1179 單位分離：交戰時所有人往同一目標收斂、精靈完全重疊看不清。
+  // 存活單位間距小於 2.7 單位就輕推分開（首領佔位大一點），只推位置不改傷害/射程判定。
+  function applySeparation(dt) {
+    const units = [...defenders, ...monsters].filter(u => u && u.hp > 0 && u.alive !== false);
+    for (let i = 0; i < units.length; i += 1) {
+      for (let j = i + 1; j < units.length; j += 1) {
+        const a = units[i]; const b = units[j];
+        const minDist = (a.boss || b.boss) ? 3.4 : 2.7;
+        let dx = b.x - a.x; let dz = b.z - a.z;
+        let dist = Math.hypot(dx, dz);
+        if (dist >= minDist) continue;
+        if (dist < 0.01) { const ang = (i * 2.4 + j) % (Math.PI * 2); dx = Math.cos(ang); dz = Math.sin(ang); dist = 1; }
+        const push = Math.min(0.5, (minDist - dist) * 1.6 * dt);
+        const ux = dx / dist; const uz = dz / dist;
+        a.x = clampWorld(a.x - ux * push); a.z = clampZ(a.z - uz * push);
+        b.x = clampWorld(b.x + ux * push); b.z = clampZ(b.z + uz * push);
+        // v1179 分離不把小隊推到手機畫面外切邊
+        [a, b].forEach(u => { if (!u.boss && u.eid === undefined) u.x = Math.max(-8, Math.min(8, u.x)); });
+      }
+    }
+  }
   function update(dt, time) {
     if (hitStop > 0) { hitStop -= dt; return; }
     updateAmbient(dt);
@@ -1770,6 +1811,7 @@
     statusClock += dt;
     if (statusClock >= 1) { statusClock = 0; tickCombatStatuses(); }
     updateEnemy(dt);
+    applySeparation(dt); // v1179 交戰單位輕推分開，不擠成一團
     updateCombos(dt);
     updateDrops(dt);
     updateParticles(dt);
@@ -2646,13 +2688,14 @@
     }
 
     const barW = monster.boss ? 76 : 56;
-    drawBar(s.x - barW / 2, s.y - 58, barW, Math.max(0, monster.hp / monster.maxHp), '#55d86a');
+    const labelK = p.scale / 1.45; // v1179 名牌/血條隨角色放大等比上移，不壓在精靈上
+    drawBar(s.x - barW / 2, s.y - 58 * labelK, barW, Math.max(0, monster.hp / monster.maxHp), '#55d86a');
     ctx.font = '11px Microsoft JhengHei'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
     const phaseLabel = monster.boss && (monster.phase || 1) > 1 ? ` · P${monster.phase}` : '';
     const monLabel = `${monster.name}${phaseLabel}`;
     ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 3;
-    ctx.strokeText(monLabel, s.x, s.y - 64);
-    ctx.fillText(monLabel, s.x, s.y - 64);
+    ctx.strokeText(monLabel, s.x, s.y - 64 * labelK);
+    ctx.fillText(monLabel, s.x, s.y - 64 * labelK);
     if (monster.boss && monster.enraged) {
       ctx.strokeStyle = monster.phase === 3 ? 'rgba(255,91,74,.85)' : 'rgba(255,179,71,.8)';
       ctx.lineWidth = 2;
@@ -2695,14 +2738,15 @@
     }
     ctx.restore();
 
-    drawBar(s.x - 28, s.y - 58, 56, Math.max(0, player.hp / player.maxHp), '#55d86a');
-    drawBar(s.x - 28, s.y - 50, 56, Math.max(0, player.sp / player.maxSp), '#54a8ff');
-    drawSetSkillOverlay(player, s.x - 28, s.y - 42, 56);
+    const labelK = p.scale / 1.45; // v1179 名牌/血條隨角色放大等比上移
+    drawBar(s.x - 28, s.y - 58 * labelK, 56, Math.max(0, player.hp / player.maxHp), '#55d86a');
+    drawBar(s.x - 28, s.y - 50 * labelK, 56, Math.max(0, player.sp / player.maxSp), '#54a8ff');
+    drawSetSkillOverlay(player, s.x - 28, s.y - 42 * labelK, 56);
     ctx.font = '11px Microsoft JhengHei'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
     const playerLabel = `${player.name} Lv.${player.level}`;
     ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 3;
-    ctx.strokeText(playerLabel, s.x, s.y - 64);
-    ctx.fillText(playerLabel, s.x, s.y - 64);
+    ctx.strokeText(playerLabel, s.x, s.y - 64 * labelK);
+    ctx.fillText(playerLabel, s.x, s.y - 64 * labelK);
     drawStatusBadges(player, 78);
 
     if (player.cast) {
@@ -2742,14 +2786,15 @@
     }
     ctx.restore();
 
-    drawBar(s.x - 23, s.y - 52, 46, Math.max(0, member.hp / member.maxHp), '#55d86a');
-    drawBar(s.x - 23, s.y - 45, 46, Math.max(0, member.sp / member.maxSp), '#54a8ff');
-    drawSetSkillOverlay(member, s.x - 23, s.y - 37, 46);
+    const labelK = p.scale / 1.45; // v1179 名牌/血條隨角色放大等比上移
+    drawBar(s.x - 23, s.y - 52 * labelK, 46, Math.max(0, member.hp / member.maxHp), '#55d86a');
+    drawBar(s.x - 23, s.y - 45 * labelK, 46, Math.max(0, member.sp / member.maxSp), '#54a8ff');
+    drawSetSkillOverlay(member, s.x - 23, s.y - 37 * labelK, 46);
     ctx.font = '10px Microsoft JhengHei'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
     const memberLabel = `${member.name} Lv.${member.level}`;
     ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 3;
-    ctx.strokeText(memberLabel, s.x, s.y - 58);
-    ctx.fillText(memberLabel, s.x, s.y - 58);
+    ctx.strokeText(memberLabel, s.x, s.y - 58 * labelK);
+    ctx.fillText(memberLabel, s.x, s.y - 58 * labelK);
     drawStatusBadges(member, 70);
   }
 

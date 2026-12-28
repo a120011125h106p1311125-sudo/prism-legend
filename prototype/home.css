@@ -4521,3 +4521,51 @@ body:has(#modalBackdrop:not(.hidden)) .bottom-nav,body:has(#modalBackdrop:not(.h
 
 /* v1166 手機操作：主要出發按鈕與底部導覽觸控高度至少 44px */
 @media(max-width:720px){#worldStart,#worldBoss{min-height:48px;font-size:16px}.bottom-nav button{min-height:48px}}
+
+/* v1179 手機野外戰場視野拉高：楊城市看截圖問「裡面變這麼小？會不會擠在一起」
+   「可以把戰場視野拉高點」。原手機戰場框 328×371（佔視窗高 44%），
+   HUD＋日誌吃掉上下 150px，角色全擠在中央一小塊。改：戰鬥中 stage 加高、
+   戰場框貼齊左右、上下預留縮到 HUD/日誌最小高度，畫布等比加高。 */
+@media(max-width:720px){
+ .world-stage:has(.ro-battle-frame.ro-active){min-height:min(82vh,700px)}
+ #roBattleFrame.ro-battle-frame:not(.defense-ro-frame){left:6px;right:6px;top:54px;bottom:46px;max-height:none}
+ .world-stage:has(.ro-battle-frame.ro-active) .log{height:34px;max-height:34px}
+}
+
+/* v1179 手機子分頁（楊城市：盡量多拆幾個子分頁，不要讓玩家拉超級長的）
+   實測 390×844：召喚 43 屏、家園 17 屏、大世界 18 屏。手機拆子分頁只顯示一區，
+   桌面不顯示子分頁列、全部照舊並排。底部導覽與快捷保留。 */
+.mobile-subtabs{display:none}
+@media(max-width:720px){
+ .mobile-subtabs{gap:6px;padding:8px 12px 0;position:sticky;top:0;z-index:30}
+ body[data-page="home"] .mobile-subtabs[data-subtab-group="home"],
+ body[data-page="world"] .mobile-subtabs[data-subtab-group="world"],
+ body[data-page="gacha"] .mobile-subtabs[data-subtab-group="gacha"]{display:flex}
+ body.title-open .mobile-subtabs{display:none!important}
+ .mobile-subtabs button{flex:1;min-height:44px;border-radius:12px;font-size:15px;font-weight:700;background:rgba(24,18,42,.85);color:#cfd6ff;border:1px solid rgba(196,205,255,.35)}
+ .mobile-subtabs button.active{background:#4f6fd8;color:#fff;border-color:#8fb0ff}
+ /* 家園：建設/戰況/角色 */
+ #homePage[data-home-tab="build"] .battlefield,#homePage[data-home-tab="build"] #rosterPanel{display:none}
+ #homePage[data-home-tab="battle"] .buildings,#homePage[data-home-tab="battle"] #rosterPanel{display:none}
+ #homePage[data-home-tab="roster"] .buildings,#homePage[data-home-tab="roster"] .battlefield{display:none}
+ /* 大世界：出征（區域+出發）/行囊（隊伍任務技能背包）/戰場 */
+ #worldPage[data-world-tab="field"] #worldStage{display:none}
+ #worldPage[data-world-tab="field"] .world-sidebar h2,#worldPage[data-world-tab="field"] .world-sidebar .tabs,#worldPage[data-world-tab="field"] #worldTabContent{display:none}
+ #worldPage[data-world-tab="bag"] #worldStage,#worldPage[data-world-tab="bag"] .world-field-card{display:none}
+ #worldPage[data-world-tab="stage"] .world-sidebar{display:none}
+ /* 召喚：召喚/卡池/預覽 */
+ #gachaPage[data-gacha-tab="summon"] .gacha-columns,#gachaPage[data-gacha-tab="summon"] .gacha-preview{display:none}
+ #gachaPage[data-gacha-tab="pool"] .gacha-hero,#gachaPage[data-gacha-tab="pool"] .gacha-preview{display:none}
+ #gachaPage[data-gacha-tab="preview"] .gacha-hero,#gachaPage[data-gacha-tab="preview"] .gacha-columns{display:none}
+}
+/* v1179 背包子分頁（裝備/卡片/圖鑑/雜物），全尺寸適用，內容留 DOM 只切顯示 */
+.bag-subtabs{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+.bag-subtabs button{flex:1;min-height:40px;border-radius:10px;font-weight:700;background:rgba(24,18,42,.85);color:#cfd6ff;border:1px solid rgba(196,205,255,.35)}
+.bag-subtabs button.active{background:#4f6fd8;color:#fff}
+.bag-sections[data-bag-tab="equip"] .bag-section:not([data-bag-section="equip"]),
+.bag-sections[data-bag-tab="card"] .bag-section:not([data-bag-section="card"]),
+.bag-sections[data-bag-tab="codex"] .bag-section:not([data-bag-section="codex"]),
+.bag-sections[data-bag-tab="misc"] .bag-section:not([data-bag-section="misc"]){display:none}
+/* v1179 修隱藏頁面沒隱藏：手機 .layout{display:block!important} 蓋掉 .hidden，
+   家園/大世界/召喚三頁全疊在一起拉超級長。main.hidden 一律真的隱藏。 */
+main.hidden{display:none!important}
