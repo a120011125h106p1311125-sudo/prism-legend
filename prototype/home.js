@@ -1,7 +1,11 @@
-﻿const SAVE_KEY = 'prism-home-save-v1';
+const ACTIVE_SLOT_KEY = 'prism-active-slot';
+function activeSaveSlot() { try { const n = Number(localStorage.getItem(ACTIVE_SLOT_KEY)); return [1,2,3].includes(n) ? n : 1; } catch (e) { return 1; } }
+function slotSuffix(slot) { return slot > 1 ? `-slot${slot}` : ''; }
+const SAVE_SLOT = activeSaveSlot();
+const SAVE_KEY = 'prism-home-save-v1' + slotSuffix(SAVE_SLOT);
 // 兩個分頁／視窗同時開著遊戲時，後寫的那頁會整份蓋掉另一頁：玩家只覺得「剛剛玩的都不見了」。
 // 偵測到存檔戳記不是自己寫的就先把對方的存檔轉存到這裡，首頁給一顆回溯按鈕。
-const SAVE_OTHER_TAB_KEY = 'prism-home-other-tab-v1';
+const SAVE_OTHER_TAB_KEY = 'prism-home-other-tab-v1' + slotSuffix(SAVE_SLOT);
 let lastWrittenStamp = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null')?.saveStamp || null; } catch (e) { return null; } })();
 let otherTabNoticeShown = false;
 // 實測（v763）：兩個分頁同時開著時，舊分頁在背景／關閉時會把「它記憶中的舊進度」寫回主存檔，
@@ -19,7 +23,7 @@ function saveCandidates() {
     pushRaw('主存檔', localStorage.getItem(SAVE_KEY));
     pushRaw('備份存檔', localStorage.getItem(SAVE_BACKUP_KEY));
     pushRaw('最高天數快照', localStorage.getItem(SAVE_SNAPSHOT_KEY));
-    const list = JSON.parse(localStorage.getItem('prism-home-daily-archive-v1') || '[]');
+    const list = JSON.parse(localStorage.getItem(DAILY_ARCHIVE_KEY) || '[]');
     if (Array.isArray(list)) list.forEach(e => { if (e && e.code) { try { const parsed = decodeSave(e.code); if (Number(parsed.day) > 0) out.push({ source: '每日備份', raw: JSON.stringify(parsed), parsed, day: Number(parsed.day) }); } catch (err) {} } });
   } catch (e) {}
   return out;
@@ -31,13 +35,13 @@ function confirmDayRegression(actionText, lowDay, highDay) {
   return confirm(`${actionText}：將使用第 ${lowDay} 天存檔，低於已知最高第 ${highDay} 天。所有備份會保留，確定嗎？`)
     && confirm(`再次確認：真的要用第 ${lowDay} 天覆蓋目前進度嗎？（最高第 ${highDay} 天備份仍可還原）`);
 }
-const SAVE_BACKUP_KEY = 'prism-home-backup-v1';
+const SAVE_BACKUP_KEY = 'prism-home-backup-v1' + slotSuffix(SAVE_SLOT);
 // 讀檔失敗時先把原始字串留在這裡，避免預設存檔覆寫掉玩家進度後無法救援。
-const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
+const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism-home-rescue-v1
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
-const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1167';
+const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
+const APP_VERSION = 'prototype-1168';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -51,6 +55,7 @@ function isEarlyRegularZone(zone) {
 const MAX_OUTPOST_LEVEL = 3;
 const GAME_TITLE = '星界傳說';
 let autoHuntEnabled = true;
+let autoChainArmed = false; // v1168 玩家按探索後才自動續打
 const LEGACY_COMBAT_METHOD = true; // v1088 楊城市拍板先恢復舊戰鬥，能玩再說
 
 const RARITIES = {
@@ -810,13 +815,13 @@ function normalizeState(s) {
   };
   const rawDq = s.dailyQuests && typeof s.dailyQuests === 'object' && !Array.isArray(s.dailyQuests) ? s.dailyQuests : {};
   s.dailyQuests = {
-    date: /^\d{4}-\d{2}-\d{2}$/.test(String(rawDq.date || '')) ? String(rawDq.date) : '',
+    date: /^(\d{4}-\d{2}-\d{2}|day-\d+)$/.test(String(rawDq.date || '')) ? String(rawDq.date) : '',
     base: (rawDq.base && typeof rawDq.base === 'object') ? Object.fromEntries(Object.entries(rawDq.base).filter(([k]) => ['worldWins','wins','bossKills'].includes(k)).map(([k,v]) => [k, Math.max(0, Math.round(Number(v)||0))])) : {},
     claimed: (rawDq.claimed && typeof rawDq.claimed === 'object') ? Object.fromEntries(Object.entries(rawDq.claimed).filter(([k,v]) => ['dq-world','dq-night','dq-boss'].includes(k) && v === true)) : {}
   };
   const rawWc = s.weeklyChallenge && typeof s.weeklyChallenge === 'object' && !Array.isArray(s.weeklyChallenge) ? s.weeklyChallenge : {};
   s.weeklyChallenge = {
-    week: /^\d{4}-W\d{2}$/.test(String(rawWc.week || '')) ? String(rawWc.week) : '',
+    week: /^(\d{4}-W\d{2}|gw-\d+)$/.test(String(rawWc.week || '')) ? String(rawWc.week) : '',
     baseWins: Math.max(0, Math.round(Number(rawWc.baseWins) || 0)),
     claimed: rawWc.claimed === true,
     badges: Math.max(0, Math.min(999, Math.round(Number(rawWc.badges) || 0)))
@@ -1127,7 +1132,7 @@ let lastAutoCloudAt = 0; let lastAutoCloudDay = 0;
 function scheduleCloudBackup() {
   // v1164：有存檔碼就自動雲端備份（跨天或每 5 分鐘），上傳前先比雲端天數，絕不用低進度蓋高進度。
   try {
-    const code = localStorage.getItem('prism-cloud-code') || '';
+    const code = localStorage.getItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT))) || '';
     if (!code || code.length < 4) return;
     const now = Date.now();
     if (state.day === lastAutoCloudDay && now - lastAutoCloudAt < 300000) return;
@@ -1157,10 +1162,10 @@ async function autoCloudBackup(code) {
       if (data) { const cloudDay = Number(decodeSave(data)?.day) || 0;
         if (cloudDay > state.day) { addLog(`雲端有第 ${cloudDay} 天存檔，比本機第 ${state.day} 天新，已停止自動上傳，請到系統選單從雲端還原。`); render(); return; } }
     }
-    const up = await fetch(CLOUD_SAVE_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: 'prism', code: hashed, data: encodeSave(), updatedAt: Date.now(), baseUpdatedAt: Number(localStorage.getItem('prism-cloud-base') || 0), force: false }) });
+    const up = await fetch(CLOUD_SAVE_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: 'prism', code: hashed, data: encodeSave(), updatedAt: Date.now(), baseUpdatedAt: Number(localStorage.getItem(('prism-cloud-base' + slotSuffix(SAVE_SLOT))) || 0), force: false }) });
     if (up.status === 409) { addLog('雲端有較新存檔，自動備份已停止，請到系統選單確認要載入雲端還是覆蓋。'); render(); return; }
     if (!up.ok) throw new Error('http ' + up.status);
-    localStorage.setItem('prism-cloud-base', String(Date.now()));
+    localStorage.setItem(('prism-cloud-base' + slotSuffix(SAVE_SLOT)), String(Date.now()));
   } catch (e) { addLog('自動雲端備份失敗，本機存檔仍保留，可稍後再試。'); render(); }
 }
 function resetState() {
@@ -1194,7 +1199,7 @@ function decodeSave(text) {
 // 存檔只存在這台瀏覽器的 localStorage：環境重置、清快取或換瀏覽器就全沒了（實測有一次
 // 瀏覽器 profile 被重建，第 65 晚的存檔直接消失，三份 key 一起變成第 1 天）。
 // 這裡只記「上次匯出是第幾天」，用獨立 key，不寫進存檔格式以免 normalize 當成未知欄位清掉。
-const EXPORT_META_KEY = 'prism-home-export-meta-v1';
+const EXPORT_META_KEY = 'prism-home-export-meta-v1' + slotSuffix(SAVE_SLOT);
 function readExportMeta() {
   try {
     const raw = JSON.parse(localStorage.getItem(EXPORT_META_KEY) || 'null');
@@ -1208,7 +1213,7 @@ function markExported() {
 // 使用者要求「每一天都強制存一份」：每天跨日時把整份存檔碼寫進一個獨立 key，
 // 保留最近 7 天。這樣即使 save/backup 被舊版 normalize 覆蓋、或玩家自己誤按匯入，
 // 都還能回到前幾天。仍然擋不住「整個 profile 被重建」——那只有匯出成檔案才救得回來。
-const DAILY_ARCHIVE_KEY = 'prism-home-daily-archive-v1';
+const DAILY_ARCHIVE_KEY = 'prism-home-daily-archive-v1' + slotSuffix(SAVE_SLOT);
 const DAILY_ARCHIVE_LIMIT = 7;
 function readDailyArchive() {
   try {
@@ -1280,10 +1285,10 @@ async function cloudHashCode(code) {
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 async function cloudUpload(force) {
-  const code = document.getElementById('cloudCode')?.value?.trim() || localStorage.getItem('prism-cloud-code') || '';
+  const code = document.getElementById('cloudCode')?.value?.trim() || localStorage.getItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT))) || '';
   if (!code || code.length < 4) { addLog('雲端存檔碼至少 4 個字。'); render(); return; }
   try {
-    localStorage.setItem('prism-cloud-code', code);
+    localStorage.setItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT)), code);
     const hashed = await cloudHashCode(code);
     // v1164：上傳前先比雲端天數，禁止低天數默默蓋高天數；強制覆蓋也要二次確認。
     try {
@@ -1298,22 +1303,22 @@ async function cloudUpload(force) {
       }
     } catch (e) { /* 查不到雲端天數時靠伺服器 baseUpdatedAt/409 擋舊覆寫 */ }
     const res = await fetch(CLOUD_SAVE_API, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ game: 'prism', code: hashed, data: encodeSave(), updatedAt: Date.now(), baseUpdatedAt: Number(localStorage.getItem('prism-cloud-base') || 0), force: Boolean(force) }) });
+      body: JSON.stringify({ game: 'prism', code: hashed, data: encodeSave(), updatedAt: Date.now(), baseUpdatedAt: Number(localStorage.getItem(('prism-cloud-base' + slotSuffix(SAVE_SLOT))) || 0), force: Boolean(force) }) });
     if (res.status === 409) {
       openModal(`<h2>雲端有較新存檔</h2><p class="muted">雲端存檔比這台裝置新。要載入雲端存檔，還是用本機覆蓋雲端？</p><div class="unit-actions"><button data-action="cloud-download">載入雲端</button><button data-action="cloud-force-upload">本機覆蓋雲端</button><button data-close>取消</button></div>`);
       return;
     }
     if (!res.ok) throw new Error('http ' + res.status);
-    localStorage.setItem('prism-cloud-base', String(Date.now()));
+    localStorage.setItem(('prism-cloud-base' + slotSuffix(SAVE_SLOT)), String(Date.now()));
     addLog('已上傳雲端存檔。');
   } catch (e) { addLog('雲端連不上，本機存檔仍保留，可稍後再試。'); }
   render();
 }
 async function cloudDownload() {
-  const code = document.getElementById('cloudCode')?.value?.trim() || localStorage.getItem('prism-cloud-code') || '';
+  const code = document.getElementById('cloudCode')?.value?.trim() || localStorage.getItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT))) || '';
   if (!code) { addLog('請先輸入雲端存檔碼。'); render(); return; }
   try {
-    localStorage.setItem('prism-cloud-code', code);
+    localStorage.setItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT)), code);
     const hashed = await cloudHashCode(code);
     const res = await fetch(`${CLOUD_SAVE_API}?game=prism&code=${encodeURIComponent(hashed)}`);
     if (res.status === 404) { addLog('雲端查無此存檔碼。'); render(); return; }
@@ -1324,7 +1329,7 @@ async function cloudDownload() {
     const cloudParsed = decodeSave(data);
     if (!confirmDayRegression('載入雲端存檔', Number(cloudParsed.day) || 0, Math.max(knownMaxSaveDay(), Number(state.day) || 0))) { addLog('已取消載入雲端存檔，本機進度未受影響。'); render(); return; }
     state = normalizeState(cloudParsed); allowSaveDayRegression = true;
-    localStorage.setItem('prism-cloud-base', String(body.updatedAt || Date.now()));
+    localStorage.setItem(('prism-cloud-base' + slotSuffix(SAVE_SLOT)), String(body.updatedAt || Date.now()));
     saveState(); allowSaveDayRegression = false; addLog('已載入雲端存檔。');
   } catch (e) { addLog('雲端載入失敗，本機存檔未受影響。'); }
   render();
@@ -1332,7 +1337,7 @@ async function cloudDownload() {
 function exportSave() {
   const encoded = encodeSave();
   markExported();
-  openModal(`<h2>匯出存檔</h2><p class="muted">複製存檔碼，換裝置匯入續玩。</p><textarea id="saveExport" readonly style="width:100%;height:120px;box-sizing:border-box">${encoded}</textarea><p class="muted">存檔碼至少 4 字。</p><input id="cloudCode" placeholder="自設存檔碼" value="${(localStorage.getItem('prism-cloud-code') || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box" /><div class="unit-actions"><button data-action="cloud-upload">上傳雲端</button><button data-action="cloud-download">載入雲端</button></div><div class="unit-actions"><button data-action="copy-save">複製存檔碼</button><button data-close>關閉</button></div>`);
+  openModal(`<h2>匯出存檔</h2><p class="muted">複製存檔碼，換裝置匯入續玩。</p><textarea id="saveExport" readonly style="width:100%;height:120px;box-sizing:border-box">${encoded}</textarea><p class="muted">存檔碼至少 4 字。</p><input id="cloudCode" placeholder="自設存檔碼" value="${(localStorage.getItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT))) || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box" /><div class="unit-actions"><button data-action="cloud-upload">上傳雲端</button><button data-action="cloud-download">載入雲端</button></div><div class="unit-actions"><button data-action="copy-save">複製存檔碼</button><button data-close>關閉</button></div>`);
 }
 
 function openImportSave() {
@@ -2578,6 +2583,25 @@ function assignmentIntegrityPreview() {
   const text = `指派一致性檢查：同伴 ${state.roster.length}｜守城 ${defenders().length}｜遠征 ${worldDefenders().length}｜生產工人 ${workerUids.size}｜衝突 ${conflicts.length}${conflicts.length ? `｜${unknownAssignments.length ? `未知指派 ${unknownAssignments.length}` : ''}${workerMismatches.length ? `、工人失配 ${workerMismatches.length}` : ''}${injuredAssigned.length ? `、受傷仍編制 ${injuredAssigned.length}` : ''}` : '｜指派一致'}`;
   return { unknownAssignments, heroBuildingMismatches, workerMismatches, injuredAssigned, conflictCount: conflicts.length, workerCount: workerUids.size, recommendations, text };
 }
+function repairAssignmentIntegrity() {
+  // v1168 一鍵修復：以同伴指派欄位為準重建建築工人欄位，清除失效引用與受傷編制
+  const buildingIds = Object.keys(state.buildings || {});
+  const valid = new Set(['idle', 'defense', 'world', 'outpost', ...buildingIds]);
+  let fixed = 0;
+  state.roster.forEach(hero => {
+    if (!valid.has(hero.assignment)) { hero.assignment = 'idle'; fixed += 1; }
+    if (hero.injured && hero.assignment !== 'idle') { hero.assignment = 'idle'; fixed += 1; }
+  });
+  Object.entries(state.buildings || {}).forEach(([id, b]) => {
+    const worker = state.roster.find(h => h.assignment === id && !h.injured);
+    if ((b.worker || null) !== (worker?.uid || null)) { b.worker = worker?.uid || null; fixed += 1; }
+  });
+  Object.entries(state.outposts || {}).forEach(([zoneId, record]) => {
+    if (record?.worker && !state.roster.some(h => h.uid === record.worker && h.assignment === 'outpost')) { record.worker = null; fixed += 1; }
+  });
+  addLog(fixed ? `指派一致性已修復 ${fixed} 處。` : '指派一致性沒有需要修復的地方。');
+  afterChange(); refreshRelatedModal();
+}
 
 function productionOf(hero, resource) {
   const stats = heroStats(hero);
@@ -2751,7 +2775,7 @@ function openBranchChoice(heroId) {
   if (!hero || !hero.isPlayer || hero.job !== 'traveler') return;
   const info = stageInfo(hero);
   if (hero.level < info.nextLevel) { addLog(`${hero.name} 需要 Lv.${info.nextLevel} 才能選擇轉職分支。`); return afterChange(); }
-  if ((state.advancement.traveler || 0) < 1) { addLog(`缺少${hero.name}的主角轉職結晶：守城勝利每 6 場給 1 個，大世界區域首領也會掉。`); return afterChange(); }
+  if ((state.advancement.traveler || 0) < 1) { visibleNotice('轉職結晶不足', `缺少${hero.name}的主角轉職結晶（0/1）：守城勝利每 6 場給 1 個，大世界區域首領也會掉。`); return; }
   const choices = PROTAGONIST_BRANCHES.map(branchId => {
     const job = JOBS.find(j => j.id === branchId);
     const meta = JOB_META[branchId];
@@ -2824,6 +2848,7 @@ function expBarHtml(hero) {
 function promoteHero(heroId) {
   const hero = heroById(Number(heroId));
   if (!hero) return;
+  if (expeditionBlocker('晉升')) return;
   if (hero.isPlayer && hero.job === 'traveler') return openBranchChoice(heroId);
   const info = stageInfo(hero);
   if (!info.canPromote) { addLog('這個角色已完成目前原型可見的進階階段。'); return afterChange(); }
@@ -2831,7 +2856,7 @@ function promoteHero(heroId) {
   const materialKey = hero.isPlayer ? 'traveler' : hero.job;
   const material = state.advancement[materialKey] || 0;
   const cost = { coin: 20 + info.next * 15, essence: info.next };
-  if (material < 1) { addLog(`缺少${hero.name}的轉職結晶（目前 0/1）：守城勝利每 6 場給 1 個，大世界區域首領也會掉。`); return afterChange(); }
+  if (material < 1) { visibleNotice('轉職結晶不足', `缺少${hero.name}的轉職結晶（0/1）：守城勝利每 6 場給 1 個，大世界區域首領也會掉。`); return; }
   if (!payCost(cost)) return;
   state.advancement[materialKey] = material - 1;
   hero.advanceStage = info.next;
@@ -3980,7 +4005,7 @@ function siegeThreat(wave) {
     powerRatio,
     // v728：戰鬥長度補正（只影響怪物血量）。值放在 threat 裡，預估列與生成共用同一個數字，
     // 不然「預估敵方戰力」會跟實際打起來的硬度對不上。
-    hpLengthPush: Math.min(2.0, Math.max(1, 1 + (Math.max(0, powerRatio - 1.3)) * 0.75)),
+    hpLengthPush: Math.min(w <= 8 ? 1.3 : 2.0, Math.max(1, 1 + (Math.max(0, powerRatio - 1.3)) * 0.75)), // v1168 前期血量不再拖長
     special: specialNight(w),
     hpScale: (specialNight(w)?.hpMult || 1) * (1 + (w <= 20 ? w * 0.024 : 0.48 + (w - 20) * 0.010) + late * 0.003) * (1 + Math.min(0.3, deep * 0.004)) * (1 - relief * 0.5) * hpFactor,
     playerFactor,
@@ -3998,11 +4023,11 @@ function siegeThreat(wave) {
     // v726：攻速／傷害要跟上「玩家練得比參考線快」的部分，否則 D145 一場只承傷 491，
     // 五隻怪打 25 下等於在幫玩家抓癢。這裡用同一個 powerRatio，但只取 0.75 倍、上限 1.9，
     // 讓「練太強 → 怪更痛」成立，同時避免一刀回到必敗。
-    atkMult: (specialNight(w)?.atkMult || 1) * (w <= 8 ? 0.9 : w <= 14 ? 0.85 : 1)
+    atkMult: (specialNight(w)?.atkMult || 1) * (w <= 8 ? 1.05 : w <= 14 ? 0.95 : 1)
       * (tier === 'late' ? Math.min(1.5, Math.max(1, powerRatio * 0.6)) : 1),
     // 前期怪血太薄：8 人滿編 7 次攻擊就清完 3 隻、承傷 0，戰報看起來像「怪物沒打人」。
     // 教學期血量提到 1.9 倍，讓 D1–8 也能打到 12～20 次攻擊、承傷落在個位數到十幾。
-    bodyHpMult: tier === 'tutorial' ? 1.9 : w <= 14 ? 1.35 : tier === 'mid' ? 1.2 : 1.3,
+    bodyHpMult: tier === 'tutorial' ? 1.4 : w <= 14 ? 1.35 : tier === 'mid' ? 1.2 : 1.3, // v1168 教學期血量下修
     reinforcementCount: Math.min(1 + Math.floor(w / 4) + Math.floor(late / 4), 4),
     reinforcementScale: 0.8 + w * 0.06 + late * 0.03
   };
@@ -4234,7 +4259,7 @@ function worldExpGain(zone, isBoss = false) {
   const minLevel = Number(zone?.minLevel) || 1;
   // 野外是主要練功來源，卻固定只給 7：等級一高就完全追不上門檻。
   const scaled = Math.round(expNextThreshold(minLevel) * 0.1);
-  const gain = Math.max(base + Math.floor(minLevel / 10) + (isBoss ? 4 : 0), scaled);
+  const gain = Math.max(base + Math.floor(minLevel / 5) + (isBoss ? 4 : 0), scaled); // v1168 EXP 隨區域等級成長
   // 首領戰要花 25 體力、3-4 分鐘，經驗卻只跟野外一樣，玩家沒有理由打王。
   // 首領經驗 x1.6（其餘獎勵不動），讓打王本身也是一條養成路線。
   return isBoss ? Math.round(gain * 1.6) : gain;
@@ -6366,7 +6391,13 @@ function clearBattleFeedback() {
   });
 }
 
+let settlingNight = false;
 function settleNight(win) {
+  if (settlingNight) return; // v1168 結算防重入，避免重複 render/save
+  settlingNight = true;
+  try { settleNightInner(win); } finally { settlingNight = false; }
+}
+function settleNightInner(win) {
   // 實機第 25 晚：log 出現兩次「防守失敗！」（一次來自 iframe 全滅判定、一次來自父頁 tick），
   // 資源被扣兩次、defeatStreak 也跳兩格，最後 phase 卡在 night、按「迎接早晨」沒反應。
   // 結算只能發生一次。
@@ -7092,6 +7123,10 @@ function worldTick() {
 function tickWorldCooldown() {
   if (state.world.mode === 'idle' && state.world.cooldown > 0) state.world.cooldown -= 1;
   afterChange();
+  // v1168 自動練功 ON：冷卻結束、體力足夠、遠征隊還在野外編制就自動續打下一場
+  if (autoChainArmed && autoHuntEnabled && state.phase === 'day' && !state.postNight && state.world.mode === 'idle'
+    && state.world.cooldown <= 0 && state.stamina >= 15 && worldDefenders().length
+    && state.world.lastLoot?.win) startWorldSkirmish(true, false);
 }
 
 function settleWorld(win) {
@@ -7305,8 +7340,20 @@ function recycleBattleFrame(id) {
 }
 
 function addLog(text) {
+  if (state.log[0] === text) return; // v1168 同一句紀錄不重複寫兩次
   state.log.unshift(text);
   state.log = state.log.slice(0, 30);
+}
+function visibleNotice(title, body, actionHtml = '') {
+  addLog(body);
+  openModal(`<h2>${title}</h2><p>${body}</p><div class="unit-actions">${actionHtml}<button class="primary" data-close>知道了</button></div>`);
+  render();
+}
+function expeditionBlocker(actionName) {
+  if (state.world.mode === 'idle' && !worldDefenders().length) return false;
+  visibleNotice('遠征進行中', `請先召回遠征隊，才能${actionName}。`,
+    state.world.mode === 'idle' ? '<button data-action="recall-expedition">🏃 召回遠征隊</button>' : '');
+  return true;
 }
 
 function processedTier(level) {
@@ -7783,6 +7830,7 @@ function assignHero(heroId, assignment, buildingId) {
     }
   }
   afterChange();
+  refreshRelatedModal(); // v1168 指派後同伴卡片即時更新
 }
 
 function protagonistHero() {
@@ -8426,6 +8474,24 @@ function preloadSelectSprites() {
   return Promise.all(jobs);
 }
 
+let selectedSaveSlot = SAVE_SLOT;
+function slotSummary(slot) {
+  try {
+    const raw = localStorage.getItem('prism-home-save-v1' + slotSuffix(slot));
+    const data = raw ? parseSaveRaw(raw) : null;
+    if (!data || !Array.isArray(data.roster) || !data.roster.length) return null;
+    const hero = data.roster.find(h => h.isPlayer) || data.roster[0];
+    return { slot, day: Number(data.day) || 1, name: hero?.name || '冒險者', level: Number(hero?.level) || 1, roster: data.roster.length };
+  } catch (e) { return null; }
+}
+function switchSaveSlot(slot, isNew = false) {
+  saveState(); // 切換前先備份目前進度
+  try {
+    localStorage.setItem(ACTIVE_SLOT_KEY, String(slot));
+    if (isNew) sessionStorage.setItem('prism-new-slot', String(slot));
+  } catch (e) {}
+  location.reload();
+}
 function renderSelectStatus() {
   const root = document.getElementById('selectStatus');
   const detail = document.getElementById('selectDetail');
@@ -8438,7 +8504,7 @@ function renderSelectStatus() {
     detail.innerHTML = '<div class="select-detail-empty">尚無冒險者紀錄；點擊空白底座或「進入世界」，將以預設旅人建立 Slot 1 存檔。</div>';
     slots.innerHTML = Array.from({ length: 3 }, (_, index) => `
       <div class="select-slot empty">
-        <button type="button" class="slot-avatar" data-action="select-default" aria-label="Slot ${index + 1} 空白紀錄位">
+        <button type="button" class="slot-avatar" data-action="select-slot" data-slot="${index + 1}" aria-label="Slot ${index + 1} 空白紀錄位">
           <span class="rune-circle"></span>
           <span class="paper-hero view-${selectView}"><em class="paper-icon">✧</em></span>
           <span class="slot-slot-label">Slot ${index + 1}</span>
@@ -8481,52 +8547,54 @@ function renderSelectStatus() {
       <dt>DODGE</dt><dd>${stats.dodge}%</dd>
       <dt>HIT</dt><dd>${stats.hit}%</dd>
     </dl>
-    <p class="select-detail-note">存檔與同伴資料同步寫入本機 localStorage；選角底座為 Slot 1～3。</p>`;
+    <p class="select-detail-note">存檔與同伴資料同步寫入本機 localStorage；Slot 1～3 為獨立存檔，點空槽可建立新角色。</p>`;
 
-  slots.innerHTML = Array.from({ length: 3 }, (_, index) => {
-    const h = roster[index];
-    if (!h) return `<div class="select-slot empty">
-      <button type="button" class="slot-avatar" data-action="select-default" aria-label="Slot ${index + 1} 空白紀錄位">
+  slots.innerHTML = [1, 2, 3].map(slot => {
+    const sum = slotSummary(slot);
+    const selected = slot === selectedSaveSlot;
+    if (!sum) return `<div class="select-slot empty ${selected ? 'selected' : ''}">
+      <button type="button" class="slot-avatar" data-action="select-slot" data-slot="${slot}" aria-label="Slot ${slot} 空白紀錄位">
         <span class="rune-circle"></span>
         <span class="paper-hero view-${selectView}"><em class="paper-icon">✧</em></span>
-        <span class="slot-slot-label">Slot ${index + 1}</span>
+        <span class="slot-slot-label">Slot ${slot}</span>
         <strong class="slot-name">空白紀錄位</strong>
-        <span class="slot-meta">等待冒險者登入</span>
+        <span class="slot-meta">${selected ? '已選中：按「建立角色」開新檔' : '點選後可建立新角色'}</span>
       </button>
-      <span class="slot-arrows">
-        <button type="button" data-action="select-rotate" data-dir="-1" aria-label="向左旋轉" disabled>◀</button>
-        <button type="button" data-action="select-rotate" data-dir="1" aria-label="向右旋轉" disabled>▶</button>
-      </span>
     </div>`;
-    const hStats = heroStats(h);
-    const selected = h.uid === state.selectedHero;
-    const label = h.isPlayer ? '主角' : '同伴';
     return `<div class="select-slot occupied ${selected ? 'selected' : ''}">
-      <button type="button" class="slot-avatar" data-action="select-character" data-id="${h.uid}" aria-label="Slot ${index + 1}：${h.name}">
+      <button type="button" class="slot-avatar" data-action="select-slot" data-slot="${slot}" aria-label="Slot ${slot}：${sum.name}">
         <span class="rune-circle"></span>
-        <span class="select-sprite"><img src="${heroSpriteSheet(h) || '../assets/sprites/traveler-sprite-sheet.webp'}" alt="${h.name}" decoding="async"></span>
-        <span class="slot-slot-label">Slot ${index + 1}｜${label}</span>
-        <strong class="slot-name">${h.name}</strong>
-        <span class="slot-meta">Lv.${h.level}｜${hStats.hp} HP｜${h.jobBase?.name || h.job.name || h.job}</span>
+        <span class="select-sprite"><img src="../assets/sprites/traveler-sprite-sheet.webp" alt="${sum.name}" decoding="async"></span>
+        <span class="slot-slot-label">Slot ${slot}${slot === SAVE_SLOT ? '｜目前' : ''}</span>
+        <strong class="slot-name">${sum.name}</strong>
+        <span class="slot-meta">Lv.${sum.level}｜第 ${sum.day} 天｜同伴 ${sum.roster} 人</span>
       </button>
-      <span class="slot-arrows">
-        <button type="button" data-action="select-rotate" data-dir="-1" aria-label="向左旋轉">◀</button>
-        <button type="button" data-action="select-rotate" data-dir="1" aria-label="向右旋轉">▶</button>
-      </span>
     </div>`;
   }).join('');
 }
 
 function createSelectCharacter() {
-  if (protagonistHero()) {
-    addLog('主角已建立；其他同伴可在召喚台取得。');
-    renderSelectStatus();
+  const slot = selectedSaveSlot;
+  if (slotSummary(slot)) {
+    visibleNotice('此槽已有存檔', `Slot ${slot} 已有角色，請先點選空白紀錄位再按「建立角色」，或按「進入遊戲」使用此存檔。`);
     return;
   }
-  openIntroName(true);
+  if (slot === SAVE_SLOT && !protagonistHero()) { openIntroName(true); return; }
+  switchSaveSlot(slot, true); // v1168 空槽建立新檔，不覆蓋其他槽
 }
 
 function deleteSelectCharacter() {
+  if (selectedSaveSlot !== SAVE_SLOT && slotSummary(selectedSaveSlot)) {
+    const sum = slotSummary(selectedSaveSlot);
+    if (!confirm(`確定刪除 Slot ${selectedSaveSlot}「${sum.name}」（第 ${sum.day} 天）嗎？會先備份到救援欄位。`)) return;
+    try {
+      const raw = localStorage.getItem('prism-home-save-v1' + slotSuffix(selectedSaveSlot));
+      if (raw) localStorage.setItem('prism-home-rescue-v1' + slotSuffix(selectedSaveSlot), raw);
+      ['prism-home-save-v1','prism-home-backup-v1','prism-home-day-snapshot-v1','prism-home-daily-archive-v1'].forEach(k => localStorage.removeItem(k + slotSuffix(selectedSaveSlot)));
+    } catch (e) {}
+    renderSelectStatus();
+    return;
+  }
   const hero = selectedCharacter();
   if (!hero) {
     addLog('目前沒有可刪除的角色。');
@@ -8646,7 +8714,7 @@ const DAILY_QUESTS = [
   { id: 'dq-boss', name: '擊敗首領 1 隻', stat: 'bossKills', target: 1, reward: { shard: 4 } }
 ];
 function dailyQuestState() {
-  const today = localDayKey();
+  const today = `day-${Math.max(1, Number(state.day) || 1)}`; // v1168 以遊戲天數重置
   if (!state.dailyQuests || state.dailyQuests.date !== today) {
     state.dailyQuests = { date: today, base: {}, claimed: {} };
     DAILY_QUESTS.forEach(q => { state.dailyQuests.base[q.stat] = Number(state.stats[q.stat]) || 0; });
@@ -8671,16 +8739,16 @@ function dailyQuestsHtml() {
   return weeklyChallengeHtml() + DAILY_QUESTS.map(q => {
     const p = Math.min(q.target, dailyQuestProgress(q));
     const done = p >= q.target;
-    return `<div class="panel-note">📋 每日：${q.name} ${p}/${q.target}${dq.claimed[q.id] ? '（已領）' : done ? ` <button data-action="claim-daily-quest" data-quest="${q.id}">領獎勵</button>` : ''}</div>`;
+    return `<div class="panel-note">📋 每日：${q.name} ${p}/${q.target}${dq.claimed[q.id] ? ' <button disabled>已領取</button>' : done ? ` <button data-action="claim-daily-quest" data-quest="${q.id}">領獎勵</button>` : ''}</div>`;
   }).join('');
 }
 function weekKey() { const d = new Date(); const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - day + 3); const first = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); const week = 1 + Math.round(((t - first) / 86400000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7); return `${t.getUTCFullYear()}-W${String(week).padStart(2, '0')}`; }
-function weeklyChallengeState() { const wk = weekKey(); if (!state.weeklyChallenge || state.weeklyChallenge.week !== wk) { const badges = state.weeklyChallenge?.badges || 0; state.weeklyChallenge = { week: wk, baseWins: Number(state.stats.wins) || 0, claimed: false, badges }; } return state.weeklyChallenge; }
+function weeklyChallengeState() { const wk = `gw-${Math.ceil(Math.max(1, Number(state.day) || 1) / 7)}`; if (!state.weeklyChallenge || state.weeklyChallenge.week !== wk) { const badges = state.weeklyChallenge?.badges || 0; state.weeklyChallenge = { week: wk, baseWins: Number(state.stats.wins) || 0, claimed: false, badges }; } return state.weeklyChallenge; }
 function weeklyChallengeProgress() { const wc = weeklyChallengeState(); return Math.max(0, (Number(state.stats.wins) || 0) - wc.baseWins); }
 function claimWeeklyChallenge() { const wc = weeklyChallengeState(); if (wc.claimed || weeklyChallengeProgress() < 3) return afterChange(); state.resources.essence = (Number(state.resources.essence) || 0) + 2; state.resources.shard = (Number(state.resources.shard) || 0) + 6; wc.claimed = true; wc.badges += 1; addLog(`🏅 每週挑戰完成：結晶 +2、卡片碎片 +6，徽章 x${wc.badges}。`); afterChange(); }
-function weeklyChallengeHtml() { const wc = weeklyChallengeState(); const p = Math.min(3, weeklyChallengeProgress()); return `<div class="panel-note">🏅 每週挑戰：守住 3 個夜晚 ${p}/3（徽章 x${wc.badges}）${wc.claimed ? '（已領）' : p >= 3 ? ' <button data-action="claim-weekly-challenge">領獎勵</button>' : ''}</div>`; }
+function weeklyChallengeHtml() { const wc = weeklyChallengeState(); const p = Math.min(3, weeklyChallengeProgress()); return `<div class="panel-note">🏅 每週挑戰：守住 3 個夜晚 ${p}/3（徽章 x${wc.badges}）${wc.claimed ? ' <button disabled>已領取</button>' : p >= 3 ? ' <button data-action="claim-weekly-challenge">領獎勵</button>' : ''}</div>`; }
 function balanceExportData() { const pc = playerHero(); return { version: APP_VERSION, day: state.day, wins: state.stats.wins, worldWins: state.stats.worldWins, bossKills: state.stats.bossKills, playerLevel: pc?.level, playerStage: pc?.advanceStage, roster: state.roster.length, resources: state.resources }; }
-async function leaderboardSubmit() { const code = document.getElementById('cloudCode')?.value?.trim() || localStorage.getItem('prism-cloud-code') || ''; if (!code) { addLog('排行榜需先輸入存檔碼。'); render(); return; } try { const hashed = await cloudHashCode(code); const res = await fetch('https://game-cloud-saves.yiyu-games.workers.dev/api/leaderboard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: 'prism', code: hashed, nights: state.stats.wins, level: playerHero()?.level || 1 }) }); addLog(res.ok ? '🏆 已送出排行榜成績。' : '🏆 排行榜尚未開放。'); } catch (e) { addLog('🏆 排行榜連不上。'); } render(); }
+async function leaderboardSubmit() { const code = document.getElementById('cloudCode')?.value?.trim() || localStorage.getItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT))) || ''; if (!code) { addLog('排行榜需先輸入存檔碼。'); render(); return; } try { const hashed = await cloudHashCode(code); const res = await fetch('https://game-cloud-saves.yiyu-games.workers.dev/api/leaderboard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: 'prism', code: hashed, nights: state.stats.wins, level: playerHero()?.level || 1 }) }); addLog(res.ok ? '🏆 已送出排行榜成績。' : '🏆 排行榜尚未開放。'); } catch (e) { addLog('🏆 排行榜連不上。'); } render(); }
 function claimDailyGift() {
   const info = dailyGiftInfo();
   if (!info.canClaim) { addLog('今日的召喚補給已經領過了，明天再來。'); return afterChange(); }
@@ -8840,6 +8908,7 @@ function skipGachaFx() {
     gachaFx.pending.stage = '召喚結果已就緒，正在跳過過場演出…';
   }
   gachaFx.energy = 1; gachaFx.stage = 4; gachaFx.start = performance.now(); gachaFx.last = performance.now();
+  closeGachaFx(); revealPendingCard(); // v1168 跳過立即顯示結果
 }
 function gachaFxLoop(now) {
   if (!gachaFx || !gachaFx.active) return;
@@ -8970,6 +9039,7 @@ function recruitResultCardHtml(result, index) {
     </button>`;
 }
 function recruit(count = 1) {
+  if (expeditionBlocker('召喚')) return;
   const summonCount = count === 10 ? 10 : 1;
   const coinCost = summonCount === 10 ? SUMMON_TEN_COST : SUMMON_SINGLE_COST;
   const staminaCost = summonCount === 10 ? SUMMON_TEN_STAMINA : SUMMON_SINGLE_STAMINA;
@@ -9045,7 +9115,7 @@ function recruit(count = 1) {
         state.roster.push(hero);
       }
       reserved = reserved || goesReserve;
-      prodText = Object.entries(job.production || {}).map(([k, v]) => resourceText(k, Math.max(1, Math.round(v * hero.rarityMult)), '+')).join('、') || '無生產加成';
+      prodText = Object.keys(job.production || {}).map(k => resourceText(k, productionOf(hero, k), '+')).join('、') || '無生產加成'; // v1168 與卡面同一計算
       if (goesReserve) prodText += `（名額已滿 → 候補名單，目前 ${state.reserveRoster.length} 人）`;
     }
     // 圖鑑／收集度：每次抽到都累加（重複也算「覺醒 +1」），抽卡才有長期累積感。
@@ -9282,7 +9352,9 @@ function gearAdvisorRows(scope) {
     if (!rows.some(r => r.hero.uid === row.hero.uid && r.slot === row.slot)) rows.push(row);
   }));
   rows.sort((a, b) => b.delta - a.delta);
-  return { targets, rows };
+  const seenEquip = new Set();
+  const deduped = rows.filter(r => { if (seenEquip.has(r.to.uid)) return false; seenEquip.add(r.to.uid); return true; });
+  return { targets, rows: deduped }; // v1168 一件裝備只建議一人
 }
 
 function advisorRoleTag(hero) {
@@ -9862,7 +9934,7 @@ function nextStepsTrackerHtml() {
     `<div class="panel-note">${squadLoadout.text}${squadLoadout.recommendations.length ? `｜${squadLoadout.recommendations.join('、')}` : ''}</div>`,
     `<div class="panel-note">${coverage.text}${coverage.recommendations.length ? `｜${coverage.recommendations.join('、')}` : ''}</div>`,
     `<div class="panel-note">${recovery.text}${recovery.recommendations.length ? `｜${recovery.recommendations.join('、')}` : ''}</div>`,
-    `<div class="panel-note">${assignment.text}${assignment.recommendations.length ? `｜${assignment.recommendations.join('、')}` : ''}</div>`,
+    `<div class="panel-note">${assignment.text}${assignment.recommendations.length ? `｜${assignment.recommendations.join('、')}` : ''}${assignment.conflictCount ? ' <button class="ghost small" data-action="repair-assignment">一鍵修復指派</button>' : ''}</div>`,
     `<div class="panel-note">${material.text}${material.recommendations.length ? `｜${material.recommendations.join('、')}` : ''}</div>`,
     `<div class="panel-note">${stock.text}${stock.recommendations.length ? `｜${stock.recommendations.join('、')}` : ''}</div>`,
     `<div class="panel-note">${zoneRec.text}${zoneRec.recommendations.length ? `｜${zoneRec.recommendations.join('、')}` : ''}</div>`,
@@ -10793,7 +10865,7 @@ function renderBattle() {
     const hintRow = line => {
       const m = String(line).match(/^([\p{Emoji_Presentation}\u2600-\u27bf\u2b00-\u2bff\uFE0F\u200d\u{1F300}-\u{1FAFF}]+)\s*([\s\S]*)$/u);
       const icon = m ? m[1].trim() : '\u2022';
-      let body = m ? m[2].trim() : String(line); const btn = body.match(/<button[\s\S]*$/); const btnHtml = btn ? btn[0] : ''; let txt = btn ? body.slice(0, btn.index) : body; txt = txt.split('：')[0].slice(0, 24); body = txt + (btnHtml ? ' ' + btnHtml : '');
+      let body = (m ? m[2].trim() : String(line)).replace(/<img[^>]*>/g, ''); const btn = body.match(/<button[\s\S]*$/); const btnHtml = btn ? btn[0] : ''; let txt = btn ? body.slice(0, btn.index) : body; txt = txt.split('：')[0].slice(0, 24); body = txt + (btnHtml ? ' ' + btnHtml : '');
       return `<div class="hint-row"><span class="hint-ico" aria-hidden="true">${icon}</span><span class="hint-body">${body}</span></div>`;
     };
     // v1164：存檔回溯入口必須首屏可見可點，不能收進「還有 N 條」。
@@ -11547,7 +11619,7 @@ function heroCard(h, opts = {}) {
     ? Object.entries(POSITIONS).map(([p, pos]) => `<button data-action="position" data-id="${h.uid}" data-position="${p}" ${h.position === p ? 'class="active"' : ''}>${pos.icon} ${pos.name}</button>`).join('')
     : '';
   const positionText = canSetPosition && h.position ? ` · ${POSITIONS[h.position].name}` : '';
-  const promoteButton = info.canPromote ? `<button data-action="promote-hero" data-id="${h.uid}" class="${promotion.ready ? '' : 'needs-material'}">晉升</button>` : '';
+  const promoteButton = info.canPromote ? `<button data-action="promote-hero" data-id="${h.uid}" class="${promotion.ready ? '' : 'needs-material'}" title="${promotion.hint}；結晶來源：守城每6場、區域首領掉落">晉升</button>` : '';
   const raceText = Object.entries(s.raceBonus || {}).map(([race, value]) => `剋${race} +${Math.round(value * 100)}%`).join('、');
   const attackLabel = attackTypeLabel(h.attackType || h.jobBase.attackType);
   const zone = currentZone();
@@ -11939,7 +12011,7 @@ function heroDetailModalHtml(h) {
     ? (promotion.ready ? '可轉職' : `待${promotion.hint}`)
     : promotionInfo.canPromote ? `下一階：${promotionInfo.nextName}｜${promotion.hint}` : '已滿階');
   const promoteButton = promotionInfo.canPromote
-    ? `<button data-action="promote-hero" data-id="${h.uid}" class="${promotion.ready ? '' : 'needs-material'}">晉升</button>`
+    ? `<button data-action="promote-hero" data-id="${h.uid}" class="${promotion.ready ? '' : 'needs-material'}" title="${promotion.hint}；結晶來源：守城每6場、區域首領掉落">晉升</button>`
     : '';
   const setSkillNames2 = (typeof setSkillOf === 'function' ? setSkillOf(h) : []).map(id => SET_SKILLS[id].name);
   const setText = `${equippedSetSummary(h)}${activeSetBonuses(h).length ? `｜${activeSetBonuses(h).map(b => b.desc).join('；')}` : '｜目前未啟動套裝效果'}${setSkillNames2.length ? `｜套裝技能：${setSkillNames2.join('、')}` : ''}`;
@@ -12264,7 +12336,16 @@ document.addEventListener('click', (ev) => {
     openSelectScreen();
     return;
   }
+  if (action === 'select-slot') {
+    selectedSaveSlot = Number(btn.dataset.slot) || 1;
+    renderSelectStatus();
+    return;
+  }
   if (action === 'select-enter') {
+    if (selectedSaveSlot !== SAVE_SLOT) {
+      if (slotSummary(selectedSaveSlot)) return switchSaveSlot(selectedSaveSlot);
+      return createSelectCharacter();
+    }
     if (!state.roster.length) {
       seedProtagonist(state);
       saveState();
@@ -12284,10 +12365,7 @@ document.addEventListener('click', (ev) => {
     return;
   }
   if (action === 'select-default') {
-    if (!protagonistHero()) {
-      seedProtagonist(state);
-      saveState();
-    }
+    selectedSaveSlot = Number(btn.dataset.slot) || SAVE_SLOT;
     renderSelectStatus();
     return;
   }
@@ -12363,8 +12441,8 @@ document.addEventListener('click', (ev) => {
     addLog('🏃 大世界小隊撤退回城，今晚可以照常守城。');
     return afterChange();
   }
-  if (action === 'world-start') return startWorldSkirmish(false);
-  if (action === 'world-boss') { if (!defenders().length) { addLog('首領戰需要家園掩護：先在名單派 1 人「駐守防守」，再回來挑戰首領。'); openRosterModal(); return; } return startWorldSkirmish(false, true); }
+  if (action === 'world-start') { autoChainArmed = true; return startWorldSkirmish(false); }
+  if (action === 'world-boss') { autoChainArmed = false; if (!defenders().length) { addLog('首領戰需要家園掩護：先在名單派 1 人「駐守防守」，再回來挑戰首領。'); openRosterModal(); return; } return startWorldSkirmish(false, true); }
   if (action === 'occupy-outpost') return assignOutpost(currentZone().id, id);
   if (action === 'upgrade-outpost') return upgradeOutpost(btn.dataset.zone);
   if (action === 'inspect-map-node') return openMapNodeModal(btn.dataset.zone, Number(btn.dataset.index));
@@ -12799,7 +12877,7 @@ document.addEventListener('click', (ev) => {
       <div class="admin-panel">
         <div class="admin-badge">雲端存檔</div>
         <p class="system-sub">存檔碼至少 4 字｜換裝置同步</p><details class="system-desc"><summary>說明</summary><p class="muted">自設一組存檔碼，換裝置輸入同一組即可同步。碼只送雜湊。</p></details>
-        <input id="cloudCode" placeholder="自設存檔碼" value="${(localStorage.getItem('prism-cloud-code') || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box" />
+        <input id="cloudCode" placeholder="自設存檔碼" value="${(localStorage.getItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT))) || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box" />
         <button data-action="cloud-upload">上傳雲端存檔</button>
         <button data-action="cloud-restore">從雲端還原</button><button data-action="leaderboard-submit">送出排行榜成績</button><button data-action="export-balance">匯出平衡數據</button>
         <p id="cloud-status" class="muted">${cloudStatusLabel(cloudStatus)}</p>
@@ -12973,6 +13051,7 @@ document.addEventListener('click', (ev) => {
   if (action === 'building-detail') return openBuildingModal(id);
   if (action === 'open-roster') return openRosterModal();
   if (action === 'swap-reserve-best') return swapBestReserve();
+  if (action === 'repair-assignment') return repairAssignmentIntegrity();
   if (action === 'recall-reserve') {
     if (id) return recallReserveHero(id);
     if (combatRosterCount() >= rosterCap()) { addLog(`名冊已滿（${rosterCapText()}）：先在同伴詳情按「移至候補」騰出位子，或升級兵營（名冊每級 +2 格）。`); render(); return; }
@@ -13171,6 +13250,7 @@ if (!(typeof location !== 'undefined' && /[?&]e2e/.test(location.search))) openT
 openJobPreview();
 // 只在新檔（未完成開場）問名字：舊存檔若名字為空是過去讀檔失敗留下的殘檔，補問會擋住既有流程。
 if (!state.introDone && (typeof location !== 'undefined' && /[?&]e2e/.test(location.search))) openIntroName();
+try { if (sessionStorage.getItem('prism-new-slot')) { sessionStorage.removeItem('prism-new-slot'); closeTitleMenu(); openIntroName(true); } } catch (e) {} // v1168 新槽直接取名
 startWorldVisualLoop();
 if (state.pendingWorldStart) {
   state.pendingWorldStart = false;

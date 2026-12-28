@@ -2,7 +2,7 @@
 const JOBS = [
   { id: 'farmer', name: '農夫', type: 'npc', tierRarity: 'common', icon: '🌾', attackType: 'physical', production: { food: 3 }, combat: { hp: 30, atk: 3, def: 2 }, skill: null, reference: '../assets/characters/workers/basic-workers.webp' },
   { id: 'lumberjack', name: '伐木者', type: 'npc', tierRarity: 'common', unlockStage: 0, icon: '🪓', attackType: 'physical', production: { wood: 3 }, combat: { hp: 35, atk: 4, def: 2 }, skill: null, reference: '../assets/characters/workers/basic-workers.webp' },
-  { id: 'miner', name: '礦工', type: 'npc', tierRarity: 'common', icon: '⛏️', attackType: 'physical', production: { stone: 2, iron: 1 }, combat: { hp: 40, atk: 3, def: 3 }, skill: null, reference: '../assets/characters/workers/basic-workers.webp' },
+  { id: 'miner', name: '礦工', type: 'npc', tierRarity: 'common', icon: '⛏️', attackType: 'physical', production: { stone: 2, iron: 2 }, combat: { hp: 40, atk: 3, def: 3 }, skill: null, reference: '../assets/characters/workers/basic-workers.webp' },
   { id: 'smith', name: '煉金工匠', type: 'npc', pool: 'reward-only', tierRarity: 'common', unlockStage: 0, icon: '⚗️', attackType: 'poison', production: { dust: 2, scrap: 1 }, combat: { hp: 45, atk: 6, def: 3, heal: 8 }, skill: { id: 'healing-potion', name: '治癒藥水', desc: '投擲治癒藥水，治療最虛弱的友方單位。' }, reference: '../assets/characters/smith-reference.webp', variants: [
     { branch: '煉金工匠', role: '戰鬥・支援・回復', weapon: '藥水・煉金槍', trait: '元素轉化', talent: '配方製作', skills: ['治癒藥水', '護盾藥劑', '元素轉化'] },
     { branch: '煉金配方', role: '訓練・進化・特殊', weapon: '藥劑・縛藥瓶', trait: '元素屬性', talent: '配方精通', skills: ['火焰藥劑', '冰凍藥劑', '毒藥藥劑'] },
@@ -450,7 +450,7 @@ const BUILDINGS = {
   farm: { name: '農田', iconFile: 'farm', resource: 'food', base: 2 },
   lumbercamp: { name: '伐木場', iconFile: 'lumber', resource: 'wood', base: 2 },
   quarry: { name: '石礦場', iconFile: 'quarry', resource: 'stone', base: 2 },
-  mine: { name: '鐵礦坑', iconFile: 'quarry', resource: 'iron', base: 1 },
+  mine: { name: '鐵礦坑', iconFile: 'quarry', resource: 'iron', base: 2 },
   workshop: { name: '工藝坊', iconFile: 'workshop', resource: 'scrap', base: 1 }
 };
 
