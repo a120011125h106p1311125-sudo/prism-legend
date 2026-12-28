@@ -381,14 +381,14 @@
     const mobileView = W < 560;
     // v1179 桌面也放大拉開（毛毛複檢：桌面角色偏小集中中央名牌重疊）：
     // zoom 1.45→1.65、sx 上限 22→26、sy 上限 15→18，中心 0.58→0.56。
-    const zoom = mobileView ? 1.68 : 1.65; // v1180 手機再放大
+    const zoom = mobileView ? 1.38 : 1.45; // v1181 楊城市：角色可以小一點、地圖看起來更大一點（縮角色換間距）
     const perspective = Math.max(0.72, Math.min(1.18, 1 + dz * 0.035)) * zoom;
-    const sx = mobileView ? Math.min(W / 24, 16) : Math.min(W / 34, 26); // v1180 橫向再拉開
-    const sy = mobileView ? Math.min(H / 21, 30) : Math.min(H / 22, 18); // v1180 縱深用滿加高後的框，不擠上半部
+    const sx = mobileView ? Math.min(W / 19, 20) : Math.min(W / 30, 30); // v1181 地圖橫向再拉開
+    const sy = mobileView ? Math.min(H / 18, 34) : Math.min(H / 20, 22); // v1181 縱深再拉開用滿框高
     const heightScale = mobileView ? Math.min(H / 16, 12) : Math.min(H / 16, 12);
     const rawX = W / 2 + dx * sx * perspective;
     // v1179 手機橫向軟夾：中央間距照放大、邊緣單位壓回畫面內不切邊（tanh 壓縮）
-    const softK = mobileView ? 0.46 : 0.44; // v1180 軟夾放寬少壓縮間距
+    const softK = mobileView ? 0.48 : 0.46; // v1181 軟夾再放寬少壓縮間距
     const viewX = W / 2 + Math.tanh((rawX - W / 2) / (W * softK)) * W * softK;
     const rawY = H * (mobileView ? 0.5 : 0.56) + dz * sy * perspective - y * heightScale * perspective;
     // v1180 縱向也軟夾：毛毛複檢中途只有 2 人擠下緣、其他人不在畫面。
@@ -433,9 +433,9 @@
   // 守城站位：戰鬥單位在鎮外野地攔截，生產工人留守城鎮內。
   // v1179 站位拉開：原橫向僅 -3.5..3.5，手機投影後全擠中央；改 -4.4..4.4、縱深拉開。
   // v1180 站位橫縱再拉開（楊城市：還是很擠）
-  const PARTY_SLOTS = [
-    { x: -3.8, z: 1.6 }, { x: 3.8, z: 1.6 }, { x: 0, z: 3.2 },
-    { x: -5.2, z: 4.6 }, { x: 5.2, z: 4.6 }, { x: 0, z: 6.0 }
+  const PARTY_SLOTS = [ // v1181 站位再拉開（角色縮小換間距）
+    { x: -4.6, z: 1.2 }, { x: 4.6, z: 1.2 }, { x: 0, z: 3.0 },
+    { x: -6.4, z: 5.0 }, { x: 6.4, z: 5.0 }, { x: 0, z: 6.8 }
   ];
   const COMBAT_SLOTS = [
     { x: -3.0, z: 0.8 }, { x: 3.0, z: 0.8 }, { x: 0, z: 2.4 },
@@ -850,6 +850,7 @@
     rebuildDefenders();
     refreshInventory();
     setActive(active);
+    if (!active) draw(0); // v1181 閒置戰場畫待命隊伍站場預覽，不再空無一人（只畫一幀不跑迴圈）
   }
 
   function sceneRemove(monster) {
@@ -1720,8 +1721,8 @@
   }
 
   function updateDamageNumbers(dt) {
-    if (particles.length > 400) particles.splice(0, particles.length - 400); // v1176 長連打粒子上限
-    if (damageNumbers.length > 120) damageNumbers.splice(0, damageNumbers.length - 120);
+    if (particles.length > 220) particles.splice(0, particles.length - 220); // v1181 降渲染負擔（原400）
+    if (damageNumbers.length > 70) damageNumbers.splice(0, damageNumbers.length - 70); // v1181 降渲染負擔（原120）
     for (let i = damageNumbers.length - 1; i >= 0; i -= 1) {
       const n = damageNumbers[i];
       n.age += dt; n.life -= dt;
@@ -1776,7 +1777,7 @@
     for (let i = 0; i < units.length; i += 1) {
       for (let j = i + 1; j < units.length; j += 1) {
         const a = units[i]; const b = units[j];
-        const minDist = (a.boss || b.boss) ? 4.4 : 3.6; // v1180 分離加大不擠
+        const minDist = (a.boss || b.boss) ? 5.0 : 4.2; // v1181 分離再加大不擠
         let dx = b.x - a.x; let dz = b.z - a.z;
         let dist = Math.hypot(dx, dz);
         if (dist >= minDist) continue;

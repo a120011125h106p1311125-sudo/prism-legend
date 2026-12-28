@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1180';
+const APP_VERSION = 'prototype-1181';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -5095,9 +5095,9 @@ function roWorldSnapshotMessage() {
   const w = state.world;
   const zone = zoneById(w.zoneId) || currentZone();
   const defender = w.defenders.find(d => !d.dead) || w.defenders[0] || null;
-  const hero = defender ? heroById(defender.uid) : worldDefenders()[0];
+  const hero = defender ? heroById(defender.uid) : (worldDefenders()[0] || state.roster.find(h => h.isPlayer) || state.roster[0]); // v1181 閒置預覽主角入鏡
   const oldLevel = w.roPlayerLevel || hero?.level || 1;
-  const playerBase = defender || { hp: 100, maxHp: 100, sp: 100, maxSp: 100, atk: 10, def: 0 };
+  const playerBase = defender || (hero ? (() => { const st = heroStats(hero); return { uid: hero.uid, name: hero.name, icon: hero.icon, job: hero.job, hp: st.hp, maxHp: st.hp, sp: 100, maxSp: 100, atk: st.atk, def: st.def, heal: st.heal }; })() : { hp: 100, maxHp: 100, sp: 100, maxSp: 100, atk: 10, def: 0 }); // v1181
   const player = {
     ...playerBase,
     exp: hero?.exp || 0,
@@ -5118,7 +5118,14 @@ function roWorldSnapshotMessage() {
   player.leveledUpAt = hero && hero.level > oldLevel ? Date.now() : null;
   w.roPlayerLevel = hero?.level || oldLevel;
 
-  const party = w.defenders.slice(1).map((defender, index) => {
+  // v1181 閒置戰場站場預覽：沒有戰鬥編制時用待命遠征隊（或上次編制/名冊前5）站場，不空場
+  const previewHeroes = (!w.defenders.length && w.mode === 'idle')
+    ? ((worldDefenders().length ? worldDefenders() : (w.lastSquadUids || []).map(uid => heroById(uid)).filter(Boolean)).slice(0, 5).length
+        ? (worldDefenders().length ? worldDefenders() : (w.lastSquadUids || []).map(uid => heroById(uid)).filter(Boolean)).slice(0, 5)
+        : state.roster.slice(0, 5))
+    : null;
+  const partySource = previewHeroes ? previewHeroes.slice(1).map(h => { const st = heroStats(h); return { uid: h.uid, name: h.name, icon: h.icon, job: h.job, hp: st.hp, maxHp: st.hp, sp: 100, maxSp: 100, atk: st.atk, def: st.def, heal: st.heal, position: h.position, skill: null, skillProfile: heroSkillProfile(h), skillCooldown: 0, dead: false }; }) : w.defenders.slice(1);
+  const party = partySource.map((defender, index) => {
     const partyHero = heroById(defender.uid);
     return {
       uid: defender.uid,
@@ -10309,14 +10316,19 @@ function openZoneBossPreview(bossId) {
 }
 
 // v837：卡池 54 張卡一次全展開太長，給一排稀有度篩選（保留選擇，重繪後仍生效）。
-let gachaPoolFilter = 'all';
-function applyPoolFilter() {
+let gachaPoolFilter = 'all'; let poolShowAll = false; // v1181 卡池預設只展開前12張抓重點
+function applyPoolFilter() { // v1181 預設收合長清單：未按顯示全部只露前12張符合篩選的卡
   const box = document.getElementById('gachaContent');
   if (!box) return;
+  let shown = 0;
   box.querySelectorAll('.gj-pj').forEach(card => {
     const hit = gachaPoolFilter === 'all' || card.dataset.rarity === gachaPoolFilter;
-    card.classList.toggle('pf-off', !hit);
+    const over = hit && !poolShowAll && shown >= 12; // v1181 預設前12張
+    if (hit && !over) shown += 1;
+    card.classList.toggle('pf-off', !hit || over);
   });
+  const moreBtn = box.querySelector ? box.querySelector('[data-action="pool-show-all"]') : null;
+  if (moreBtn) moreBtn.textContent = poolShowAll ? '收合卡池（只看前 12 張）' : '顯示全部卡池';
   box.querySelectorAll('.pf-btn').forEach(b => b.classList.toggle('is-on', (b.dataset.rarity || 'all') === gachaPoolFilter));
 }
 
@@ -10493,6 +10505,7 @@ function renderGacha() {
             const n = homeJobs.filter(j => jobDisplayRarityId(j) === rid).length;
             return `<button class="pf-btn rarity-${rid}${gachaPoolFilter === rid ? ' is-on' : ''}" data-action="pool-filter" data-rarity="${rid}">${(RARITIES[rid] && RARITIES[rid].name) || rid} <b>${n}</b></button>`;
           }).join('')}
+          <button class="pf-btn" data-action="pool-show-all">顯示全部卡池</button>
         </div>
         <div class="card-row">${jobHtml}</div></div>
     </section>
@@ -12407,8 +12420,10 @@ function bagHtml(opts = {}) {
   }
   const bagTab = ['equip','card','codex','misc'].includes(state.ui?.bagTab) ? state.ui.bagTab : 'equip'; // v1179 背包拆子分頁不要拉超級長
   const bagTabs = `<div class="bag-subtabs">${[['equip','⚔️ 裝備'],['card','🃏 卡片'],['codex','📖 圖鑑'],['misc','🧺 雜物']].map(([t, label]) => `<button data-action="bag-subtab" data-tab="${t}" class="${bagTab === t ? 'active' : ''}">${label}</button>`).join('')}</div>`;
-  return `${cleanupHint}<div class="bag-sections" data-bag-tab="${bagTab}">${bagTabs}<section class="bag-section" data-bag-section="equip"><h3>裝備</h3><div class="item-actions">${equipFilterButtons}</div><div class="card-row">${filteredEquip.map(equipmentCard).join('') || '<p class="muted">尚無裝備</p>'}</div></section>
-    <section class="bag-section" data-bag-section="card"><h3>鑲嵌卡</h3><div class="item-actions">${cardFilterButtons}</div><div class="card-row">${filteredCards.map(socketCardHtml).join('') || '<p class="muted">尚無鑲嵌卡</p>'}</div></section>
+  const bagShowAll = Boolean(state.ui?.bagShowAll); // v1181 行囊260件預設只展開前24件抓重點
+  const bagMore = (total, label) => total > 24 ? `<div class="item-actions"><button data-action="bag-show-all">${bagShowAll ? '收合（只看前 24 件）' : `顯示全部${label}（共 ${total}）`}</button></div>` : '';
+  return `${cleanupHint}<div class="bag-sections" data-bag-tab="${bagTab}">${bagTabs}<section class="bag-section" data-bag-section="equip"><h3>裝備 <span class="muted">${filteredEquip.length} 件</span></h3><div class="item-actions">${equipFilterButtons}</div><div class="card-row">${(bagShowAll ? filteredEquip : filteredEquip.slice(0, 24)).map(equipmentCard).join('') || '<p class="muted">尚無裝備</p>'}</div>${bagMore(filteredEquip.length, '裝備')}</section>
+    <section class="bag-section" data-bag-section="card"><h3>鑲嵌卡 <span class="muted">${filteredCards.length} 張</span></h3><div class="item-actions">${cardFilterButtons}</div><div class="card-row">${(bagShowAll ? filteredCards : filteredCards.slice(0, 24)).map(socketCardHtml).join('') || '<p class="muted">尚無鑲嵌卡</p>'}</div>${bagMore(filteredCards.length, '鑲嵌卡')}</section>
     ${codexHtml.replace('class="bag-section"', 'class="bag-section" data-bag-section="codex"')}
     <section class="bag-section" data-bag-section="misc"><h3>雜物與材料</h3><div class="bag-misc">${misc}</div></section></div>`;
 }
@@ -12519,7 +12534,8 @@ document.addEventListener('click', (ev) => {
   if (action === 'close-gacha-focus') return closeGachaFocus();
   if (action === 'preview-rarity') return previewRitual(id);
   if (action === 'preview-ten') return previewRitual('ultra', 10);
-  if (action === 'pool-filter') { gachaPoolFilter = btn.dataset.rarity || 'all'; applyPoolFilter(); return; }
+  if (action === 'pool-filter') { gachaPoolFilter = btn.dataset.rarity || 'all'; poolShowAll = false; applyPoolFilter(); scrollPageTop(); return; } // v1181 篩選一律回頂＋預設收合
+  if (action === 'pool-show-all') { poolShowAll = !poolShowAll; applyPoolFilter(); if (!poolShowAll) scrollPageTop(); return; }
   if (action === 'confirm-name') return confirmIntroName();
   if (action === 'reload-page') {
     if (typeof location !== 'undefined' && location.reload) location.reload();
@@ -12679,9 +12695,10 @@ document.addEventListener('click', (ev) => {
     return afterChange();
   }
   if (action === 'switch-page') { state.page = ['home', 'world', 'gacha'].includes(btn.dataset.page) ? btn.dataset.page : 'home'; state.worldMode = state.page === 'gacha' ? state.worldMode : state.page; afterChange(); scrollPageTop(); return; } // v1180 切頁回頂部
-  if (action === 'world-tab') { state.selectedWorldTab = btn.dataset.wtab; renderWorldSidebar(); return afterChange(); }
+  if (action === 'world-tab') { state.selectedWorldTab = btn.dataset.wtab; renderWorldSidebar(); afterChange(); scrollPageTop(); return; } // v1181 隊伍等切頁一律回頂
   if (action === 'mobile-subtab') { state.ui = state.ui || {}; state.ui[btn.dataset.group + 'Tab'] = btn.dataset.tab; applyMobileSubtabs(); scrollPageTop(); return; } // v1180 切子分頁回頂部（scroll anchoring 會拉回，延遲再捲一次）
-  if (action === 'bag-subtab') { state.ui = state.ui || {}; state.ui.bagTab = btn.dataset.tab; const wrap = btn.closest('.bag-sections'); if (wrap) { wrap.dataset.bagTab = btn.dataset.tab; wrap.querySelectorAll('[data-action="bag-subtab"]').forEach(b => b.classList.toggle('active', b === btn)); } return; } // v1179 背包子分頁
+  if (action === 'bag-show-all') { state.ui = state.ui || {}; state.ui.bagShowAll = !state.ui.bagShowAll; refreshRelatedModal(); const mb = document.getElementById('modalBody'); if (mb && !state.ui.bagShowAll) mb.scrollTop = 0; return; } // v1181
+  if (action === 'bag-subtab') { state.ui = state.ui || {}; state.ui.bagTab = btn.dataset.tab; const wrap = btn.closest('.bag-sections'); if (wrap) { wrap.dataset.bagTab = btn.dataset.tab; wrap.querySelectorAll('[data-action="bag-subtab"]').forEach(b => b.classList.toggle('active', b === btn)); } const modalBody = btn.closest('#modalBody'); if (modalBody) modalBody.scrollTop = 0; scrollPageTop(); return; } // v1181 背包子分頁回頂
   if (action === 'reset-expedition') { resetWorldExpedition('手動重置'); return afterChange(); }
   if (action === 'claim-world-quest') return claimWorldQuest(id);
   if (action === 'open-zone-picker') { const cur=currentZone(); openModal(`<h2>選擇探索區域</h2><div class="zone-picker">${WORLD_ZONES.map(z=>{const un=zoneUnlocked(z);return `<button class="zone-picker-item" data-action="pick-zone" data-zone="${z.id}" ${un?'':'disabled'}>${z.id===cur.id?'▶ ':''}${z.name} · ${z.level}${un?` · EXP 一般 +${worldExpGain(z,false)}／首領 +${worldExpGain(z,true)}`:` · ${zoneLockReasonText(z)}`}</button>`;}).join('')}</div><div class="unit-actions"><button data-close>關閉</button></div>`); return; }
@@ -13382,7 +13399,7 @@ document.addEventListener('click', (ev) => {
     return;
   }
   if (action === 'craft') return craft(id);
-  if (btn.dataset.tab) { state.selectedTab = btn.dataset.tab; document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b === btn)); return afterChange(); }
+  if (btn.dataset.tab) { state.selectedTab = btn.dataset.tab; document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b === btn)); afterChange(); scrollPageTop(); return; } // v1181 切頁回頂
   if (action && !['world-zone', 'assign-outpost', 'bag-owner', 'assign-building'].includes(action)) { // v1169 select 操作走 change，不可誤報尚未接線
     addLog(`操作「${action}」尚未接線或目前版本不支援；已記錄此原型問題。`);
     render();
