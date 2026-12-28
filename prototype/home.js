@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1179';
+const APP_VERSION = 'prototype-1180';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -10661,6 +10661,10 @@ function equipmentUpgradeState(e) {
 // v1179 手機子分頁：家園（建設/戰況/角色）、大世界（出征/行囊/戰場）、召喚（召喚/卡池/預覽）。
 // 只切 data 屬性讓 CSS 顯示一區，內容全留 DOM；桌面 CSS 不套用、全部並排照舊。
 let lastWorldModeForSubtab = 'idle';
+function scrollPageTop() { // v1180 切頁/子分頁回頂部
+  const go = () => { window.scrollTo(0, 0); if (document.documentElement) document.documentElement.scrollTop = 0; if (document.body) document.body.scrollTop = 0; };
+  go(); requestAnimationFrame(go); setTimeout(go, 60);
+}
 function applyMobileSubtabs() {
   state.ui = state.ui || {};
   if (!['build','battle','roster'].includes(state.ui.homeTab)) state.ui.homeTab = 'build';
@@ -12674,9 +12678,9 @@ document.addEventListener('click', (ev) => {
     }
     return afterChange();
   }
-  if (action === 'switch-page') { state.page = ['home', 'world', 'gacha'].includes(btn.dataset.page) ? btn.dataset.page : 'home'; state.worldMode = state.page === 'gacha' ? state.worldMode : state.page; return afterChange(); }
+  if (action === 'switch-page') { state.page = ['home', 'world', 'gacha'].includes(btn.dataset.page) ? btn.dataset.page : 'home'; state.worldMode = state.page === 'gacha' ? state.worldMode : state.page; afterChange(); scrollPageTop(); return; } // v1180 切頁回頂部
   if (action === 'world-tab') { state.selectedWorldTab = btn.dataset.wtab; renderWorldSidebar(); return afterChange(); }
-  if (action === 'mobile-subtab') { state.ui = state.ui || {}; state.ui[btn.dataset.group + 'Tab'] = btn.dataset.tab; applyMobileSubtabs(); window.scrollTo(0, 0); return; } // v1179
+  if (action === 'mobile-subtab') { state.ui = state.ui || {}; state.ui[btn.dataset.group + 'Tab'] = btn.dataset.tab; applyMobileSubtabs(); scrollPageTop(); return; } // v1180 切子分頁回頂部（scroll anchoring 會拉回，延遲再捲一次）
   if (action === 'bag-subtab') { state.ui = state.ui || {}; state.ui.bagTab = btn.dataset.tab; const wrap = btn.closest('.bag-sections'); if (wrap) { wrap.dataset.bagTab = btn.dataset.tab; wrap.querySelectorAll('[data-action="bag-subtab"]').forEach(b => b.classList.toggle('active', b === btn)); } return; } // v1179 背包子分頁
   if (action === 'reset-expedition') { resetWorldExpedition('手動重置'); return afterChange(); }
   if (action === 'claim-world-quest') return claimWorldQuest(id);

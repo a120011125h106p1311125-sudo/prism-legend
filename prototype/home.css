@@ -4531,6 +4531,19 @@ body:has(#modalBackdrop:not(.hidden)) .bottom-nav,body:has(#modalBackdrop:not(.h
  #roBattleFrame.ro-battle-frame:not(.defense-ro-frame){left:6px;right:6px;top:54px;bottom:46px;max-height:none}
  .world-stage:has(.ro-battle-frame.ro-active) .log{height:34px;max-height:34px}
 }
+/* v1180 戰場再拉高（楊城市看 v1179 圖：「感覺還不夠高 還是很擠」）：
+   手機戰鬥中近全屏——子分頁/快捷/日誌/說明收起、底部導覽壓薄保留可離開，
+   stage 拉到扣掉薄導覽的整屏高，戰場框貼邊，高度往 740px。 */
+@media(max-width:720px){
+ body:has(#roBattleFrame.ro-active) .mobile-subtabs,body:has(#roBattleFrame.ro-active) .quick-shortcuts{display:none!important}
+ body:has(#roBattleFrame.ro-active) .bottom-nav{padding:4px 6px}
+ body:has(#roBattleFrame.ro-active) .bottom-nav button{min-height:40px;font-size:13px}
+ .world-stage:has(#roBattleFrame.ro-active){min-height:calc(100dvh - 56px)}
+ .world-stage:has(#roBattleFrame.ro-active) .hud-sub{display:none}
+ .world-stage:has(#roBattleFrame.ro-active) .world-hud h2{font-size:15px;margin:0}
+ .world-stage:has(#roBattleFrame.ro-active) .log{display:none}
+ #roBattleFrame.ro-battle-frame.ro-active:not(.defense-ro-frame){left:2px;right:2px;top:40px;bottom:4px;max-height:none}
+}
 
 /* v1179 手機子分頁（楊城市：盡量多拆幾個子分頁，不要讓玩家拉超級長的）
    實測 390×844：召喚 43 屏、家園 17 屏、大世界 18 屏。手機拆子分頁只顯示一區，
@@ -4569,3 +4582,61 @@ body:has(#modalBackdrop:not(.hidden)) .bottom-nav,body:has(#modalBackdrop:not(.h
 /* v1179 修隱藏頁面沒隱藏：手機 .layout{display:block!important} 蓋掉 .hidden，
    家園/大世界/召喚三頁全疊在一起拉超級長。main.hidden 一律真的隱藏。 */
 main.hidden{display:none!important}
+
+/* v1180 繼續縮長頁（楊城市：「繼續縮吧 抓重點就好」）：手機卡池/行囊/建設
+   縮卡雙欄、長說明夾兩行、按鈕壓薄，重點（名稱/稀有度/機率/數值/技能）全保留。 */
+@media(max-width:720px){
+ /* 卡池 13.1 屏：雙欄小卡 */
+ .gacha-pool .card-row{grid-template-columns:1fr 1fr;gap:8px}
+ .gj-pj{padding:8px;gap:4px}
+ .gj-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px}
+ .gj-prod{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:11px}
+ .gj-stats{gap:4px;font-size:11px}
+ .pool-filters{gap:4px}.pf-btn{padding:5px 8px;font-size:12px}
+ .gacha-rarity-grid{grid-template-columns:1fr 1fr;gap:6px}
+ .gacha-rarity{padding:7px}
+ /* 行囊 9.9 屏：隊伍卡壓縮 */
+ .unit-card{padding:9px;gap:6px}
+ .hero-main{gap:6px}
+ .hero-stats-grid{gap:4px}
+ .stat-chip{padding:3px 6px;font-size:11px}
+ .hero-facts{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px}
+ .unit-actions{gap:5px}
+ .unit-actions button{min-height:36px;padding:5px 7px;font-size:12px}
+ /* 建設：建築雙欄小卡、說明夾行 */
+ .buildings .group-grid{grid-template-columns:1fr 1fr;gap:8px}
+ .building-card{padding:8px;gap:4px}
+ .building-card .panel-note,.home-group .panel-note{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px}
+ .quest-hint{padding:6px 8px;font-size:11px}
+ .building-actions button{min-height:36px;padding:5px 7px;font-size:12px}
+ .home-plot{min-height:64px;padding:6px}
+}
+@media(max-width:720px){
+ /* v1180 長頁第二輪：操作鈕三欄、標籤精簡、提示夾行 */
+ .unit-actions{display:grid;grid-template-columns:repeat(3,1fr)}
+ .hero-stats-grid{grid-template-columns:repeat(4,1fr)}
+ .gj-tag.tag-kind{display:none}
+ .gj-badge{width:34px;height:34px;font-size:18px}
+ .building-card .quest-hint{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ .building-meta{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px}
+ .build-batch-bar{padding:8px;gap:6px}
+}
+@media(max-width:720px){
+ /* v1180 特異性修正：行囊操作三欄、建設雙欄真的生效 */
+ .world-tab-content .hero-card .unit-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px}
+ .world-tab-content .hero-card .unit-actions button[data-action="defense"],
+ .world-tab-content .hero-card .unit-actions button[data-action="world"]{grid-column:auto;font-size:11px}
+ .home-group .group-grid{grid-template-columns:1fr 1fr;gap:8px}
+ .home-grid{gap:8px}
+}
+/* v1180 長清單繼續縮＋讀取逾時：54 同伴/卡片清單離屏不渲染（content-visibility），
+   自動戰鬥中整頁重繪負擔大降；預覽/背包/名冊彈窗手機雙欄小卡。 */
+.unit-card,.gj-pj,.building-card,.preview-card{content-visibility:auto;contain-intrinsic-size:auto 180px}
+@media(max-width:720px){
+ .gacha-preview .preview-grid{grid-template-columns:1fr 1fr;gap:8px}
+ .preview-card{padding:8px;font-size:11px}
+ #modalBody .unit-card{padding:8px}
+ #modalBody .hero-stats-grid{grid-template-columns:repeat(4,1fr);gap:4px}
+ #modalBody .hero-facts{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ .bag-sections .card-row{grid-template-columns:1fr 1fr;gap:8px}
+}
