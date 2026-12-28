@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1201';
+const APP_VERSION = 'prototype-1202';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -1394,7 +1394,7 @@ async function cloudUpload(force) {
     }
     if (!res.ok) throw new Error('http ' + res.status);
     localStorage.setItem(('prism-cloud-base' + slotSuffix(SAVE_SLOT)), String(Date.now()));
-    addLog('已上傳雲端存檔。'); toastNotice(`✅ 雲端上傳成功：第 ${state.day} 天（金幣 ${state.resources?.coin||0}）`);
+    addLog('已上傳雲端存檔。'); toastNotice(`雲端上傳成功：第 ${state.day} 天（金幣 ${state.resources?.coin||0}）`);
   } catch (e) { addLog('雲端連不上，本機存檔仍保留，可稍後再試。'); toastNotice('注意：雲端上傳失敗：雲端連不上，本機存檔仍保留'); }
   render();
 }
@@ -2418,9 +2418,9 @@ function comboCatalogHtml(heroes) {
   const activeIds = new Set(info.combos.map(c => c.id));
   const rows = SKILL_COMBOS.map(c => {
     const on = activeIds.has(c.id);
-    return `<div class="set-row${on ? ' is-live' : ''}" data-combo-id="${c.id}"><span class="set-name">${on ? '✅' : '⬜'} ${c.name}<em>${on ? '已啟動' : '未啟動'}｜條件：${c.cond}</em></span><span class="set-tier${on ? ' is-active' : ''}">${c.desc}</span></div>`;
+    return `<div class="set-row${on ? ' is-live' : ''}" data-combo-id="${c.id}"><span class="set-name">${c.name}<em>${on ? '已啟動' : '未啟動'}｜條件：${c.cond}</em></span><span class="set-tier${on ? ' is-active' : ''}">${c.desc}</span></div>`;
   }).join('');
-  return `<div class="set-board combo-board"><div class="set-head">🤝 技能搭配清單（5 組）<span class="set-sub">遠征隊目前啟動 ${info.combos.length}/5 組｜可疊加</span></div>${rows}</div>`;
+  return `<div class="set-board combo-board"><div class="set-head">技能搭配清單（5 組）<span class="set-sub">遠征隊目前啟動 ${info.combos.length}/5 組｜可疊加</span></div>${rows}</div>`;
 }
 function applySquadCombo(snaps, heroes) {
   const info = squadComboInfo(heroes);
@@ -2509,7 +2509,7 @@ function heroSetPanelHtml(hero) {
     const tiers = Object.keys(set.bonus).map(Number).sort((a, b) => a - b);
     const tierRows = tiers.map(tier => {
       const active = count >= tier;
-      return `<li class="${active ? 'is-active' : ''}">${active ? '✅' : '⬜'} ${tier} 件｜${set.bonus[tier].desc.replace(/^\d+ 件：/,'').split('、').map(x=>`<span class="set-bonus-part">${x}</span>`).join('')}${active ? '' : `（還差 ${tier - count} 件）`}</li>`;
+      return `<li class="${active ? 'is-active' : ''}">${active ? '已啟動' : '未啟動'} ${tier} 件｜${set.bonus[tier].desc.replace(/^\d+ 件：/,'').split('、').map(x=>`<span class="set-bonus-part">${x}</span>`).join('')}${active ? '' : `（還差 ${tier - count} 件）`}</li>`;
     }).join('');
     const pieceRows = set.pieces.map(templateId => {
       const template = EQUIPMENT_POOL.find(e => e.id === templateId);
@@ -2521,7 +2521,7 @@ function heroSetPanelHtml(hero) {
     const skillId = Object.keys(SET_SKILLS).find(id => SET_SKILLS[id].setId === setId);
     const skillNeed = skillId ? SET_SKILLS[skillId].need : 0;
     const skillLine = skillId
-      ? `<p class="set-skill-line">${count >= skillNeed ? '✅' : '⬜'} 套裝技能 ${skillNeed} 件｜${SET_SKILLS[skillId].name}｜${SET_SKILLS[skillId].desc}</p>`
+      ? `<p class="set-skill-line">${count >= skillNeed ? '已啟動' : '未啟動'} 套裝技能 ${skillNeed} 件｜${SET_SKILLS[skillId].name}｜${SET_SKILLS[skillId].desc}</p>`
       : '';
     return `<div class="hero-set-row"><div class="hero-set-head"><b>${set.name}</b></div><ul class="hero-set-tiers">${tierRows}</ul>${skillLine}<div class="set-pieces">${pieceRows}</div></div>`;
   }).join('');
@@ -4992,9 +4992,9 @@ function nightSiegeForecast() {
     : (ratio >= 1.9 ? '守得住' : ratio >= 1.2 ? '勉強' : '偏弱');
   const crowdNote = crowd >= 1.3 ? `｜注意：${threat.enemyCount} 隻怪對上 ${squadSize} 名守軍：人數吃虧，容易被圍攻` : '';
   const bossRiskNote = isBossWave && squadSize < 3
-    ? '｜⛔ 首領波守軍不足（建議 3 人以上＋至少 1 個治療）：這一晚撤退機率高'
+    ? '｜注意：首領波守軍不足（建議 3 人以上＋至少 1 個治療）：這一晚撤退機率高'
     : isBossWave && squadSize >= 3 && !healers
-      ? '｜⛔ 首領波沒有治療角色：長戰會被磨光，建議先完成「裝備鍛造」引導拿進階藥劑師'
+      ? '｜注意：首領波沒有治療角色：長戰會被磨光，建議先完成「裝備鍛造」引導拿進階藥劑師'
       : '';
   const eliteNote = wave % 5 === 0 && !isBossWave ? '｜🗡️ 精英波：沒有首領，但怪物比平時硬一些' : '';
   // v728：玩家練得比同晚參考線快時，敵人血量會被上調（公平縮放）。一定要寫出來，
@@ -7220,7 +7220,7 @@ function bossMechanicsHtml() {
     const cleared = Boolean(state.stats.clearedZones?.[z.id]);
     return `<div class="set-row${cleared ? ' is-live' : ''}" data-mech-zone="${z.id}"><span class="set-name"><img class="mech-icon" src="${m.icon}" alt="${m.name}" loading="lazy" decoding="async"/> ${z.name}・${z.boss?.name || '區域首領'}<em>${cleared ? '已攻略' : '未攻略'}｜首領機制「${m.name}」</em></span><span class="set-tier">${m.desc}</span></div>`;
   }).join('');
-  return `<div class="set-board mech-board"><div class="set-head">👑 第二章首領機制清單（8 首領）<span class="set-sub">每區首領各一機制，挑戰前先看應對</span></div>${rows}</div>`;
+  return `<div class="set-board mech-board"><div class="set-head">第二章首領機制清單（8 首領）<span class="set-sub">每區首領各一機制，挑戰前先看應對</span></div>${rows}</div>`;
 }
 
 function startWorldSkirmish(autoEngage = true, isBoss = false) {
@@ -11068,7 +11068,7 @@ function setCollectionHtml() {
     const skillLine = skill
       ? `<span class="set-skill">套裝技能 ${skillNeed} 件｜${skill.name}｜${skill.desc}</span>`
       : '';
-    const tierLines = tiers.map(tier => `<span class="set-tier${equippedCount >= tier ? ' is-active' : ''}">${equippedCount >= tier ? '✅' : '⬜'} ${tier} 件｜${set.bonus[tier].desc.replace(/^\d+ 件：/,'').split('、').map(x=>`<span class="set-bonus-part">${x}</span>`).join('')}</span>`).join('');
+    const tierLines = tiers.map(tier => `<span class="set-tier${equippedCount >= tier ? ' is-active' : ''}">${equippedCount >= tier ? '已啟動' : '未啟動'} ${tier} 件｜${set.bonus[tier].desc.replace(/^\d+ 件：/,'').split('、').map(x=>`<span class="set-bonus-part">${x}</span>`).join('')}</span>`).join('');
     const pieceLines = set.pieces.map(templateId => {
       const template = EQUIPMENT_POOL.find(e => e.id === templateId);
       const has = ownedTemplates.has(templateId);
@@ -11220,7 +11220,7 @@ function renderBattle() {
   // 實玩第 1 天：4 名同伴全在大世界，玩家想入夜只看到一顆灰按鈕、點不動、沒有任何說明，
   // 而 openNoDefenderModal（會解釋＋給召回遠征隊按鈕）只有按得下去才會出現。
   // 改成不鎖：按下去由 start-night 的守軍檢查接住，開那張有解法的彈窗。
-  // v881：blocker 以前只換文字，按鈕本身沒有 disabled —— 「⛔ 還不能入夜」寫在那裡，玩家照樣按得下去。
+  // v881：blocker 以前只換文字，按鈕本身沒有 disabled —— 「注意：還不能入夜」寫在那裡，玩家照樣按得下去。
   // 重壓波守軍 4 人就是這樣被打穿的。現在真的把按鈕鎖起來（每個 blocker 都有對應解法或硬打逃生門）。
   const nightBlockerNow = earlyNightBlocker();
   if (earlyNight) earlyNight.disabled = state.phase !== 'day' || state.postNight || state.world.mode !== 'idle' || Boolean(nightBlockerNow && !['no-defense','no-defense-world','thin-wall'].includes(nightBlockerNow.key)); // v917 入夜自動補守軍，不鎖死
@@ -11524,7 +11524,7 @@ function renderBattle() {
       else if (hurtNow.length) acts.push(`<button class="ghost small" data-action="heal-and-redefend">全部休養並重新駐守</button>`);
       else if (awayForActs.length) acts.push(`<button class="ghost small" data-action="recall-and-defend">召回遠征隊並排守軍（${awayForActs.length} 人）</button>`);
       else if (defensePower() > 0) acts.push(`<button class="ghost small" data-action="auto-defenders">按戰力補滿守軍</button>`);
-      lines.unshift(blocker.key === 'night' ? `🌙 第 ${state.day} 晚守城中（守軍 ${state.roster.filter(h => h.assignment === 'defense' && !h.injured).length} 人）` : `⛔ 還不能入夜：${blocker.text}${acts.length ? ' ' + acts.join(' ') : ''}`); // v895：夜晚顯示守城狀態，不顯示矛盾紅字
+      lines.unshift(blocker.key === 'night' ? `第 ${state.day} 晚守城中（守軍 ${state.roster.filter(h => h.assignment === 'defense' && !h.injured).length} 人）` : `注意：還不能入夜：${blocker.text}${acts.length ? ' ' + acts.join(' ') : ''}`); // v895：夜晚顯示守城狀態，不顯示矛盾紅字
     }
     if (warning) lines.push(warning);
     const gearWarn = defenseGearWarning();
