@@ -37,7 +37,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1165';
+const APP_VERSION = 'prototype-1166';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -7238,7 +7238,7 @@ function settleWorld(win) {
       : w.isBoss
         ? `首領討伐成功：擊退 ${bossName}（${zone.bossLevel ? `Lv.${zone.bossLevel}` : zone.level}）！收穫 ${lootText}${loot.bonuses.length ? `｜${loot.bonuses.join('、')}` : ''}`
         : `遠征小隊擊退${zone.name}的野外怪物，已帶回區域材料。`;
-    w.cooldown = 4;
+    w.cooldown = 2;
     addLog(w.isBoss ? `區域首領討伐成功：${zone.name} ${bossName}（${zone.bossLevel ? `Lv.${zone.bossLevel}` : zone.level}），區域收穫 ${lootText}，小隊 EXP +${expGain}。` : `大世界遭遇戰勝利：${zoneName}，區域收穫 ${lootText}，小隊 EXP +${expGain}。`);
   } else {
     state.stats.worldDefeats += 1;
@@ -7265,7 +7265,7 @@ function settleWorld(win) {
     w.report = w.isBoss
       ? `首領戰失利：${zone.boss?.name || zoneName}（${zone.bossLevel ? `Lv.${zone.bossLevel}` : zone.level}）仍據守 ${zone.name}，小隊撤回家園休養。`
       : '遠征小隊撤退，受傷角色需要治療。';
-    w.cooldown = 6;
+    w.cooldown = 3;
     addLog(w.isBoss ? `區域首領討伐失敗：${zone.name} ${zone.boss?.name || zoneName} 未擊破，小隊撤回家園。` : '大世界遭遇戰失敗，小隊撤回家園休養。');
   }
 
@@ -10112,7 +10112,7 @@ function renderGacha() {
   const eventBossHtml = EVENT_BOSSES.map(boss => {
     const combat = `預計血 ${boss.plannedHp}｜攻 ${boss.plannedAtk}｜戰力 ${boss.plannedPower}｜弱點 ${boss.weakness.map(attackTypeLabel).join('、')}`;
     return `<button type="button" class="gacha-job preview-job rarity-border-eventEpic" data-action="preview-event-boss" data-id="${boss.id}">
-      <img class="preview-thumb" src="${boss.reference}" alt="${boss.name}完整參考圖" loading="eager"/>
+      <img class="preview-thumb" src="${boss.reference}" alt="${boss.name}完整參考圖" loading="lazy" decoding="async"/>
       <span class="job-copy">
         <span class="item-top"><strong class="rarity-eventEpic">${boss.icon} ${boss.name}</strong><span class="muted">活動 BOSS｜${boss.unlock}</span></span>
         <span class="muted">${boss.title}｜${combat}</span>
@@ -10822,8 +10822,8 @@ function renderBattle() {
   }
   const worldBoss = document.getElementById('worldBoss');
   if (worldBoss) {
-    worldBoss.disabled = state.phase !== 'day' || !defenders().length || world.mode !== 'idle' || world.cooldown > 0 || state.stamina < 25;
-    worldBoss.textContent = defenders().length ? '挑戰區域首領（25 體力）' : '首領需先派家園防守角色';
+    worldBoss.disabled = state.phase !== 'day' || world.mode !== 'idle' || world.cooldown > 0 || state.stamina < 25;
+    worldBoss.textContent = defenders().length ? '挑戰區域首領（25 體力）' : '先派防守再打首領（點我指派）';
     worldBoss.title = worldBoss.disabled ? (defenders().length ? '目前不能挑戰：白天、體力 25、野外閒置時才能挑戰' : '先派 1 人駐守防守，再挑戰首領') : '挑戰區域首領';
     if (worldStart) worldStart.title = worldStart.disabled ? '目前不能探索：白天、體力 15、野外閒置時才能出發' : '探索野外';
   }
@@ -12364,7 +12364,7 @@ document.addEventListener('click', (ev) => {
     return afterChange();
   }
   if (action === 'world-start') return startWorldSkirmish(false);
-  if (action === 'world-boss') return startWorldSkirmish(false, true);
+  if (action === 'world-boss') { if (!defenders().length) { addLog('首領戰需要家園掩護：先在名單派 1 人「駐守防守」，再回來挑戰首領。'); openRosterModal(); return; } return startWorldSkirmish(false, true); }
   if (action === 'occupy-outpost') return assignOutpost(currentZone().id, id);
   if (action === 'upgrade-outpost') return upgradeOutpost(btn.dataset.zone);
   if (action === 'inspect-map-node') return openMapNodeModal(btn.dataset.zone, Number(btn.dataset.index));

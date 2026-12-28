@@ -410,7 +410,7 @@ const EVENT_BOSSES = [
   {
     id: 'glutton-tyrant', name: '暴食暴君', title: '吞噬天地・暴食君王', icon: '😈', race: '惡魔',
     weakness: ['holy', 'lightning'], status: 'active', unlock: '戰鬥資料已就緒，可直接試戰',
-    reference: '../assets/enemies/event/glutton-tyrant.png',
+    reference: '../assets/enemies/event/glutton-tyrant.webp',
     spriteSheet: '../assets/sprites/glutton-tyrant-sprite-sheet.webp',
     nativeLeft: false,
     dodge: 10, crit: 12, critDmg: 165,
