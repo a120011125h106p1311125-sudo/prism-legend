@@ -876,6 +876,14 @@
   window.addEventListener('message', event => {
     const data = event.data;
     if (data && data.type === 'ro:snapshot') syncSnapshot(data);
+    if (data && data.type === 'ro:forceEngage') { // v1193 停滯救援/點怪接戰：全員重新索敵、怪拉回場內追擊
+      player.cast = null;
+      monsters.filter(m => m.alive).forEach(m => { m.engaged = true; m.state = 'chase'; m.x = Math.max(-8, Math.min(8, m.x)); m.z = Math.max(-6, Math.min(6, m.z)); m.statuses = (m.statuses || []).filter(st => st.type !== 'stun' && st.type !== 'freeze'); });
+      party.filter(m => m.hp > 0).forEach(m => { m.alive = true; m.targetMonster = nearestMonsterTo(m); });
+      const t = data.eid != null ? monsters.find(m => String(m.eid) === String(data.eid) && m.alive) : null;
+      player.target = t || nearestAliveMonster();
+      setActive(true);
+    }
     if (data && data.type === 'ro:requestSkill' && player.skill) executeSkill(player, player.target || nearestAliveMonster());
   });
   postParent({ type: 'ro:ready' });
@@ -1568,7 +1576,7 @@
       if (target && target.alive) target.combo = { remaining: 3, timer: 0, sum: 0 };
       spawnSparks(player.x, player.z - 1, '#ff8a3d', 14);
     }
-    postParent({ type: 'ro:playerStatus', hp: player.hp, sp: player.sp, shieldTurns: player.shieldTurns || 0, skillCooldown: player.skillCooldown || 0 });
+    postParent({ type: 'ro:playerStatus', uid: player.uid, hp: player.hp, sp: player.sp, shieldTurns: player.shieldTurns || 0, skillCooldown: player.skillCooldown || 0 });
   }
 
   function updateCombos(dt) {
