@@ -13,6 +13,8 @@ let otherTabNoticeShown = false;
 // 原本只把被蓋掉的存檔備份起來（還要玩家自己去點「改用這份」），這裡改成：發現別的分頁
 // 已經寫入更新的存檔時，這個分頁直接停止自動儲存，避免覆蓋，並在首頁提示重新整理。
 let staleTabBlocked = false;
+let localOpsWhileStale = 0; // v1171 stale 期間本分頁操作次數，解除時以本分頁為準不回滾
+let lastLocalOpAt = 0;
 // v1170 分頁心跳：另一分頁關閉後心跳過期，本分頁自動載入較新存檔解除警告，不再永久卡住。
 const TAB_ID = Math.random().toString(36).slice(2,10);
 const TAB_HEARTBEAT_KEY = 'prism-home-tab-heartbeat-v1' + slotSuffix(SAVE_SLOT);
@@ -48,7 +50,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1170';
+const APP_VERSION = 'prototype-1171';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -1096,7 +1098,7 @@ function saveState() {
       addLog('⚠️ 偵測到另一個分頁也在玩：對方進度已備份成「其他分頁存檔」，首頁可回溯。');
     }
     // 這一份已經不是我們載入／最後寫入的那一份 → 別人的存檔比較新，舊分頁停手不覆寫。
-    staleTabBlocked = true;
+    staleTabBlocked = true; localOpsWhileStale++; lastLocalOpAt = Date.now();
     return;
   }
   // v1164 天數倒退保護：主檔損壞/被刪/被換低天數都一樣比對 backup、快照、每日備份的最高天數；
@@ -2904,8 +2906,8 @@ function promoteHero(heroId) {
   refreshRelatedModal();
 }
 
-function combatPower(hero) {
-  const s = heroStats(hero);
+function combatPower(hero) { // v1171 統一口徑：不因駐守/遠征指派改變顯示戰力
+  const s = heroStats({ ...hero, assignment: 'idle' });
   const barracksBonus = state.defense.barracks.plot ? 1 + (state.defense.barracks.level - 1) * 0.05 : 1;
   const racePower = Object.values(s.raceBonus || {}).reduce((sum, v) => sum + v * 25, 0);
   const traitPower = s.dodge * 1.1 + s.crit * 1.6 + Math.max(0, s.critDmg - 150) * 0.15 + Math.max(0, s.hit - 90) * 0.25 + racePower;
@@ -4859,6 +4861,9 @@ function defenseGearWarning() {
     + ` <button class="ghost small" data-action="auto-gear-defense">顧問</button>`;
 }
 
+function resetWorldExpedition(reason) { const w=state.world; w.active=false; w.mode='idle'; w.enemies=[]; w.targetEid=null; w.cooldown=0; w.isBoss=false;
+  state.roster.forEach(h=>{ if(h.assignment==='world') h.assignment='idle'; });
+  addLog(`🧭 遠征隊已重置${reason?`（${reason}）`:''}：請重新指派 4 人後出發，今晚也可入夜。`); }
 function worldStartBlocker() {
   const w = state.world;
   if (state.postNight) return { key: 'post-night', text: '夜晚剛結束：先按上方「☀️ 迎接早晨」進入新的一天，才能再出發。' };
@@ -4893,15 +4898,15 @@ function worldActionHintText() {
   const inField = (state.world?.mode === 'roam' || state.world?.mode === 'combat')
     ? '｜可撤退回城'
     : '';
-  if (startBlocker) return `無法出發：${startBlocker.text.split('：')[0]}${inField}`;
+  if (startBlocker) return `無法出發：${startBlocker.text}${inField}｜本區 EXP 一般 +${worldExpGain(zone,false)}／首領 +${worldExpGain(zone,true)}`;
   // 只看戰力會出現「明明上一區首領打到只剩 1 個人活著，下一區還是 ✅ 可出發」：
   // 補一條等級落差警示，讓玩家知道首領血量跳級了（不擋人，只是先講清楚）。
   const squadLevel = squad.length ? partyLevel() : 0;
   const levelGap = squad.length > 0 && squadLevel < zone.minLevel;
   const ready = `${levelGap ? '⚠️ ' : ''}可出發｜${squad.length} 人・戰力 ${worldPower()}`;
-  if (bossBlocker) return `${ready}｜首領暫停：${bossBlocker.text.split('：')[0]}`;
+  if (bossBlocker) return `${ready}｜首領暫停：${bossBlocker.text.split('：')[0]}｜EXP 一般 +${worldExpGain(zone,false)}／首領 +${worldExpGain(zone,true)}`;
   const gapNote = levelGap ? `｜⚠️ 建議 Lv.${zone.minLevel}+（平均 Lv.${squadLevel}）` : '';
-  return `${ready}｜首領 ${boss}${gapNote}`;
+  return `${ready}｜首領 ${boss}${gapNote}｜EXP 一般 +${worldExpGain(zone,false)}／首領 +${worldExpGain(zone,true)}`;
 }
 
 // 實玩 D139：門檻過了（四轉＋Lv36）之後，日蝕神域／星淵海天的首領 Lv.62／67，
@@ -5604,7 +5609,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   window.addEventListener('message', handleRoBridgeMessage);
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  document.addEventListener('visibilitychange', () => {
+  if (typeof document!=='undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       syncRoBattleFrame();
       syncDefenseBattleFrame();
@@ -7153,7 +7158,7 @@ function worldTick() {
 }
 
 let battleWatchdogSig=''; let battleWatchdogSince=0; let battleWatchdogReloaded=false;
-function battleWatchdog(){ const w=state.world; if(!(w.active&&w.mode==='combat')){battleWatchdogSig='';battleWatchdogReloaded=false;return;} const sig=w.enemies.map(e=>Math.round(e.hp)).join(','); const now=Date.now(); if(sig!==battleWatchdogSig){battleWatchdogSig=sig;battleWatchdogSince=now;return;} if(now-battleWatchdogSince<45000) return; const iframe=document.getElementById('roBattleIframe'); if(!battleWatchdogReloaded){ battleWatchdogReloaded=true; battleWatchdogSince=now; addLog('⚠️ 戰鬥畫面疑似卡住，正在重新載入戰鬥框…'); try{ if(iframe) iframe.src=iframe.src.split('#')[0]; }catch(e){} render(); return; } w.active=false; w.mode='idle'; w.enemies=[]; w.targetEid=null; w.cooldown=2; state.stamina=Math.min(160,(state.stamina||0)+15); battleWatchdogSig=''; battleWatchdogReloaded=false; addLog('⚠️ 戰鬥卡住已安全結束：小隊撤回營地，體力已退還，可重新探索。'); saveState(); render(); }
+function battleWatchdog(){ const w=state.world; if(!(w.active&&w.mode==='combat')){battleWatchdogSig='';battleWatchdogReloaded=false;return;} const sig=w.enemies.map(e=>Math.round(e.hp)).join(','); const now=Date.now(); if(sig!==battleWatchdogSig){battleWatchdogSig=sig;battleWatchdogSince=now;return;} if(now-battleWatchdogSince<45000) return; if(now-battleWatchdogSince>=90000) battleWatchdogReloaded=true; const iframe=document.getElementById('roBattleIframe'); if(!battleWatchdogReloaded){ battleWatchdogReloaded=true; battleWatchdogSince=now; addLog('⚠️ 戰鬥畫面疑似卡住，正在重新載入戰鬥框…'); try{ if(iframe) iframe.src=iframe.src.split('#')[0]; }catch(e){} render(); return; } w.active=false; w.mode='idle'; w.enemies=[]; w.targetEid=null; w.cooldown=2; state.stamina=Math.min(160,(state.stamina||0)+15); battleWatchdogSig=''; battleWatchdogReloaded=false; addLog('⚠️ 戰鬥卡住已安全結束：小隊撤回營地，體力已退還，可重新探索。'); saveState(); render(); }
 function tickWorldCooldown() { battleWatchdog();
   if (state.world.mode === 'idle' && state.world.cooldown > 0) state.world.cooldown -= 1;
   afterChange();
@@ -8556,8 +8561,8 @@ function renderSelectStatus() {
   const stats = heroStats(hero);
   const zone = currentZone();
   const equippedWeapon = state.equipment.find(e => e.boundHero === hero.uid && e.slot === 'weapon');
-  const jobName = hero.jobBase?.name || hero.job.name || hero.job;
-  const stageLabel = hero.advanceStage ? `階段 ${hero.advanceStage + 1}` : '初級';
+  const jobName = (hero.jobBase?.stages?.length ? stageInfo(hero).currentName : null) || hero.jobBase?.name || hero.job;
+  const stageLabel = protagonistStageLabel(hero.advanceStage || 0);
   detail.innerHTML = `
     <div class="select-detail-title">✦ 冒險者手札</div>
     <div class="select-detail-main">
@@ -9579,7 +9584,7 @@ function renderWorldPartyAdvisor() {
     + `<div class="advisor-actions">`
     + `<button class="ghost" data-action="party-draft-auto">⚡ 重排最強 4 人</button>`
     + `<button class="primary" data-action="party-draft-confirm"${(partyDraft.length && !wallUndefended) ? '' : ' disabled'}>${wallUndefended ? '守軍會變 0 人（先補守軍）' : `帶這 ${partyDraft.length} 人出發`}</button>`
-    + `<button class="ghost" data-close>再想想</button>`
+    + `<button class="ghost" data-action="reset-expedition">重置遠征隊</button><button class="ghost" data-close>再想想</button>`
     + `</div>`;
   openModal(html);
 }
@@ -11244,7 +11249,7 @@ function renderWorldMap() {
       <span class="zone-status-pill ${statusClass}">${statusText}</span>
     </div>
     <div class="zone-map-hero">${cleared ? '<span class="zone-map-stamp">已攻略</span>' : ''}<img class="zone-map-img" src="${zone.map}" alt="${zone.name}地圖" loading="lazy" onerror="this.remove()"></div>
-    <p class="world-sub">隊伍 Lv.${level}｜${statusText}｜一般 ${regularCleared}/${regularZoneCount()}</p><details class="zone-desc-fold"><summary>說明</summary><p class="zone-desc">${zone.desc}</p></details>
+    <p class="world-sub">隊伍 Lv.${level}｜${statusText}｜一般 ${regularCleared}/${regularZoneCount()}｜EXP 一般 +${fieldExp}／首領 +${bossExp}</p><details class="zone-desc-fold"><summary>說明</summary><p class="zone-desc">${zone.desc}</p></details>
     <div class="zone-kpi">${kpi}</div>
     <div class="zone-advice">${advice}</div>
     <details class="zone-fold">
@@ -12466,11 +12471,12 @@ document.addEventListener('click', (ev) => {
     return afterChange();
   }
   if (action === 'switch-page') { state.page = ['home', 'world', 'gacha'].includes(btn.dataset.page) ? btn.dataset.page : 'home'; state.worldMode = state.page === 'gacha' ? state.worldMode : state.page; return afterChange(); }
-  if (action === 'world-tab') { state.selectedWorldTab = btn.dataset.wtab; return afterChange(); }
+  if (action === 'world-tab') { state.selectedWorldTab = btn.dataset.wtab; renderWorldSidebar(); return afterChange(); }
+  if (action === 'reset-expedition') { resetWorldExpedition('手動重置'); return afterChange(); }
   if (action === 'claim-world-quest') return claimWorldQuest(id);
   if (action === 'world-retreat') {
     const w = state.world || {};
-    if (!w.active && w.mode === 'idle') { addLog('小隊還在營地待命，沒有需要撤退的戰鬥。'); openModal('<h2>撤退回城</h2><p class="muted">小隊目前在營地待命，沒有進行中的野外戰鬥，不需要撤退。今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>'); return afterChange(); }
+    if (!w.active && w.mode === 'idle') { addLog('小隊還在營地待命，沒有需要撤退的戰鬥。'); openModal('<h2>撤退回城</h2><p class="muted">小隊目前在營地待命，沒有進行中的野外戰鬥，不需要撤退。今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>'); setTimeout(()=>{ const b=document.getElementById('modalBackdrop'); if(b && !b.classList.contains('hidden') && /撤退回城/.test(b.innerText||'')) closeModal(); }, 2500); return afterChange(); }
     // 實玩：野外巡邏（roam）會一直自動接戰，但畫面上沒有任何「結束遠征」的入口，
     // 玩家只能卡在「還不能入夜：野外巡邏中」——這條是硬卡死，補一個撤退回城。
     w.mode = 'idle';
@@ -12483,7 +12489,7 @@ document.addEventListener('click', (ev) => {
     autoChainArmed = false;
     addLog('🏃 大世界小隊撤退回城，今晚可以照常守城。');
     afterChange();
-    openModal('<h2>已撤退回城</h2><p class="muted">野外戰鬥已結束，小隊回到營地，戰利品與經驗保留。今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>');
+    openModal('<h2>已撤退回城</h2><p class="muted">野外戰鬥已結束，小隊回到營地，戰利品與經驗保留。今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>'); setTimeout(()=>{ const b=document.getElementById('modalBackdrop'); if(b && !b.classList.contains('hidden') && /撤退回城/.test(b.innerText||'')) closeModal(); }, 2500);
     return;
   }
   if (action === 'world-start') { autoChainArmed = true; return startWorldSkirmish(false); }
@@ -12561,6 +12567,8 @@ document.addEventListener('click', (ev) => {
       return afterChange();
     }
     picked.forEach(h => assignHero(h.uid, 'world'));
+    const failed = picked.filter(h => h.assignment !== 'world');
+    if (failed.length) { visibleNotice('出發失敗', `${failed.map(h=>h.name).join('、')} 無法加入遠征隊（隨隊上限 ${worldCompanionCap()} 名同伴，目前${protagonistStageLabel(protagonistStage())}）。請減少人數或先重置遠征隊再重新編制。`); return afterChange(); }
     closeModal();
     addLog(`🧭 出征：${picked.map(h => `${h.name}（${combatPower(h)}）`).join('、')}｜小隊總戰力 ${picked.reduce((a, h) => a + combatPower(h), 0)}｜守軍剩 ${defenders().length} 人。`);
     afterChange();
@@ -12803,6 +12811,7 @@ document.addEventListener('click', (ev) => {
   // v730：高強度夜戰裡「沒有治療」已經不是提醒、是真的會全滅（D145 實測：無補師承傷 2916 全滅、
   // 帶補師 32 秒過）。紅字寫在預估列玩家照樣會直接按入夜，所以升級成入夜前的二次確認。
   if (action === 'start-night') {
+    if (state.phase === 'day' && state.world.mode !== 'idle') { visibleNotice('還不能入夜', `遠征隊狀態：${state.world.mode}。先按「撤退回城」或「重置遠征隊」再入夜。`); return afterChange(); }
     if (state.phase === 'day' && state.world.mode === 'idle') {
       // 只看 defensePower()<=0 不夠：箭塔／城牆會給戰力，所以「守軍 0 人」時防禦力仍然 > 0，
       // 按下入夜會直接開一場沒有人上場的仗，然後瞬間判撤退（實測第 3 晚 6 秒、0 次攻擊）。
@@ -13242,11 +13251,19 @@ let productionTickCounter = 0;
 writeTabHeartbeat();
 setInterval(() => {
   writeTabHeartbeat();
-  if (staleTabBlocked && !otherTabAlive()) { const raw=localStorage.getItem(SAVE_KEY); const parsed=parseSaveRaw(raw); if (parsed && Number(parsed.day)>0) { state=normalizeState(parsed); lastWrittenStamp=parsed.saveStamp||null; staleTabBlocked=false; otherTabNoticeShown=false; addLog('✅ 另一分頁已關閉，已載入最新存檔並恢復自動儲存。'); render(); } }
+  if (staleTabBlocked && !otherTabAlive()) { const raw=localStorage.getItem(SAVE_KEY); const parsed=parseSaveRaw(raw);
+    if (localOpsWhileStale>0) { // v1171 本分頁有未落盤操作：備份磁碟檔後以本分頁狀態落盤，絕不載入舊檔回滾
+      try{ if(raw) localStorage.setItem(SAVE_OTHER_TAB_KEY, raw); }catch(e){}
+      adoptCurrentSaveForRestore(); localOpsWhileStale=0; saveState();
+      addLog('✅ 另一分頁已關閉，已保留本分頁進度並恢復自動儲存（對方存檔已備份可回溯）。'); render();
+    } else if (parsed && Number(parsed.day)>0) { state=normalizeState(parsed); lastWrittenStamp=parsed.saveStamp||null; staleTabBlocked=false; otherTabNoticeShown=false; addLog('✅ 另一分頁已關閉，已載入最新存檔並恢復自動儲存。'); render(); } }
   if (++productionTickCounter % 10 === 0) productionTick(); // v1088 生產每10秒一輪，避免資源秒滿、上班秒升級
   defenseRoTick();
   tickWorldCooldown();
 }, 1000);
+if (typeof document!=='undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!document.hidden) battleWatchdog(); }); // v1171 頁面恢復立即判定逾時
+if (typeof window!=='undefined' && window.addEventListener) window.addEventListener('focus', () => battleWatchdog());
+if (typeof window!=='undefined' && window.addEventListener) window.addEventListener('pageshow', () => battleWatchdog());
 
 function openJobPreview() {
   if (typeof location === 'undefined') return;
