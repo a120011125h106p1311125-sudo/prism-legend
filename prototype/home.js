@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1195';
+const APP_VERSION = 'prototype-1196';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -4230,6 +4230,11 @@ function siegeThreat(wave) {
   // v1189 攻城怪隨章節變強：破關後每攻略一區第二章 +5%（上限+50%），前期不卡牆、後期不升級佈置守不住
   const ch2Cleared = WORLD_ZONES.filter(z => z.chapter === 2 && state?.stats?.clearedZones?.[z.id]).length;
   const chapterFactor = 1 + Math.min(0.5, ch2Cleared * 0.05) + (state?.endingDone ? 0.1 : 0);
+  // v1196 後期溢出加壓：powerRatio 約 6（第26晚 Lv.90+ 名冊）時 hpFactor/atkMult 上限早已飽和，
+  // 攻城怪總血量約 2000、8 秒清場、弱駐守/無建築也輕鬆守住。超出 2.5 倍參考線的部分再折算，
+  // 血量上限 +85%、攻擊上限 +45%，前期（ratio<=2.5）完全不動，真檔不調到必破。
+  const endgameHpPush = 1 + Math.min(0.85, Math.max(0, powerRatio - 2.5) * 0.2);
+  const endgameAtkPush = 1 + Math.min(0.45, Math.max(0, powerRatio - 2.5) * 0.12);
   return {
     wave: w,
     tier,
@@ -4263,7 +4268,7 @@ function siegeThreat(wave) {
     // 不然「預估敵方戰力」會跟實際打起來的硬度對不上。
     hpLengthPush: Math.min(w <= 8 ? 1.3 : 2.0, Math.max(1, 1 + (Math.max(0, powerRatio - 1.3)) * 0.75)), // v1168 前期血量不再拖長
     special: specialNight(w),
-    hpScale: chapterFactor * (specialNight(w)?.hpMult || 1) * (1 + (w <= 20 ? w * 0.024 : 0.48 + (w - 20) * 0.010) + late * 0.003) * (1 + Math.min(0.3, deep * 0.004)) * (1 - relief * 0.5) * hpFactor,
+    hpScale: endgameHpPush * chapterFactor * (specialNight(w)?.hpMult || 1) * (1 + (w <= 20 ? w * 0.024 : 0.48 + (w - 20) * 0.010) + late * 0.003) * (1 + Math.min(0.3, deep * 0.004)) * (1 - relief * 0.5) * hpFactor,
     playerFactor,
     // 起步期教學保護：實機第 5～7 晚連續撤退，血量交換是「我方 194 傷害／承傷 215」，
     // 兩隻角色 209 總血被 3 隻小怪磨光。起步期（1～8 晚）敵人傷害再降 35%，
@@ -4271,7 +4276,7 @@ function siegeThreat(wave) {
     // 實機第 12 晚：5 隻怪在「六回合內」打出 218 承傷（我方總血 217），戰鬥約 6 秒就結束，
     // 我方只打出 5 次攻擊 —— 也就是「一開場就被集火打死」，玩家看到的是滿血進場、瞬間躺平。
     // 中前期基礎傷害再降（0.45 → 0.35），讓 5 隻怪的火力落在 8 秒以上，玩家才有時間清怪。
-    combatScale: chapterFactor * (0.45 + (w <= 20 ? w * 0.02 : 0.4 + (w - 20) * 0.012) + late * 0.002) * (w <= 8 ? 0.65 : Math.max(0.65, Math.min(1, 1 - Math.max(0, 14 - w) * 0.07))) * (1 + Math.min(0.32, deep * 0.004)) * (1 - relief) * (0.72 + 0.28 * playerFactor) * (w <= 8 ? 1 : 1 + Math.min(0.35, (w - 8) * 0.02)), // v1178 第9晚起守城漸進加壓，前8晚不動
+    combatScale: endgameAtkPush * chapterFactor * (0.45 + (w <= 20 ? w * 0.02 : 0.4 + (w - 20) * 0.012) + late * 0.002) * (w <= 8 ? 0.65 : Math.max(0.65, Math.min(1, 1 - Math.max(0, 14 - w) * 0.07))) * (1 + Math.min(0.32, deep * 0.004)) * (1 - relief) * (0.72 + 0.28 * playerFactor) * (w <= 8 ? 1 : 1 + Math.min(0.35, (w - 8) * 0.02)), // v1178 第9晚起守城漸進加壓，前8晚不動
     relief, defeatStreak: streak,
     // 只調 combatScale 對「整數化的怪物 atk」幾乎沒用：12 × 0.68 和 12 × 0.63 都會四捨五入成 8，
     // 所以第 12、13 晚明明調降了係數，實機承傷還是 218 / 220。這裡改成在 atk 上再乘一個折扣，
@@ -5142,7 +5147,7 @@ function nightSiegeForecast() {
   const gearNote = `${mainGearNote}${partyGearNote}`;
   const tauntNote = defenders().length && frontCount === 0
     ? `｜🛡️ 守軍全在「後排」：沒有前排擋怪，怪物會直接咬血量最低的人`
-      + ` <button class="ghost small" data-action="auto-frontline">🛡️ 顧問建議前排（站位自己按）</button>`
+      + ` <button class="ghost small" data-action="auto-frontline">顧問建議前排（站位自己按）</button>`
     : '';
   return { text: `${waveTag}🌙 今晚 ${threat.actualCount || threat.enemyCount} 隻・敵戰力 ${enemyPower}｜守軍 ${power}（${verdict}）${tip}${eliteNote}${stretchNote}${lastNote}${reliefNote}${bossNote}${calibrateNote}${crowdNote}${buildNote}${noProductionNote}${bossRiskNote}${healNote}${busyNote}${benchNote}${frailNote}${advNote}${gearNote}${tauntNote}`, ratio, wallNote, isBossWave, healers, effectiveEnemy, healBusy, crowd, frail, wallNote, tauntNote, frontCount, threat };
 }
@@ -5161,7 +5166,7 @@ function earlyNightWarning() {
   // 只講「不會回防」還不夠：玩家要一位一位點同伴改成駐守，晚上就這樣被打爆過一次（D143 六人重傷）。
   // 直接在警告裡給一顆召回鍵。
   return `⚠️ 遠征中 ${away.length} 人（${names}）不會回防：今晚守軍戰力只有 ${defensePower()}。`
-    + `想穩一點可以把主力叫回來 <button class="ghost small" data-action="recall-expedition">🏃 召回遠征隊</button>`;
+    + `想穩一點可以把主力叫回來 <button class="ghost small" data-action="recall-expedition">召回遠征隊</button>`;
 }
 
 // 守軍裸裝（實玩 D144：牆上三個人 0 件裝備，背包卻有 75 件）→ 給一顆守軍換裝鍵。
@@ -6372,9 +6377,9 @@ function openNoDefenderModal() {
     ${injured.length ? `<p class="muted">受傷：${injured.map(h => h.name).slice(0, 5).join('、')}${injured.length > 5 ? ' 等' : ''}</p>` : ''}
     <div class="unit-actions">
       ${injured.length ? '<button data-action="heal-and-redefend">一鍵休養並重編守軍</button>' : ''}
-      ${onWorld.length ? '<button class="primary" data-action="recall-and-defend">🏃 召回遠征隊並排守軍（一鍵）</button>' : ''}
+      ${onWorld.length ? '<button class="primary" data-action="recall-and-defend">召回遠征隊並排守軍（一鍵）</button>' : ''}
       ${(!onWorld.length && !injured.length && healthy.length)
-        ? `<button class="primary" data-action="auto-defenders-night">🛡️ 自動補滿守軍並開打（${Math.min(fieldCap(), healthy.length)} 人）</button>`
+        ? `<button class="primary" data-action="auto-defenders-night">自動補滿守軍並開打（${Math.min(fieldCap(), healthy.length)} 人）</button>`
         : ''}
       ${onWorld.length ? '<button data-action="recall-expedition">只召回、我自己編</button>' : ''}
       <button data-action="auto-defenders">只自動排守軍</button>
@@ -7917,7 +7922,7 @@ function visibleNotice(title, body, actionHtml = '') {
 function expeditionBlocker(actionName) {
   if (state.world.mode === 'idle' && !worldDefenders().length) return false;
   visibleNotice('遠征進行中', `請先召回遠征隊，才能${actionName}。`,
-    state.world.mode === 'idle' ? '<button data-action="recall-expedition">🏃 召回遠征隊</button>' : '');
+    state.world.mode === 'idle' ? '<button data-action="recall-expedition">召回遠征隊</button>' : '');
   return true;
 }
 
@@ -10010,7 +10015,7 @@ function openGearAdvisor(scope = 'world') {
     + (rows.length > shown.length ? `<p class="advisor-more">還有 ${rows.length - shown.length} 件更弱的建議沒列出來（換了多半不划算）。</p>` : '')
     + (badCount ? `<p class="advisor-warn">⚠️ 上面紅字那幾件照換會<b>掉戰力</b>（多半是拆掉套裝共鳴）——全部 ${badCount} 件都在背包裡，顧問看不出來。</p>` : '')
     + `<div class="advisor-actions">`
-    + `<button class="primary" data-action="advisor-socket">🔮 先鑲戰鬥卡到空槽</button>`
+    + `<button class="primary" data-action="advisor-socket">先鑲戰鬥卡到空槽</button>`
     + `<button class="ghost" data-action="advisor-all">全部採納${badCount ? `（含 ${badCount} 件虧的）` : ''}</button>`
     + `<button class="ghost" data-close>我自己去背包挑</button>`
     + `</div>`;
@@ -10125,7 +10130,7 @@ function renderWorldPartyAdvisor() {
     + (hasHealer ? '' : '<p class="advisor-more">⚠️ 名單裡沒有治療：首領長戰容易在第三階段掉人，想穩一點就自己補一個。</p>')
     + (rowsHtml || '<p class="advisor-empty">名冊上沒有可派的人。</p>')
     + `<div class="advisor-actions">`
-    + `<button class="ghost" data-action="party-draft-auto">⚡ 重排最強 4 人</button>`
+    + `<button class="ghost" data-action="party-draft-auto">重排最強 4 人</button>`
     + `<button class="primary" data-action="party-draft-confirm"${(partyDraft.length && !wallUndefended) ? '' : ' disabled'}>${wallUndefended ? '守軍會變 0 人（先補守軍）' : `帶這 ${partyDraft.length} 人出發`}</button>`
     + `<button class="ghost" data-action="reset-expedition">重置遠征隊</button><button class="ghost" data-close>再想想</button>`
     + `</div>`;
@@ -10720,7 +10725,7 @@ function openEventBossPreview(bossId) {
         </div>
       </div>
       ${boss.reference ? `<img class="preview-ref-large" src="${boss.reference}" alt="${boss.name}完整參考圖" loading="eager"/>` : ''}
-      <div class="unit-actions"><button data-action="start-event-boss" data-id="${boss.id}">⚔ 原型試戰（25 體力）</button><button data-close>關閉預覽</button></div>
+      <div class="unit-actions"><button data-action="start-event-boss" data-id="${boss.id}">原型試戰（25 體力）</button><button data-close>關閉預覽</button></div>
     </div>`, { hideClosePreview: true });
 }
 
@@ -10904,8 +10909,8 @@ function renderGacha() {
           + ` <button class="ghost small" data-action="buy-stamina" ${sp.canBuy ? '' : 'disabled'}>${sp.fullStamina ? '體力已滿' : sp.poor ? '金幣不足' : `換 ${STAMINA_PURCHASE.stamina} 體力`}</button></p>`;
       })()}
       <div class="summon-button-row">
-        <button class="primary ritual-summon-btn" data-action="recruit" ${disabledSingle ? 'disabled' : ''}>${disabledSingle ? reasonSingle : `✦ 單次召喚｜${SUMMON_SINGLE_COST} 金幣・${SUMMON_SINGLE_STAMINA} 體力`}${full && !disabledSingle ? '（名額已滿→候補）' : ''}</button>
-        <button class="secondary ritual-summon-btn" data-action="recruit-ten" ${disabledTen ? 'disabled' : ''}>${disabledTen ? reasonTen : `✦ 十連召喚｜${SUMMON_TEN_COST} 金幣・${SUMMON_TEN_STAMINA} 體力（7.5 折，省 200）`}${full && !disabledTen ? '（名額已滿→候補）' : ''}</button>
+        <button class="primary ritual-summon-btn" data-action="recruit" ${disabledSingle ? 'disabled' : ''}>${disabledSingle ? reasonSingle : `單次召喚｜${SUMMON_SINGLE_COST} 金幣・${SUMMON_SINGLE_STAMINA} 體力`}${full && !disabledSingle ? '（名額已滿→候補）' : ''}</button>
+        <button class="secondary ritual-summon-btn" data-action="recruit-ten" ${disabledTen ? 'disabled' : ''}>${disabledTen ? reasonTen : `十連召喚｜${SUMMON_TEN_COST} 金幣・${SUMMON_TEN_STAMINA} 體力（7.5 折，省 200）`}${full && !disabledTen ? '（名額已滿→候補）' : ''}</button>
       </div>
       ${(() => {
         const gapCoin = Math.max(0, SUMMON_TEN_COST - Math.floor(state.resources.coin));
@@ -10919,9 +10924,9 @@ function renderGacha() {
         <span class="muted">開卡預覽</span>
         <button class="secondary rarity-common" data-action="preview-rarity" data-id="common">普通星光預覽</button>
         <button class="secondary rarity-rare" data-action="preview-rarity" data-id="rare">稀有藍光預覽</button>
-        <button class="secondary rarity-holo" data-action="preview-rarity" data-id="holo">☕ 菁英奶茶光暈預覽</button>
-        <button class="secondary rarity-ultra" data-action="preview-rarity" data-id="ultra">✦ 傳說金輝預覽</button>
-        <button class="secondary rarity-secret" data-action="preview-rarity" data-id="secret">✧ 史詩紫曜預覽</button>
+        <button class="secondary rarity-holo" data-action="preview-rarity" data-id="holo">菁英奶茶光暈預覽</button>
+        <button class="secondary rarity-ultra" data-action="preview-rarity" data-id="ultra">傳說金輝預覽</button>
+        <button class="secondary rarity-secret" data-action="preview-rarity" data-id="secret">史詩紫曜預覽</button>
         <button class="secondary rarity-eventEpic" data-action="preview-rarity" data-id="eventEpic">活動神話赤光預覽</button>
         <button class="secondary rarity-ultra" data-action="preview-ten">十連翻牌預覽</button>
       </div>
@@ -11153,8 +11158,8 @@ function renderBattle() {
   if (defList.length) {
     const noFront = !defList.some(h => h.position === 'front');
     document.getElementById('defenders').innerHTML += noFront
-      ? `<button class="ghost small danger" data-action="auto-stances">⚠️ 沒有人站前排（怪物會直接打後排）· 依職業重排</button>`
-      : `<button class="ghost small" data-action="auto-stances">🎯 依職業重排站位</button>`;
+      ? `<button class="ghost small danger" data-action="auto-stances">沒有人站前排（怪物會直接打後排）· 依職業重排</button>`
+      : `<button class="ghost small" data-action="auto-stances">依職業重排站位</button>`;
   }
 
   const enemy = state.enemy;
@@ -11346,7 +11351,7 @@ function renderBattle() {
         lines.push(`${buildingIconHtml('farm', true)} 生產線停擺：${prod.idle.length}／${prod.list.length} 座沒人上班（${prod.idle.map(r => `${buildingIconHtml(r.id, true)}${r.name}`).join('、')}），這幾座現在 0 產出。${note}`
           + (prod.idleHeroes.length ? ` <button class="ghost small" data-action="assign-idle-workers">一鍵派待命同伴上班</button>` : '')
           + (awayForProd ? ` <button class="ghost small" data-action="recall-for-production">召回遠征隊待命（${awayForProd} 人）</button>` : '')
-          + (noWayOut && canDraft ? ` <button class="ghost small" data-action="draft-defender-to-production">⚒️ 從守軍抽 1 人上工</button>` : ''));
+          + (noWayOut && canDraft ? ` <button class="ghost small" data-action="draft-defender-to-production">從守軍抽 1 人上工</button>` : ''));
       }
       // 倉庫滿了就沒有提示：實測 D149 木頭/石頭一直是 360/360，生產整段時間都在溢出浪費，
       // 玩家只會覺得「資源怎麼都不會動」。這裡直接講清楚並給升級入口。
@@ -11384,7 +11389,7 @@ function renderBattle() {
       if (looseCards > 0 || looseGear > 0) {
         lines.push(`🧩 還沒變成戰力的庫存：未鑲卡片 ${looseCards} 張、沒人穿的裝備 ${looseGear} 件`
           + (looseGear > 0 ? ` <button class="ghost small" data-action="open-bag-loose-equip">看未穿裝備</button>` : '')
-          + (looseGear > 1 ? ` <button class="ghost small" data-action="decompose-loose-gear">♻️ 分解未穿的 ${looseGear} 件</button>` : '')
+          + (looseGear > 1 ? ` <button class="ghost small" data-action="decompose-loose-gear">分解未穿的 ${looseGear} 件</button>` : '')
           + (looseCards > 0 ? ` <button class="ghost small" data-action="open-bag-loose-cards">看未鑲卡片</button>` : ''));
       }
     }
@@ -11499,11 +11504,11 @@ function renderBattle() {
     // 名額沒補滿 / 主角裸裝：給玩家一鍵處理的入口，而不是只寫一行字叫他去翻名單。
     const healthyCount = state.roster.filter(h => !h.injured).length;
     if (!blocker && defenders().length < Math.min(fieldCap(), healthyCount)) {
-      lines.push(`<button class="ghost small" data-action="auto-defenders">🛡️ 按戰力自動補滿守軍（${defenders().length}／${Math.min(fieldCap(), healthyCount)}）</button>`);
+      lines.push(`<button class="ghost small" data-action="auto-defenders">按戰力自動補滿守軍（${defenders().length}／${Math.min(fieldCap(), healthyCount)}）</button>`);
     }
     const mainHero = protagonistHero();
     if (!blocker && mainHero && state.equipment.filter(e => e.boundHero === mainHero.uid).length === 0) {
-      lines.push(`<button class="ghost small" data-action="auto-equip-main">⚒️ 一鍵製作＋裝備主角</button>`);
+      lines.push(`<button class="ghost small" data-action="auto-equip-main">一鍵製作＋裝備主角</button>`);
     }
     // 實機 D103：一晚打贏但 5 個守軍全重傷，隔天「提早入夜」變灰，
     // 而 ⛔ 說明被排在一長串補給／練功建議的最後面（手機要滑到底才看得到），
@@ -11515,10 +11520,10 @@ function renderBattle() {
       // v876：野外巡邏／遭遇戰中卡住時，這裡給的是「按戰力補滿守軍」——按了對解除卡住毫無幫助。
       // 實玩：出征後 mode 停在 roam，入夜鈕灰掉，提示卻叫人補守軍，玩家只能亂點。
       if (blocker.key === 'thin-wall') acts.push(`<button class="ghost small" data-action="boss-night-force">仍要硬打（承擔全滅風險）</button>`);
-      if (state.world.mode !== 'idle') acts.push(`<button class="ghost small" data-action="world-retreat">🏃 撤退回城（結束巡邏，今晚可入夜）</button>`);
-      else if (hurtNow.length) acts.push(`<button class="ghost small" data-action="heal-and-redefend">🩹 全部休養並重新駐守</button>`);
-      else if (awayForActs.length) acts.push(`<button class="ghost small" data-action="recall-and-defend">🏃 召回遠征隊並排守軍（${awayForActs.length} 人）</button>`);
-      else if (defensePower() > 0) acts.push(`<button class="ghost small" data-action="auto-defenders">🛡️ 按戰力補滿守軍</button>`);
+      if (state.world.mode !== 'idle') acts.push(`<button class="ghost small" data-action="world-retreat">撤退回城（結束巡邏，今晚可入夜）</button>`);
+      else if (hurtNow.length) acts.push(`<button class="ghost small" data-action="heal-and-redefend">全部休養並重新駐守</button>`);
+      else if (awayForActs.length) acts.push(`<button class="ghost small" data-action="recall-and-defend">召回遠征隊並排守軍（${awayForActs.length} 人）</button>`);
+      else if (defensePower() > 0) acts.push(`<button class="ghost small" data-action="auto-defenders">按戰力補滿守軍</button>`);
       lines.unshift(blocker.key === 'night' ? `🌙 第 ${state.day} 晚守城中（守軍 ${state.roster.filter(h => h.assignment === 'defense' && !h.injured).length} 人）` : `⛔ 還不能入夜：${blocker.text}${acts.length ? ' ' + acts.join(' ') : ''}`); // v895：夜晚顯示守城狀態，不顯示矛盾紅字
     }
     if (warning) lines.push(warning);
@@ -11584,15 +11589,15 @@ function renderBattle() {
       && worldNowPower < zoneThreatEstimate() * 1.15;
     const zoneNow = currentZone();
     const powerPartyTip = (zoneNow.requiresCleared && state.world.mode === 'idle' && worldNowPower < zoneThreatEstimate())
-      ? ' <button class="ghost small" data-action="world-power-party">⚔️ 戰力優先組隊</button>' : '';
+      ? ' <button class="ghost small" data-action="world-power-party">戰力優先組隊</button>' : '';
     const unboundGear = state.equipment.filter(e => e.boundHero == null).length;
     const gearTip = (unboundGear > 0 && state.world.mode === 'idle')
-      ? ` <button class="ghost small" data-action="auto-gear">🧠 遠征隊換裝顧問（背包 ${unboundGear} 件）</button>` : '';
+      ? ` <button class="ghost small" data-action="auto-gear">遠征隊換裝顧問（背包 ${unboundGear} 件）</button>` : '';
     const restoreTip = ((state.world.lastSquadUids||[]).length && !worldDefenders().length && state.world.mode === 'idle') ? ' <button class="ghost small" data-action="restore-squad">↩ 依原編制再出發</button>' : '';
     const staminaTip = (state.stamina < 15 && state.world.mode === 'idle' && state.phase === 'day')
       ? (() => { const sp = staminaPurchaseInfo(); return ` <button class="ghost small" data-action="buy-stamina" ${sp.canBuy ? '' : 'disabled'}>${sp.used >= STAMINA_PURCHASE.dailyLimit ? '今天換體力已用完，明天重置' : sp.poor ? `金幣不足換體力（要 ${STAMINA_PURCHASE.coin} 金）` : `用 ${STAMINA_PURCHASE.coin} 金換 ${STAMINA_PURCHASE.stamina} 體力（今天 ${sp.used}/${STAMINA_PURCHASE.dailyLimit}）`}</button>`; })() : '';
     const worldHintHtml = worldActionHintText() + staminaTip + restoreTip + (needWorldParty
-      ? ' <button class="ghost small" data-action="world-auto-party">🧭 出征名單（自己挑人）</button>' : '') + powerPartyTip + gearTip;
+      ? ' <button class="ghost small" data-action="world-auto-party">出征名單（自己挑人）</button>' : '') + powerPartyTip + gearTip;
     if (worldHint._lastHtml !== worldHintHtml) { worldHint.innerHTML = worldHintHtml; worldHint._lastHtml = worldHintHtml; } // v1169 同上，顧問/撤退按鈕點擊不被每秒重建吃掉
     worldHint.classList.toggle('blocked', Boolean(worldStartBlocker()));
     worldHint.classList.toggle('partial', !worldStartBlocker() && Boolean(worldBossBlocker()));
@@ -12327,8 +12332,8 @@ function heroCard(h, opts = {}) {
     ? `大世界同行上限：主角 + ${worldCap} 名同伴（每次轉職 +1）。先讓一位同伴「休息」再換人上陣。`
     : `可加入遠征：主角 + ${worldCap} 名同伴（目前 ${worldCompanions().length}/${worldCap}）`;
   const actions = `
-    <button data-action="defense" data-id="${h.uid}" ${h.injured ? 'disabled title="受傷中：先按「休息」免費休養或「治療」"' : ''}>${h.assignment === 'defense' ? '✓ 已駐守（點擊撤下）' : (h.injured ? '駐守防守（需先休養）' : '駐守防守')}</button>
-    <button data-action="world" data-id="${h.uid}" title="${worldLockTitle}" ${worldLocked ? 'disabled' : ''}>${h.assignment === 'world' ? '✓ 同行中（點擊召回）' : worldLockText}</button>
+    <button data-action="defense" data-id="${h.uid}" ${h.injured ? 'disabled title="受傷中：先按「休息」免費休養或「治療」"' : ''}>${h.assignment === 'defense' ? '已駐守（點擊撤下）' : (h.injured ? '駐守防守（需先休養）' : '駐守防守')}</button>
+    <button data-action="world" data-id="${h.uid}" title="${worldLockTitle}" ${worldLocked ? 'disabled' : ''}>${h.assignment === 'world' ? '同行中（點擊召回）' : worldLockText}</button>
     ${occupyButton}
     <button data-action="rest" data-id="${h.uid}" ${h.injured ? 'title="免費休養：立刻恢復，不消耗食物"' : (h.assignment === 'idle' ? 'title="已在待命：到生產建築就能指派工作"' : 'title="改回待命：不守城也不隨隊，之後可到生產建築指派工作"')}>${h.injured ? '休息' : (h.assignment === 'idle' ? '待命中' : '改回待命')}</button>
     <button data-action="detail-hero" data-id="${h.uid}">詳情</button>
@@ -12442,7 +12447,7 @@ function equipmentActionButtons(e) {
           return `<button data-action="reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="${st.hint}"><img class="style-icon" src="../assets/icons/styles/style-${key}.webp" alt="">${plan.name}｜${plan.hint}｜${resourceEntriesText(plan.cost, { sep: ' / ' })}${st.enough ? '' : `｜${st.hint}`}</button>`;
         }).join('') + `</div>`}
       <button data-action="upgrade-equipment" data-id="${e.uid}" ${upgradeDisabled ? 'disabled' : ''}>${upgradeDisabled ? `升階｜${owner ? '已裝備中' : e.locked ? '已鎖定' : !upgrade.nextQuality ? '已滿階' : dupCount === 0 ? '缺同名裝備' : upgrade.upgrade.hint}` : '升階'}</button>
-      <button data-action="lock-equipment" data-id="${e.uid}">${e.locked ? '🔓 解鎖裝備' : '🔒 鎖定裝備'}</button>
+      <button data-action="lock-equipment" data-id="${e.uid}">${e.locked ? '解鎖裝備' : '鎖定裝備'}</button>
       <button data-action="decompose-equipment" data-id="${e.uid}" ${owner || e.locked ? 'disabled' : ''}>${owner ? '分解｜已裝備中' : e.locked ? '分解｜已鎖定' : '分解換材料'}</button>${refineOreNote}`;
 }
 
@@ -12612,7 +12617,7 @@ function socketCardHtml(c) {
   const sellPrice = 8 + c.level * 3;
   const duplicateCount = recommendation.duplicateCount;
   const removal = cardRemovalState(c);
-  const lockButton = `<button data-action="lock-card" data-id="${c.uid}">${c.locked ? '🔓 解鎖卡片' : '🔒 鎖定卡片'}</button>`;
+  const lockButton = `<button data-action="lock-card" data-id="${c.uid}">${c.locked ? '解鎖卡片' : '鎖定卡片'}</button>`;
   const sellButton = eq || c.locked ? '' : `<button data-action="sell-card" data-id="${c.uid}">出售（${sellPrice} 金）</button>`;
   const upgradeButton = `<button data-action="upgrade-card" data-id="${c.uid}" ${upgrade.enough ? '' : 'disabled'}>${upgrade.maxed ? '已達等級上限' : `升級（卡片碎片 ${upgrade.cost}）`}</button>`;
   const removeButton = removal.eq && !c.locked ? `<button data-action="remove-card" data-id="${c.uid}" ${removal.enough ? '' : 'disabled'}>拔卡 ${removal.successChance}%</button>` : '';
@@ -12634,7 +12639,7 @@ function cardDetailHtml(c) {
   const upgrade = cardUpgradeState(c);
   const removal = cardRemovalState(c);
   const sellPrice = 8 + c.level * 3;
-  const lockButton = `<button data-action="lock-card" data-id="${c.uid}">${c.locked ? '🔓 解鎖卡片' : '🔒 鎖定卡片'}</button>`;
+  const lockButton = `<button data-action="lock-card" data-id="${c.uid}">${c.locked ? '解鎖卡片' : '鎖定卡片'}</button>`;
   const sellButton = eq || c.locked ? '' : `<button data-action="sell-card" data-id="${c.uid}">出售（${sellPrice} 金）</button>`;
   const upgradeButton = `<button data-action="upgrade-card" data-id="${c.uid}" ${upgrade.enough ? '' : 'disabled'}>${upgrade.maxed ? '已達等級上限' : `升級（卡片碎片 ${upgrade.cost}）`}</button>`;
   const removeButton = removal.eq && !c.locked ? `<button data-action="remove-card" data-id="${c.uid}" ${removal.enough ? '' : 'disabled'}>拔卡（${removal.successChance}% 成功）</button>` : '';
@@ -12854,10 +12859,10 @@ function bagHtml(opts = {}) {
         <div class="item-actions">${cardFilterButtons}</div>
         <div class="bag-compact-list">${filteredCards.slice(0, 3).map(cardRow).join('') || '<p class="muted">尚無鑲嵌卡</p>'}</div>
       </section>
-      <button class="bag-open-full" data-action="open-bag">📦 開啟完整背包（${equipCounts.all} 件裝備／${cardCounts.all} 張卡／圖鑑）</button>`;
+      <button class="bag-open-full" data-action="open-bag">開啟完整背包（${equipCounts.all} 件裝備／${cardCounts.all} 張卡／圖鑑）</button>`;
   }
   const bagTab = ['equip','card','codex','misc'].includes(state.ui?.bagTab) ? state.ui.bagTab : 'equip'; // v1179 背包拆子分頁不要拉超級長
-  const bagTabs = `<div class="bag-subtabs">${[['equip','⚔️ 裝備'],['card','🃏 卡片'],['codex','📖 圖鑑'],['misc','🧺 雜物']].map(([t, label]) => `<button data-action="bag-subtab" data-tab="${t}" class="${bagTab === t ? 'active' : ''}">${label}</button>`).join('')}</div>`;
+  const bagTabs = `<div class="bag-subtabs">${[['equip','裝備'],['card','卡片'],['codex','圖鑑'],['misc','雜物']].map(([t, label]) => `<button data-action="bag-subtab" data-tab="${t}" class="${bagTab === t ? 'active' : ''}">${label}</button>`).join('')}</div>`;
   const bagShowAll = Boolean(state.ui?.bagShowAll); // v1181 行囊260件預設只展開前24件抓重點
   const bagMore = (total, label) => total > 24 ? `<div class="item-actions"><button data-action="bag-show-all">${bagShowAll ? '收合（只看前 24 件）' : `顯示全部${label}（共 ${total}）`}</button></div>` : '';
   return `${cleanupHint}<div class="bag-sections" data-bag-tab="${bagTab}">${bagTabs}<section class="bag-section" data-bag-section="equip"><h3>裝備 <span class="muted">${filteredEquip.length} 件</span></h3><div class="item-actions">${equipFilterButtons}</div><div class="card-row">${(bagShowAll ? filteredEquip : filteredEquip.slice(0, 24)).map(equipmentCard).join('') || '<p class="muted">尚無裝備</p>'}</div>${bagMore(filteredEquip.length, '裝備')}</section>
@@ -12881,7 +12886,7 @@ function openRosterModal() {
       ? `候補最強 ${best.name} 戰力 ${combatPower(best)}｜隊上最弱 ${worst.name} 戰力 ${combatPower(worst)}`
       : '隊上只有主角，沒有可以換下來的人';
     const better = worst && combatPower(best) > combatPower(worst) && !best.injured;
-    return `<p class="muted">${compare}${better ? '' : '（候補沒有更強的人）'}</p><div class="unit-actions"><button data-action="swap-reserve-best" ${better ? '' : 'disabled'}>🔄 用候補最強的換掉隊上最弱的</button></div>`;
+    return `<p class="muted">${compare}${better ? '' : '（候補沒有更強的人）'}</p><div class="unit-actions"><button data-action="swap-reserve-best" ${better ? '' : 'disabled'}>用候補最強的換掉隊上最弱的</button></div>`;
   })();
   const reserveHtml = reserve.length
     ? `<section class="bag-section"><h3>候補名單 ${reserve.length} 人（名冊 ${rosterCapText()}）</h3>${reserveSwapHtml}<details class="roster-desc"><summary>說明</summary><p class="muted">名冊與上場上限說明</p></details><div class="card-row">${reserve.map(h => `<article class="unit-card"><div class="unit-head"><span>${h.icon || '🙂'}</span><strong>${h.name}</strong><span class="pill">${RARITIES[h.rarity]?.name || ''}</span></div><p class="muted">Lv.${h.level}・${JOBS.find(j => j.id === h.job)?.name || h.job}</p><div class="unit-actions"><button data-action="recall-reserve" data-id="${h.uid}" ${rosterHasRoomFor(h) ? '' : 'disabled'}>召回 ${h.name}${rosterHasRoomFor(h) ? '（名冊還有位子）' : `（名冊已滿 ${rosterCapText()}：先對一張戰鬥卡按「移至候補」再召回）`}</button></div></article>`).join('')}</div></section>`

@@ -44,8 +44,8 @@
       <div id="zoneBadge" style="display:none">等待遠征資料</div> <!-- v1183 左上狀態拿掉，空間留給戰鬥 -->
       <div id="stateBadge" style="display:none">待命 Idle</div>
       <button id="autoButton" type="button" style="display:none">自動掛機：ON</button> <!-- v1183 本來就自動打怪，拿掉開關 -->
-      <button id="speedButton" type="button">⏩ 1x</button>
-      <button id="muteButton" type="button" aria-label="切換音效">🔊</button>
+      <button id="speedButton" type="button">速度 1x</button>
+      <button id="muteButton" type="button" aria-label="切換音效">音效開</button>
       <div id="skillBar">
         <div class="slot" title="主技能自動施放，不用點"><span class="icon">✦</span><span class="label">普攻・自動</span><span class="cooldown" data-skill="skill1"></span></div>
         <div class="slot" style="display:none"><span class="icon">❄️</span><span class="label">暴風雪</span><span class="cooldown" data-skill="skill2"></span></div>
@@ -1613,11 +1613,11 @@
   const muteButton = document.getElementById('muteButton');
   let battleSpeed = [1,2,3].includes(Number(localStorage.getItem('prism-battle-speed'))) ? Number(localStorage.getItem('prism-battle-speed')) : 1; // v1168 記住倍速
   const speedButton = document.getElementById('speedButton');
-  const syncBattleSpeed = () => { const v = Number(localStorage.getItem('prism-battle-speed')); if ([1,2,3].includes(v)) battleSpeed = v; if (speedButton) speedButton.textContent = `⏩ ${battleSpeed}x`; };
-  if (speedButton) { speedButton.textContent = `⏩ ${battleSpeed}x`; speedButton.addEventListener('click', () => {
+  const syncBattleSpeed = () => { const v = Number(localStorage.getItem('prism-battle-speed')); if ([1,2,3].includes(v)) battleSpeed = v; if (speedButton) speedButton.textContent = `速度 ${battleSpeed}x`; };
+  if (speedButton) { speedButton.textContent = `速度 ${battleSpeed}x`; speedButton.addEventListener('click', () => {
     battleSpeed = battleSpeed >= 3 ? 1 : battleSpeed + 1;
     try { localStorage.setItem('prism-battle-speed', String(battleSpeed)); } catch (e) {}
-    speedButton.textContent = `⏩ ${battleSpeed}x`;
+    speedButton.textContent = `速度 ${battleSpeed}x`;
   }); }
   // v1169：野外/夜戰兩個 iframe 共用同一倍速，另一邊改了這邊即時同步。
   window.addEventListener('storage', (e) => { if (e.key === 'prism-battle-speed') syncBattleSpeed(); });
@@ -1626,7 +1626,7 @@
   // v1183 自動掛機預設開、無開關（楊城市：「不是本來就會自動打怪？」）
   muteButton.addEventListener('click', () => {
     muted = !muted;
-    muteButton.textContent = muted ? '🔇' : '🔊';
+    muteButton.textContent = muted ? '音效關' : '音效開';
     if (!muted) playSound('loot');
   });
 

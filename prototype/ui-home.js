@@ -68,7 +68,7 @@ function renderBuildings() {
       : '';
     batchBar.innerHTML = `<div class="batch-head"><span class="batch-levels">生產建築</span><span class="pb-chips">${levelChips}</span></div>`
       + (plan.steps.length
-        ? `<button class="small batch-btn" data-action="upgrade-all-buildings">⬆️ 一鍵升級 ${plan.steps.length} 級</button>`
+        ? `<button class="small batch-btn" data-action="upgrade-all-buildings">一鍵升級 ${plan.steps.length} 級</button>`
           + `<div class="batch-cost"><span class="cost-label">花費</span><span class="cost-chips">${costChips}</span></div>`
         : (todo.length === productionIdList().length
           ? ''
