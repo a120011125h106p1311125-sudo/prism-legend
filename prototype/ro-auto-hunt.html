@@ -6,7 +6,7 @@
   <title>RO 2.5D 自動掛機戰鬥框</title>
   <style>
     * { box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #9fd8ff; font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #1d2b1f; font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif; }
     #frame { position: relative; width: 100%; height: 100%; overflow: hidden; background: #1d2b1f; }
     canvas { position: absolute; inset: 0; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
     #hud { position: absolute; inset: 0; z-index: 5; pointer-events: none; color: #fff; }
@@ -382,6 +382,24 @@
     return { x: p.x, y: p.y };
   }
 
+  const spriteRowCache = new Map();
+  function spriteRow(img, url) { // v1177 精靈圖首列透明時角色整片隱形（只剩綠/藍底）：掃描各列 alpha，選第一列有圖的
+    if (!url) return 0;
+    if (spriteRowCache.has(url)) return spriteRowCache.get(url);
+    let row = 0;
+    try {
+      const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      const cw = img.naturalWidth / 4, ch = img.naturalHeight / 6;
+      for (let r = 0; r < 6; r++) {
+        g.clearRect(0, 0, 32, 32); g.drawImage(img, 0, r * ch, cw, ch, 0, 0, 32, 32);
+        const d = g.getImageData(0, 0, 32, 32).data; let alpha = 0;
+        for (let i = 3; i < d.length; i += 16) alpha += d[i];
+        if (alpha > 2000) { row = r; break; }
+      }
+    } catch (e) { row = 0; }
+    spriteRowCache.set(url, row); return row;
+  }
   function loadImage(url) {
     if (!url) return null;
     let img = images[url];
@@ -1015,7 +1033,7 @@
     }
     playSound(crit || opts.finalCombo ? 'crit' : opts.kind === 'combo' ? 'combo' : 'hit');
     playSound('squeak');
-    postParent({ type: 'ro:enemyDamage', eid: monster.eid, amount: real, crit, miss: false, statuses: statusSummary(monster) });
+    postParent({ type: 'ro:enemyDamage', eid: monster.eid, amount: real, crit, miss: false, attackerUid: opts.source?.uid ?? null, statuses: statusSummary(monster) }); // v1177 個人貢獻
     if (monster.hp <= 0) killMonster(monster);
   }
 
@@ -1539,7 +1557,7 @@
       if (miss) {
         spawnDamageNumber(target.x, target.z, 'Miss', 'miss', { y: (target.y || 0) + 1.15 });
         playSound('miss');
-        postParent({ type: 'ro:enemyDamage', eid: target.eid, amount: 0, crit: false, miss: true });
+        postParent({ type: 'ro:enemyDamage', eid: target.eid, amount: 0, crit: false, miss: true, attackerUid: player.uid });
       } else {
         const crit = Math.random() < 0.12;
         dealDamage(target, player.atk || 10, { crit, source: player });
@@ -2596,7 +2614,7 @@
     if (img) {
       const cw = img.naturalWidth / 4;
       const ch = img.naturalHeight / 6;
-      const frame = Math.floor(performance.now() / 180 + (monster.eid || 0)) % 4; ctx.drawImage(img, frame * cw, 0, cw, ch, -48, -76, 96, 96); // v918 多幀
+      const frame = Math.floor(performance.now() / 180 + (monster.eid || 0)) % 4; ctx.drawImage(img, frame * cw, spriteRow(img, monster.spriteUrl) * ch, cw, ch, -48, -76, 96, 96); // v918 多幀
     } else {
       ctx.font = '28px serif';
       ctx.textAlign = 'center';
@@ -2664,7 +2682,7 @@
     if (playerSprite) {
       const cw = playerSprite.naturalWidth / 4;
       const ch = playerSprite.naturalHeight / 6;
-      const pframe = Math.floor(performance.now() / 180) % 4; ctx.drawImage(playerSprite, pframe * cw, 0, cw, ch, -48, -76, 96, 96);
+      const pframe = Math.floor(performance.now() / 180) % 4; ctx.drawImage(playerSprite, pframe * cw, spriteRow(playerSprite, player.spriteUrl) * ch, cw, ch, -48, -76, 96, 96);
     } else {
       const robeColors = { knight: '#4f6fd8', archer: '#3f9d68', mage: '#7a5fd8', priest: '#e8e0f8', rogue: '#3a3548', smith: '#9a6b3f', traveler: '#3f6fd8' };
       ctx.fillStyle = robeColors[player.job] || '#3f6fd8';
@@ -2712,7 +2730,7 @@
     if (companionSprite) {
       const cw = companionSprite.naturalWidth / 4;
       const ch = companionSprite.naturalHeight / 6;
-      const cframe = Math.floor(performance.now() / 200) % 4; ctx.drawImage(companionSprite, cframe * cw, 0, cw, ch, -40, -64, 80, 80);
+      const cframe = Math.floor(performance.now() / 200) % 4; ctx.drawImage(companionSprite, cframe * cw, spriteRow(companionSprite, member.spriteUrl) * ch, cw, ch, -40, -64, 80, 80);
     } else {
       const robeColors = { knight: '#4f6fd8', archer: '#3f9d68', mage: '#7a5fd8', priest: '#e8e0f8', rogue: '#3a3548', smith: '#9a6b3f', farmer: '#5f9e57', lumberjack: '#7a4f31', miner: '#5c6f7a', traveler: '#3f6fd8' };
       ctx.fillStyle = robeColors[member.job] || '#5872a8';
