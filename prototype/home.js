@@ -61,13 +61,17 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1177';
+const APP_VERSION = 'prototype-1178';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
 function expNextThreshold(heroOrLevel) {
   const level = Math.max(1, Number(typeof heroOrLevel === 'object' ? heroOrLevel?.level : heroOrLevel) || 1);
-  return level <= 2 ? level * 10 : level * 20;
+  const base = level <= 2 ? level * 10 : level * 20;
+  // v1178 難度：普通玩家破關 Lv.97 碾壓最終首領 Lv.62/67（楊城市問會不會太簡單）。
+  // Lv.36（四轉門檻）以前完全不動、保前期節奏；之後門檻逐級加權，
+  // Lv.52 約 x1.8、Lv.65 約 x2.45、Lv.97 約 x4.05，目標破關約 Lv.60-70。
+  return level <= 36 ? base : Math.round(base * (1 + (level - 36) * 0.05));
 }
 function isEarlyRegularZone(zone) {
   return Boolean(zone) && !FINAL_ZONE_IDS.includes(zone.id) && (Number(zone.minLevel) || 1) <= 10;
@@ -2497,7 +2501,7 @@ function squadLoadoutPreview() {
     const role = defenderRole(hero);
     const position = hero.position || defaultPosition(hero.job);
     const taunting = defenderTaunting(hero);
-    const stats = heroStats(hero);
+    const stats = hero.jobBase ? heroStats(hero) : { hp: '—', atk: '—', def: '—', crit: '—', dodge: '—', hit: '—' }; // 其他槽位 raw 資料無 jobBase
     const power = combatPower(hero);
     const criticalMissing = [];
     if (role === 'combat' && !hasSlot('weapon')) criticalMissing.push('武器');
@@ -4105,7 +4109,7 @@ function siegeThreat(wave) {
     // 實機第 12 晚：5 隻怪在「六回合內」打出 218 承傷（我方總血 217），戰鬥約 6 秒就結束，
     // 我方只打出 5 次攻擊 —— 也就是「一開場就被集火打死」，玩家看到的是滿血進場、瞬間躺平。
     // 中前期基礎傷害再降（0.45 → 0.35），讓 5 隻怪的火力落在 8 秒以上，玩家才有時間清怪。
-    combatScale: (0.45 + (w <= 20 ? w * 0.02 : 0.4 + (w - 20) * 0.012) + late * 0.002) * (w <= 8 ? 0.65 : Math.max(0.65, Math.min(1, 1 - Math.max(0, 14 - w) * 0.07))) * (1 + Math.min(0.32, deep * 0.004)) * (1 - relief) * (0.72 + 0.28 * playerFactor),
+    combatScale: (0.45 + (w <= 20 ? w * 0.02 : 0.4 + (w - 20) * 0.012) + late * 0.002) * (w <= 8 ? 0.65 : Math.max(0.65, Math.min(1, 1 - Math.max(0, 14 - w) * 0.07))) * (1 + Math.min(0.32, deep * 0.004)) * (1 - relief) * (0.72 + 0.28 * playerFactor) * (w <= 8 ? 1 : 1 + Math.min(0.35, (w - 8) * 0.02)), // v1178 第9晚起守城漸進加壓，前8晚不動
     relief, defeatStreak: streak,
     // 只調 combatScale 對「整數化的怪物 atk」幾乎沒用：12 × 0.68 和 12 × 0.63 都會四捨五入成 8，
     // 所以第 12、13 晚明明調降了係數，實機承傷還是 218 / 220。這裡改成在 atk 上再乘一個折扣，
@@ -4114,7 +4118,7 @@ function siegeThreat(wave) {
     // 五隻怪打 25 下等於在幫玩家抓癢。這裡用同一個 powerRatio，但只取 0.75 倍、上限 1.9，
     // 讓「練太強 → 怪更痛」成立，同時避免一刀回到必敗。
     atkMult: (specialNight(w)?.atkMult || 1) * (w <= 8 ? 1.05 : w <= 14 ? 0.95 : 1)
-      * (tier === 'late' ? Math.min(1.5, Math.max(1, powerRatio * 0.6)) : 1),
+      * (tier === 'late' ? Math.min(1.65, Math.max(1, powerRatio * 0.68)) : 1), // v1178 後期攻城攻擊跟上玩家強度
     // 前期怪血太薄：8 人滿編 7 次攻擊就清完 3 隻、承傷 0，戰報看起來像「怪物沒打人」。
     // 教學期血量提到 1.9 倍，讓 D1–8 也能打到 12～20 次攻擊、承傷落在個位數到十幾。
     bodyHpMult: tier === 'tutorial' ? 1.4 : w <= 14 ? 1.35 : tier === 'mid' ? 1.2 : 1.3, // v1168 教學期血量下修
@@ -4132,12 +4136,12 @@ function defenseBuildingBonuses() {
   const towerLevel = tower.plot ? Number(tower.level) || 1 : 0;
   const barracksLevel = barracks.plot ? Number(barracks.level) || 1 : 0;
   const trapLevel = trap.plot ? Number(trap.level) || 1 : 0;
-  const wallHp = wallLevel > 0 ? (wallLevel - 1) * 14 : 0;
+  const wallHp = wallLevel > 0 ? wallLevel * 18 : 0; // v1178 城牆一蓋就有感（原 Lv.1 給 0）
   const wallDef = wallLevel > 0 ? (wallLevel - 1) * 2 : 0;
-  const towerAtk = towerLevel > 0 ? (towerLevel - 1) * 2 : 0;
+  const towerAtk = towerLevel > 0 ? towerLevel * 3 : 0; // v1178 箭塔一蓋就有感（原 Lv.1 給 0）
   const barracksHp = barracksLevel > 0 ? (barracksLevel - 1) * 8 : 0;
   const barracksAtk = barracksLevel > 0 ? barracksLevel - 1 : 0;
-  const trapDamage = trapLevel > 0 ? trapLevel * 8 : 0;
+  const trapDamage = trapLevel > 0 ? trapLevel * 14 : 0; // v1178 陷阱開場傷害有感
   const bonusPower = Math.round((wallHp + barracksHp) / 20 + wallDef * 1.8 + (towerAtk + barracksAtk) * 2.2);
   return { wallLevel, towerLevel, barracksLevel, trapLevel, wallHp, wallDef, towerAtk, barracksHp, barracksAtk, trapDamage, bonusPower };
 }
@@ -4190,7 +4194,7 @@ function worldSkillBarHtml() {
     const cd = h.worldSkillCooldown || 0;
     if (!job || !job.skill) return `<span class="chip">${h.icon} ${h.name} 支援</span>`;
     return `<button type="button" data-action="world-skill" data-id="${h.uid}" ${cd > 0 ? 'disabled' : ''}>${job.icon} ${job.skill.name}${cd > 0 ? `（${cd}）` : ''}</button>`;
-  }).join('') + `<button type="button" class="auto-hunt-button ${autoHuntEnabled ? 'active' : ''}" data-action="auto-hunt">⚙ 自動練功：${autoHuntEnabled ? 'ON' : 'OFF'}</button>`;
+  }).join(''); // v1178 自動練功鈕移到出征操作列固定可見（原在技能列深處判定 not_visible）
 }
 
 function worldPower() {
@@ -4349,7 +4353,7 @@ function worldExpGain(zone, isBoss = false) {
   const base = isEarlyRegularZone(zone) ? 7 : 3;
   const minLevel = Number(zone?.minLevel) || 1;
   // 野外是主要練功來源，卻固定只給 7：等級一高就完全追不上門檻。
-  const scaled = Math.round(expNextThreshold(minLevel) * 0.06); // v1170 升級偏快下調
+  const scaled = Math.round(minLevel * 20 * 0.06); // v1178 用線性基準，避免新門檻曲線把結算 EXP 一起放大
   const gain = Math.max(base + Math.floor(minLevel / 8) + (isBoss ? 4 : 0), scaled); // v1168 EXP 隨區域等級成長，v1170 小幅下調
   // 首領戰要花 25 體力、3-4 分鐘，經驗卻只跟野外一樣，玩家沒有理由打王。
   // 首領經驗 x1.6（其餘獎勵不動），讓打王本身也是一條養成路線。
@@ -5071,7 +5075,7 @@ function roActiveBattle() {
 function roEnemyDrops(enemy) {
   const zone = zoneById(state.world.zoneId) || currentZone();
   const drops = [];
-  const zeny = Math.max(3, Math.round(4 + enemy.level * 1.2 + (enemy.boss ? 20 : enemy.elite ? 8 : 0)));
+  const zeny = Math.max(3, Math.round(4 + (enemy.level <= 30 ? enemy.level * 1.2 : 36 + (enemy.level - 30) * 0.6) + (enemy.boss ? 20 : enemy.elite ? 8 : 0))); // v1178 後區金幣遞減
   drops.push({ type: 'coin', amount: zeny, rarity: enemy.boss ? 'rare' : 'common', label: 'Zeny' });
   Object.entries(zone.loot || {}).forEach(([key, value]) => {
     drops.push({
@@ -5428,7 +5432,7 @@ function handleWorldRoMessage(data) {
       enemy.roRewarded = true;
       enemy.hp = 0;
       // 擊殺 EXP 原本只給隊列第一人，導致主力越練越強、同伴永遠停在原地（蜜柑 Lv.4 卡整場）。
-      const exp = Math.max(2, Math.round(enemy.level * 1.6 + (enemy.boss ? 18 : enemy.elite ? 8 : 0)));
+      const exp = Math.max(2, Math.round((enemy.level <= 30 ? enemy.level * 1.6 : 48 + (enemy.level - 30) * 0.8) + (enemy.boss ? 18 : enemy.elite ? 8 : 0))); // v1178 後區擊殺 EXP 遞減
       const squad = worldDefenders().length ? worldDefenders() : [heroById(w.defenders[0]?.uid)].filter(Boolean);
       if (!state.world.killExpByUid) state.world.killExpByUid = {};
       // v1177 祭司/蜜柑增量同步根因：非隊長全員同值 exp*0.7。改總池不變、依個人傷害貢獻分配
@@ -6657,8 +6661,11 @@ function settleNightInner(win) {
     // 到 Lv36（四轉）要 60 晚以上，對原型來說太拖。提到 0.36，其餘公式不動。
     // 夜戰經驗跟著「第幾晚」小幅成長：後面幾晚怪物數量與血量都變厚，經驗卻固定，
     // 玩家會覺得「越晚越虧」。0.36 起跳，每 1 晚 +0.002，上限 0.52（約第 80 晚封頂）。
-    const nightExpRate = 0.36 + Math.min(0.16, (Number(state.wave) || 1) * 0.002);
-    const nightExp = h => Math.max(6, Math.round(expNextThreshold(h) * nightExpRate));
+    const waveNo = Number(state.wave) || 1;
+    // v1178：第 8 晚以前照舊；之後夜戰 EXP 改用線性基準＋較低比率，
+    // 不跟新門檻曲線一起放大（原本一晚約 0.4 級，後期升級太快的主因之一）。
+    const nightExpRate = waveNo <= 8 ? 0.36 + Math.min(0.16, waveNo * 0.002) : 0.24 + Math.min(0.06, (waveNo - 8) * 0.002);
+    const nightExp = h => Math.max(6, Math.round((waveNo <= 8 ? expNextThreshold(h) : h.level * 20) * nightExpRate));
     defenders().forEach(h => gainExp(h, nightExp(h)));
     // 實玩缺口：主角被派去大世界（assignment='world'）就不在守軍裡，整晚 0 經驗，
     // D67 主角還卡在 Lv.15、二轉與後續四轉全部走不到。隊長出門打仗也算參戰，給七成。
@@ -6719,7 +6726,7 @@ function settleNightInner(win) {
     // 實機第 25–30 晚連敗：輸的夜晚完全不給 EXP，主角卡在 Lv.6 六晚不動，
     // 而「升級 → 血量變多」正是玩家唯一能靠自己拉近差距的手段。
     // 失敗給勝利 40% 的 EXP（不是零，也不能比勝利多），至少讓玩家覺得這幾晚沒有白打。
-    const pityExp = h => Math.max(2, Math.round(expNextThreshold(h) * 0.10));
+    const pityExp = h => Math.max(2, Math.round(h.level * 20 * 0.10)); // v1178 線性基準不跟新門檻放大
     defenders().forEach(h => gainExp(h, pityExp(h)));
     // 實玩 D53–D55：輸一晚之後「所有上城的人」全部變成傷兵，隔天守軍 0 人，
     // 於是必輸 → 再全傷 → 連敗到天亮，玩家完全沒有翻身的門。改成只有真的倒下
@@ -6970,8 +6977,8 @@ function startWorldSkirmish(autoEngage = true, isBoss = false) {
         ? Math.max(1.05, 0.98 + zone.minLevel * 0.02 + state.day * 0.01)
         : Math.max(1.25, 1 + zone.minLevel * 0.05 + state.day * 0.03);
     const bossProfile = zone.boss.profile ? BOSS_PROFILES[zone.boss.profile]?.world : null;
-    const bossHpMult = apocalypse ? 1.35 : earlyBoss ? 1.0 : 1.12;
-    const bossCombatMult = apocalypse ? 1.15 : earlyBoss ? 1.0 : 1.05;
+    const bossHpMult = apocalypse ? 3.4 : earlyBoss ? 1.0 : 1.12; // v1178 滅世首領加強
+    const bossCombatMult = apocalypse ? 4.0 : earlyBoss ? 1.0 : 1.05; // v1178 滅世首領加強
     enemies.unshift({
       id: 'zone-boss',
       name: zone.boss.name,
@@ -7268,6 +7275,7 @@ function trimLongRunState() {
       state.socketCards.splice(idx, 1); shardGain += 1;
     }
     if (coinGain) { state.resources.coin = (state.resources.coin || 0) + coinGain; addLog(`背包整理：超量普通裝備自動換金幣 +${coinGain}（長連打保護，已裝備/鎖定不動）。`); }
+    trimLongRunState.lastGain = { coin: coinGain, shard: shardGain }; // v1178 裁切換幣要計入本場結算明細，餘額才對得上
     if (shardGain) { state.resources.shard = (state.resources.shard || 0) + shardGain; addLog(`背包整理：超量鑲嵌卡自動換卡片碎片 +${shardGain}（長連打保護）。`); }
     if (state.world?.enemies) state.world.enemies.forEach(e => { if (Array.isArray(e.statuses)) e.statuses = e.statuses.slice(0, 8); });
   } catch (e) {}
@@ -7474,6 +7482,14 @@ function settleWorld(win) {
   // 第三場就被 OOM 砍掉。戰鬥畫布的內部快取不會隨 GC 回收，最快解法是「打完就換一個乾淨的
   // iframe」——舊 document 連同 canvas 一起丟掉，下一場從零開始。
   trimLongRunState(); // v1176 每場結算裁切累積，長連打不崩
+  const trimGain = trimLongRunState.lastGain || { coin: 0, shard: 0 };
+  if (win && w.lastLoot && (trimGain.coin || trimGain.shard)) { // v1178 背包裁切換幣/碎片計入結算合計與明細
+    w.lastLoot.trimCoin = trimGain.coin; w.lastLoot.trimShard = trimGain.shard;
+    w.lastLoot.totalCoin = (Number(w.lastLoot.totalCoin) || 0) + trimGain.coin;
+    if (trimGain.coin) w.lastLoot.bonuses.push(`背包整理換金幣 +${trimGain.coin}`);
+    if (trimGain.shard) w.lastLoot.bonuses.push(`背包整理換卡片碎片 +${trimGain.shard}`);
+    addLog(`本場金幣含背包整理 +${trimGain.coin}，合計 +${w.lastLoot.totalCoin}（與餘額漲幅一致）。`);
+  }
   recycleBattleFrame('roBattleIframe');
   checkMainEnding();
 }
@@ -8011,7 +8027,7 @@ function openMainEndingModal() {
   openModal(`<h2>✦ 結局：星界重綻</h2>
     <p class="muted">日蝕神凰・曜燼與天淵玄鯤・無垠先後陷落，吞噬世界的失衡裂縫終於收攏。Prism 之光重新落入晨星城，家園燈火再度點亮，倖存者終於可以在安定的星空下重整隊伍。</p>
     <p>最終討伐獎勵：結晶 5、強化礦石 5、卡片碎片 10、金幣 50。</p>
-    <p class="muted">結局已記錄；後續仍可自由探索區域、培養同伴、挑戰精靈與首領。</p>
+    <p class="muted">結局已記錄。破關後玩法：自由經營家園、重打滅世首領與區域首領、挑戰精靈、培養同伴與收集圖鑑；高難度二周目尚未開放，開放前不會假裝有入口。</p>
     <div class="unit-actions"><button data-close>繼續冒險</button></div>`);
 }
 
@@ -8653,7 +8669,17 @@ function renderSelectStatus() {
   if (!root || !detail || !slots) return;
 
   const roster = orderedSelectRoster().slice(0, 3);
-  const hero = selectedCharacter();
+  // v1178 冒險者手札顯示「選中槽位的主角」，不是 state.selectedHero（可能是同伴伐木者，資料錯位）
+  let hero = protagonistHero() || selectedCharacter();
+  let slotDay = state.day || 1, slotCoin = state.resources?.coin || 0, slotZoneName = currentZone().name;
+  if (selectedSaveSlot !== SAVE_SLOT) {
+    try {
+      const raw = localStorage.getItem('prism-home-save-v1' + slotSuffix(selectedSaveSlot));
+      const data = raw ? parseSaveRaw(raw) : null;
+      const ph = data?.roster?.find(h => h.isPlayer) || data?.roster?.[0];
+      if (ph) { hero = ph; slotDay = Number(data.day) || 1; slotCoin = Number(data.resources?.coin) || 0; slotZoneName = (WORLD_ZONES.find(z => z.id === data.world?.zoneId) || WORLD_ZONES[0]).name; }
+    } catch (e) {}
+  }
   if (!hero) {
     detail.innerHTML = '<div class="select-detail-empty">尚無冒險者紀錄；點擊空白底座或「進入世界」，將以預設旅人建立 Slot 1 存檔。</div>';
     slots.innerHTML = Array.from({ length: 3 }, (_, index) => `
@@ -8674,8 +8700,7 @@ function renderSelectStatus() {
   }
 
   const stats = heroStats(hero);
-  const zone = currentZone();
-  const equippedWeapon = state.equipment.find(e => e.boundHero === hero.uid && e.slot === 'weapon');
+  const equippedWeapon = selectedSaveSlot === SAVE_SLOT ? state.equipment.find(e => e.boundHero === hero.uid && e.slot === 'weapon') : null;
   const jobName = (hero.jobBase?.stages?.length ? stageInfo(hero).currentName : null) || hero.jobBase?.name || hero.job;
   const stageLabel = protagonistStageLabel(hero.advanceStage || 0);
   detail.innerHTML = `
@@ -8688,9 +8713,9 @@ function renderSelectStatus() {
       </div>
     </div>
     <dl class="select-detail-meta">
-      <dt>所在區域</dt><dd>${zone.name}</dd>
-      <dt>遊戲時間</dt><dd>第 ${state.day || 1} 天</dd>
-      <dt>金幣</dt><dd>${state.resources?.coin || 0}</dd>
+      <dt>所在區域</dt><dd>${slotZoneName}</dd>
+      <dt>遊戲時間</dt><dd>第 ${slotDay} 天</dd>
+      <dt>金幣</dt><dd>${slotCoin}</dd>
       <dt>武器</dt><dd>${equippedWeapon?.name || '無裝備武器'}</dd>
     </dl>
     <dl class="select-detail-stats six">
@@ -9772,7 +9797,7 @@ function healHero(heroId) {
 function refineEquipment(equipId) {
   const eq = equipById(equipId);
   if (!eq || eq.refine >= 10) return;
-  const cost = { ore: 1 + eq.refine, iron: 2 + eq.refine * 2, coin: 10 + eq.refine * 5 };
+  const cost = { ore: 1 + eq.refine, iron: 2 + eq.refine * 2, coin: 10 + eq.refine * 15 + eq.refine * eq.refine * 5 };
   if (!payCost(cost)) return;
   eq.refine += 1;
   state.stats.refined += 1;
@@ -10074,7 +10099,7 @@ function nextStepsTrackerHtml() {
   const material = materialSourcePreview();
   const finalCount = finalBossDefeatCount();
   const mainGoalText = state.endingDone
-    ? '主線結局已達成：星界重綻；可自由探索與培養同伴。'
+    ? '主線結局已達成：星界重綻；破關後可自由經營、重打滅世/區域首領與培養同伴（二周目尚未開放）。'
     : `主線目標：討伐滅世級首領 ${finalCount}/${FINAL_ZONE_IDS.length}（日蝕神凰・曜燼、天淵玄鯤・無垠）。`;
   const protagonist = protagonistHero();
   const promotionHint = protagonist?.isPlayer && protagonist.job === 'traveler'
@@ -10098,7 +10123,9 @@ function nextStepsTrackerHtml() {
     `<div class="panel-note">${zoneRec.text}${zoneRec.recommendations.length ? `｜${zoneRec.recommendations.join('、')}` : ''}</div>`,
   ].join('');
   // v802：三行摘要原本全是同一個灰字方塊，玩家看不出哪行是主線、哪行是風險。
-  const nextStepText = claimableMilestones ? `👉 下一步：先領取 ${claimableMilestones} 個里程碑獎勵。`
+  const nextStepText = state.postNight ? '👉 下一步：昨夜已守住，先領獎勵/整理隊伍，按「☀️ 迎接早晨」進入新的一天。' // v1178 夜戰勝利後不再顯示過時「守住今晚」
+    : state.endingDone ? '👉 下一步：主線已破關，可自由經營家園、重打滅世首領與區域首領、培養同伴；二周目尚未開放。'
+    : claimableMilestones ? `👉 下一步：先領取 ${claimableMilestones} 個里程碑獎勵。`
     : promotionHint ? '👉 下一步：主角轉職選分支。'
     : specialNight(state.day) ? `👉 下一步：今晚是${specialNight(state.day).name}（${specialNight(state.day).desc}），守軍編滿再入夜。`
     : state.phase === 'night' ? '👉 下一步：守住今晚，戰後整理隊伍。'
@@ -10612,7 +10639,7 @@ function equipmentUpgradeState(e) {
   const nextQuality = EQUIP_QUALITY[e.quality]?.next;
   const upgradeRank = Object.keys(EQUIP_QUALITY).indexOf(e.quality);
   const upgradeCost = nextQuality ? { scrap: 3 + upgradeRank * 3, coin: 20 + upgradeRank * 20, essence: Math.max(0, upgradeRank) } : null;
-  const refineCost = e.refine >= 10 ? null : { ore: 1 + e.refine, iron: 2 + e.refine * 2, coin: 10 + e.refine * 5 };
+  const refineCost = e.refine >= 10 ? null : { ore: 1 + e.refine, iron: 2 + e.refine * 2, coin: 10 + e.refine * 15 + e.refine * e.refine * 5 };
   const punchable = e.slots.length < punchMaxSlots(e);
   const punchCostMap = punchCost(e);
   const reforgeCost = { scrap: 2, coin: 20 };
@@ -10674,6 +10701,8 @@ function renderBattle() {
   }).join('') || '<span class="muted">尚未指派遠征角色</span>';
   const skillBar = document.getElementById('worldSkillBar');
   if (skillBar) skillBar.innerHTML = worldSkillBarHtml();
+  const autoHuntBtn = document.getElementById('autoHuntBtn');
+  if (autoHuntBtn) { autoHuntBtn.textContent = `⚙ 自動練功：${autoHuntEnabled ? 'ON' : 'OFF'}`; autoHuntBtn.classList.toggle('active', autoHuntEnabled); autoHuntBtn.style.display = ''; }
   const zoneSelect = document.getElementById('worldZoneSelect');
   if (zoneSelect) {
     zoneSelect.innerHTML = WORLD_ZONES.map(z => {
@@ -11622,7 +11651,7 @@ function renderWorldLootPanel() {
   const resourceChips = (Object.entries(loot.resources || {})
     .filter(([, value]) => value > 0)
     .map(([key, value]) => `<span class="loot-chip">${key === 'coin' ? `結算金幣 +${value}` : resourceText(key, value)}</span>`)
-    .concat(loot.pickupCoin > 0 ? [`<span class="loot-chip">戰鬥拾取金幣 +${loot.pickupCoin}</span>`] : [])
+    .concat(loot.pickupCoin > 0 ? [`<span class="loot-chip">戰鬥拾取金幣 +${loot.pickupCoin}</span>`] : []).concat(loot.trimCoin > 0 ? [`<span class="loot-chip">背包整理金幣 +${loot.trimCoin}</span>`] : [])
     .join('')) || '<span class="muted">無素材入包</span>'; // v1177 戰利品清單補拾取金幣行，與金幣明細合計對上
   const supportText = loot.homeSupport ? `家園防守支援 +${loot.homeSupport}%` : '無額外家園支援';
   const enemyText = loot.enemyCount ? `${loot.enemyCount} 名敵方單位` : '—';
@@ -11635,7 +11664,7 @@ function renderWorldLootPanel() {
   }).join('') || '<span class="muted">無小隊成員紀錄</span>';
   const expBlock = loot.win
     ? `<div class="loot-row"><span>EXP</span><strong>結算小隊各 +${loot.expGain}／擊殺與拾取見下方成員合計</strong></div>
-      <div class="loot-row"><span>金幣明細</span><strong>結算 +${loot.resources?.coin || 0}／戰鬥拾取 +${loot.pickupCoin || 0}／合計 +${Math.max(Number(loot.totalCoin)||0, (loot.resources?.coin || 0) + (loot.pickupCoin || 0))}</strong></div>
+      <div class="loot-row"><span>金幣明細</span><strong>結算 +${loot.resources?.coin || 0}／戰鬥拾取 +${loot.pickupCoin || 0}${loot.trimCoin ? `／背包整理 +${loot.trimCoin}` : ''}／合計 +${Math.max(Number(loot.totalCoin)||0, (loot.resources?.coin || 0) + (loot.pickupCoin || 0) + (loot.trimCoin || 0))}</strong></div>
       <div class="loot-chips">${memberChips}</div>`
     : `<div class="loot-row"><span>撤退</span><strong>${loot.injured || 0} 名成員受傷，本次未取得戰利品</strong></div>
       <div class="loot-chips">${memberChips}</div>`;
