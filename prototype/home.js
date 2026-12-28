@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1175';
+const APP_VERSION = 'prototype-1176';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -719,7 +719,7 @@ function normalizeState(s) {
     const reward = {
       source: typeof saved.source === 'string' ? saved.source.slice(0, 20) : (kind === 'loot' ? 'world' : 'home'),
       win: Boolean(saved.win),
-      day: nonNegativeInt(saved.day),
+      day: nonNegativeInt(saved.day), at: nonNegativeInt(saved.at),
       title: String(typeof saved.title === 'string' && saved.title.trim() ? saved.title.trim() : (kind === 'loot' ? '戰利品紀錄' : '家園獎勵')).slice(0, 40),
       resources: rewardResources,
       equipment: cleanStrings('equipment'),
@@ -788,6 +788,17 @@ function normalizeState(s) {
       return card && card.slot === eq.slot ? Number(card.uid) : null;
     });
   });
+  // v1176 uid 去重：存檔計數器倒退/雙分頁覆寫會讓兩名同伴共用 uid，
+  // killExpByUid/heroById 以 uid 為鍵就會 EXP 串號（祭司與蜜柑同步）。重複者換新 uid，計數器推到最大值+1。
+  { const seenUid = new Set(); let maxUid = Number(s.uid) || 1;
+    [...(s.roster||[]), ...(s.reserveRoster||[]), ...(s.equipment||[]), ...(s.socketCards||[])].forEach(item => { const u = Number(item.uid); if (Number.isFinite(u)) maxUid = Math.max(maxUid, u + 1); });
+    [...(s.roster||[]), ...(s.reserveRoster||[]), ...(s.equipment||[]), ...(s.socketCards||[])].forEach(item => {
+      let u = Number(item.uid);
+      if (!Number.isFinite(u) || u <= 0 || seenUid.has(u)) { u = maxUid++; item.uid = u; }
+      seenUid.add(u);
+    });
+    s.uid = Math.max(Number(s.uid) || 1, maxUid);
+  }
   s.socketCards.forEach(card => {
     const eq = card.boundEquip == null ? null : s.equipment.find(item => Number(item.uid) === Number(card.boundEquip));
     const bindingValid = Boolean(eq) && eq.slots.includes(card.uid) && eq.slot === card.slot;
@@ -2730,8 +2741,8 @@ function buildingWorkerTickText(buildingId, hero) {
 }
 
 function gainExp(hero, amount) {
-  if (!hero) return;
-  hero.exp = (hero.exp || 0) + amount;
+  if (!hero || !Number.isFinite(Number(amount))) return;
+  hero.exp = (Number(hero.exp) || 0) + Math.max(0, Math.round(Number(amount))); // v1176 EXP 只進本人、擋 NaN 串號
   let threshold = expNextThreshold(hero);
   while (hero.exp >= threshold) {
     hero.exp -= threshold;
@@ -2751,7 +2762,7 @@ function stageInfo(hero) {
     stage,
     next,
     levels: ADV_STAGE_LEVELS,
-    canPromote: (hero.type === 'hero' || hero.isPlayer) && (branchLocked || next < stages.length),
+    canPromote: (hero.type === 'hero' || hero.isPlayer) && stage < 4 && (branchLocked || next < stages.length), // v1176 四轉滿階晉升鈕不再可點
     nextLevel: branchLocked ? ADV_STAGE_LEVELS[1] || 8 : ADV_STAGE_LEVELS[next] || 0,
     currentName: stages[stage]?.name || hero.name,
     // 實機提示寫成「下一轉『選擇轉職分支』還差 Lv.8」：把選單標題當成職業名，玩家看不懂。
@@ -7224,9 +7235,30 @@ function tickWorldCooldown() { battleWatchdog();
   // v1168 自動練功 ON：冷卻結束、體力足夠、遠征隊還在野外編制就自動續打下一場
   if (autoChainArmed && autoHuntEnabled && !modalOpen() && state.phase === 'day' && !state.postNight && state.world.mode === 'idle'
     && state.world.cooldown <= 0 && state.stamina >= 15 && worldDefenders().length
-    && state.world.lastLoot?.win) startWorldSkirmish(true, false);
+    && state.world.lastLoot?.win !== false) startWorldSkirmish(true, false); // v1176 指派彈窗關閉後恢復續打（不要求上一場收穫面板還在）
 }
 
+// v1176 長自動連打保護：裝備/卡片無上限累積會讓存檔與背包 DOM 越來越大，長連打頁面崩潰。
+// 超量時把最舊的未綁定未鎖定普通裝備/未鑲嵌卡自動換成金幣/碎片（不動已裝備/鎖定/稀有以上），並寫紀錄。
+function trimLongRunState() {
+  try {
+    state.log = (state.log || []).slice(0, 30);
+    let coinGain = 0, shardGain = 0;
+    while ((state.equipment || []).length > 260) {
+      const idx = state.equipment.findIndex(eq => !eq.boundHero && !eq.locked && (eq.quality === 'common' || !eq.quality));
+      if (idx < 0) break;
+      state.equipment.splice(idx, 1); coinGain += 8;
+    }
+    while ((state.socketCards || []).length > 260) {
+      const idx = state.socketCards.findIndex(c => !c.boundEquip && !c.locked);
+      if (idx < 0) break;
+      state.socketCards.splice(idx, 1); shardGain += 1;
+    }
+    if (coinGain) { state.resources.coin = (state.resources.coin || 0) + coinGain; addLog(`背包整理：超量普通裝備自動換金幣 +${coinGain}（長連打保護，已裝備/鎖定不動）。`); }
+    if (shardGain) { state.resources.shard = (state.resources.shard || 0) + shardGain; addLog(`背包整理：超量鑲嵌卡自動換卡片碎片 +${shardGain}（長連打保護）。`); }
+    if (state.world?.enemies) state.world.enemies.forEach(e => { if (Array.isArray(e.statuses)) e.statuses = e.statuses.slice(0, 8); });
+  } catch (e) {}
+}
 function settleWorld(win) {
   const w = state.world;
   const squad = worldDefenders();
@@ -7248,7 +7280,7 @@ function settleWorld(win) {
     const firstClear = !eventBoss && !state.stats.clearedZones[zone.id];
     if (!eventBoss) state.stats.clearedZones[zone.id] = true;
     const loot = {
-      win: true,
+      win: true, day: state.day, at: Date.now(), // v1176 收穫時間戳，長連打不落後誤讀
       zoneId: eventBoss ? w.eventBossId : zone.id,
       zoneName,
       zoneLevel: eventBoss ? `Lv.${eventBossLevel}` : zone.level,
@@ -7428,6 +7460,7 @@ function settleWorld(win) {
   // 實機量測：一場首領戰 renderer RSS 從 437MB 漲到 1.5GB，第二場直接 3.0GB（VM 只有 4GB），
   // 第三場就被 OOM 砍掉。戰鬥畫布的內部快取不會隨 GC 回收，最快解法是「打完就換一個乾淨的
   // iframe」——舊 document 連同 canvas 一起丟掉，下一場從零開始。
+  trimLongRunState(); // v1176 每場結算裁切累積，長連打不崩
   recycleBattleFrame('roBattleIframe');
   checkMainEnding();
 }
@@ -7950,7 +7983,7 @@ function protagonistStage() {
 }
 
 function protagonistStageLabel(stage) {
-  return ['未轉職', '一轉', '二轉', '三轉', '四轉規劃中', '限定規劃中'][stage] || `第 ${stage} 轉`;
+  return ['未轉職', '一轉', '二轉', '三轉', '四轉', '限定'][stage] || `第 ${stage} 轉`; // v1176 四轉已實作，清規劃中殘留
 }
 
 function finalBossDefeatCount() {
@@ -9188,7 +9221,7 @@ function recruit(count = 1) {
       && !results.some(r => rarityOrder.indexOf(r.rarityId) >= rareIdx);
     const job = needsGuarantee ? guaranteeRareJob : weightedRecruitJob(recruitPool);
     const rarityId = needsGuarantee ? 'rare' : (job.tierRarity || job.rarity || rollRarity());
-    const owned = [...state.roster, ...(state.reserveRoster || [])].some(h => h.job === job.id);
+    const owned = [...state.roster, ...(state.reserveRoster || [])].some(h => h.job === job.id) || (Number(state.codex?.[job.id]) || 0) > 0; // v1176 與卡池已擁有同口徑（codex），十連新同伴計數正確
     const duplicate = owned;
     const typeLabel = needsGuarantee ? '十連保底・稀有支援角色' : jobTypeLabel(job);
     let hero = null;
@@ -10281,9 +10314,9 @@ function renderGacha() {
       : job.preview === 'mythic'
         ? '神話｜目前未開放'
         : job.pool === 'ultra-future'
-          ? '四轉規劃｜常駐傳說預告'
+          ? '四轉傳說｜常駐池'
           : job.pool === 'ultra-limited'
-            ? '限定規劃｜未來活動傳說'
+            ? '限定傳說｜活動池'
             : '未來卡池預告';
     const combat = job.combat ? `血 ${job.combat.hp}｜攻 ${job.combat.atk}｜防 ${job.combat.def}${job.combat.heal ? `｜治療 ${job.combat.heal}` : ''}` : '無戰鬥定位';
     return `<button type="button" class="gacha-job preview-job rarity-border-${rarityId}" data-action="preview-job" data-id="${job.id}">
@@ -10309,7 +10342,7 @@ function renderGacha() {
     </button>`;
   }).join('');
   const jobHtml = homeJobs.map(job => {
-    const owned = state.roster.some(h => h.job === job.id);
+    const owned = [...state.roster, ...(state.reserveRoster || [])].some(h => h.job === job.id) || (Number(state.codex?.[job.id]) || 0) > 0; // v1176 卡池已擁有與抽卡計數同口徑
     const locked = !jobUnlocked(job);
     const rarity = jobDisplayRarity(job);
     const rarityId = jobDisplayRarityId(job);
@@ -10439,13 +10472,13 @@ function resourceChip(key, value, cap = 0) {
   const icon = RESOURCE_ICONS[key] || '物';
   const amount = Math.floor(value || 0);
   const hasCap = cap > 0 && key !== 'coin';
-  const capText = hasCap ? `/${cap}${amount > cap ? '（超上限，生產暫停累積）' : ''}` : ''; // v1175 超上限明講
+  const capText = hasCap ? `/${cap}${amount > cap ? '（已滿倉，生產暫停累積）' : ''}` : ''; // v1175 超上限明講
   // v840：12 顆資源 chip 只寫「520/520」，滿倉跟快空看起來一樣。
   // 在 pill 底部畫一條容量細條（2px），滿倉轉金邊＋金色數值。
   const pct = hasCap ? Math.min(1, amount / cap) : -1;
   const full = pct >= 0.998;
   const style = hasCap ? ` style="--fill:${pct.toFixed(3)}"` : '';
-  const title = `${RESOURCE_LABELS[key]} ${amount}${capText}${full ? '（已滿倉，再生產會溢出）' : hasCap ? `（剩 ${cap - amount}）` : ''}`;
+  const title = `${RESOURCE_LABELS[key]} ${amount}${capText}${full ? '（已滿倉，生產暫停累積）' : hasCap ? `（剩 ${cap - amount}）` : ''}`;
   return `<span class="resource res-${key}${full ? ' is-full' : ''}"${style} title="${title}"><span class="res-icon" aria-hidden="true">${icon}</span><span class="res-copy">${RESOURCE_LABELS[key]}</span><b>${amount}${capText}</b></span>`;
 }
 
@@ -10706,6 +10739,7 @@ function renderBattle() {
       lines.push(`✦ <strong>免費十連</strong>`
         + ` <button class="ghost small" data-action="open-starter">現在挑</button>`);
     }
+    if (state.offlineReport) lines.unshift(`🌙 離線狩獵${state.offlineReport.minutes}分 金幣+${state.offlineReport.coin} EXP+${state.offlineReport.expEach}`); // v1176 來源行首屏可見（短句不被 hintRow 截斷）
     const giftInfo = dailyGiftInfo();
     if (giftInfo.canClaim) {
       const giftBonus = giftInfo.nextStreak % 7 === 0;
@@ -10988,6 +11022,10 @@ function renderBattle() {
     // v1164：存檔回溯入口必須首屏可見可點，不能收進「還有 N 條」。
     const restoreIdx = lines.findIndex(l => String(l).includes('restore-snapshot'));
     if (restoreIdx > 0) lines.unshift(lines.splice(restoreIdx, 1)[0]);
+    const otherIdx = lines.findIndex(l => String(l).includes('restore-other-tab'));
+    if (otherIdx > 0) lines.unshift(lines.splice(otherIdx, 1)[0]); // v1176 舊備份回溯入口首屏可見可點
+    const offlineIdx = lines.findIndex(l => String(l).includes('離線狩獵'));
+    if (offlineIdx > 0) lines.unshift(lines.splice(offlineIdx, 1)[0]); // v1176 離線收益來源首屏
     const headCount = 1; // v919 首屏只展開1條 // v898：夜晚首屏以守城為主，白天提醒收合
     const head = lines.slice(0, headCount).map(hintRow).join('');
     const rest = lines.slice(headCount);
@@ -11533,7 +11571,7 @@ function renderHomeRewardPanel() {
   const sourceText = reward.source === 'production' ? '建築生產週期' : reward.source === 'milestone' ? '家園任務' : reward.win ? '守城成功' : '守城撤退';
   const expBlock = reward.win
     ? reward.expGain > 0
-      ? `<div class="loot-row"><span>EXP</span><strong>參與成員 +${reward.expGain}</strong></div><div class="loot-chips">${memberChips}</div>`
+      ? `<div class="loot-row"><span>EXP</span><strong>${reward.source === 'production' ? `工人每人 +1（合計 +${reward.expGain}）` : `參與成員各 +${reward.expGain}`}</strong></div><div class="loot-chips">${memberChips}</div>`
       : `<div class="loot-row"><span>EXP</span><strong>本次無 EXP 變化</strong></div>`
     : `<div class="loot-row"><span>撤退</span><strong>${reward.injured || 0} 名成員受傷撤退，本次未取得戰利品</strong></div><div class="loot-chips">${memberChips}</div>`;
   const reportBlock = reportHtml(reward.report || state.battle?.combatReport || {});
@@ -11578,7 +11616,8 @@ function renderWorldLootPanel() {
     if (!loot.win) return `<span class="loot-chip">${member.name} Lv.${member.level} · ${member.dead ? '受傷撤退' : '撤退休養'}</span>`;
     const levelText = member.leveledUp ? `Lv.${member.beforeLevel}→${member.level} ⬆` : `Lv.${member.level}`;
     const expGain = member.expGain ?? loot.expGain ?? 0;
-    return `<span class="loot-chip">${member.name} ${levelText} · EXP ${member.exp}/${member.threshold} · +${expGain}</span>`;
+    const detail = `（結算+${member.settleExp||0}／擊殺+${member.killExp||0}／拾取+${member.pickupExp||0}）`; // v1176 世界收穫面板逐人拆分（v1175 只加在家園面板，毛毛看不到）
+    return `<span class="loot-chip">${member.isPlayer ? '主角 ' : ''}${member.name} ${levelText} · EXP ${member.exp}/${member.threshold} · 合計 +${expGain}${detail}</span>`;
   }).join('') || '<span class="muted">無小隊成員紀錄</span>';
   const expBlock = loot.win
     ? `<div class="loot-row"><span>EXP</span><strong>結算小隊各 +${loot.expGain}／擊殺與拾取見下方成員合計</strong></div>
@@ -11593,7 +11632,7 @@ function renderWorldLootPanel() {
     ...(loot.bonuses || []).map(item => `✨ ${item}`)
   ];
   const reportBlock = reportHtml(loot.report || state.world?.combatReport || {});
-  box.innerHTML = `<div class="loot-title">${loot.win ? '✦ 本次收穫紀錄' : '✧ 撤退紀錄'}</div>
+  box.innerHTML = `<div class="loot-title">${loot.win ? '✦ 本次收穫紀錄' : '✧ 撤退紀錄'}${loot.day ? `（第 ${loot.day} 天${loot.at ? ' ' + new Date(loot.at).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}) : ''}）` : ''}</div>
     <div class="loot-row"><span>區域</span><strong>${loot.zoneName} ${(WORLD_ZONES.find(z=>z.id===loot.zoneId)?.level) || loot.zoneLevel}</strong></div>
     <div class="loot-row"><span>目標</span><strong>${loot.target}</strong></div>
     <div class="loot-row"><span>消耗</span><strong>體力 ${loot.staminaCost || '—'}</strong></div>
@@ -12381,6 +12420,8 @@ document.addEventListener('click',e=>{if(e.target.id==='modalBackdrop')closeModa
 function closeModal() {
   activeModal = null;
   document.getElementById('modalBackdrop').classList.add('hidden');
+  // v1176 彈窗關閉後立刻檢查自動續打，不靜默停住等下一秒 tick 或手動探索
+  setTimeout(() => { try { tickWorldCooldown(); } catch (e) {} }, 50);
 }
 
 document.addEventListener('click', (ev) => {

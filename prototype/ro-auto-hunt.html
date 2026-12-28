@@ -1681,6 +1681,8 @@
   }
 
   function updateDamageNumbers(dt) {
+    if (particles.length > 400) particles.splice(0, particles.length - 400); // v1176 長連打粒子上限
+    if (damageNumbers.length > 120) damageNumbers.splice(0, damageNumbers.length - 120);
     for (let i = damageNumbers.length - 1; i >= 0; i -= 1) {
       const n = damageNumbers[i];
       n.age += dt; n.life -= dt;
