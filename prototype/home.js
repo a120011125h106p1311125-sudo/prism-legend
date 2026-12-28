@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1199';
+const APP_VERSION = 'prototype-1200';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -10889,7 +10889,7 @@ function renderGacha() {
     <section class="gacha-hero">
       <div>
         <span class="gacha-kicker">STAR REALM SUMMON ARCHIVE</span>
-        <h2>✦ 星界召喚台</h2>
+        <h2>星界召喚台</h2>
         <p class="summon-sub">單抽 ${SUMMON_SINGLE_COST} 金・${SUMMON_SINGLE_STAMINA} 體｜十連 ${SUMMON_TEN_COST} 金・${SUMMON_TEN_STAMINA} 體（7.5 折，省 200）｜金幣 ${Math.floor(state.resources.coin)}｜體力 ${state.stamina}</p>
         <p class="summon-rates">稀有度機率｜${entries.map(([id,r])=>{const locked=!r.pool&&Number.isInteger(r.minStage)&&protagonistStage()<r.minStage; const chance=locked?0:r.weight/total*100; return r.pool?`${r.name} 未開放`:locked?`${r.name} 主角${protagonistStageLabel(r.minStage)}解鎖`:`${r.name} ${chance.toFixed(1)}%`;}).join('｜')}</p>
         <ul class="summon-points">
@@ -10992,7 +10992,7 @@ function resourceCostState(cost) {
   // 城牆 Lv.2→3 開始要「砌石」、後期要「精製木材」，但缺料只寫「砌石 缺 1」，
   // 玩家完全不知道這兩種是工藝坊加工出來的（實測在建築視窗卡住）。
   const craftable = ['plank', 'stoneblock'].filter(key => missing.some(text => text.startsWith(`${RESOURCE_LABELS[key]} 缺`)));
-  const craftHint = craftable.length ? `（到 ⚒️ 製作與鍛造 → 中級建材加工 ${craftable.map(key => RESOURCE_LABELS[key]).join('、')}）` : '';
+  const craftHint = craftable.length ? `（到製作與鍛造 → 中級建材加工 ${craftable.map(key => RESOURCE_LABELS[key]).join('、')}）` : '';
   return { maxed: false, enough: missing.length === 0, missing, hint: missing.length ? `缺少：${missing.join('、')}${craftHint}` : '材料充足' };
 }
 
@@ -11252,7 +11252,7 @@ function renderBattle() {
     // 新手十連改成首頁按鈕而不是自動彈窗：自動彈會蓋住整個畫面，
     // 玩家（和所有自動化流程）在選完之前什麼都不能做。
     if (!state.starterDraft || !state.starterDraft.done) {
-      lines.push(`✦ <strong>免費十連</strong>`
+      lines.push(`<strong>免費十連</strong>`
         + ` <button class="ghost small" data-action="open-starter">現在挑</button>`);
     }
     if (state.offlineReport) lines.unshift(`🌙 離線收益 ${state.offlineReport.minutes}分 金+${state.offlineReport.coin} EXP+${state.offlineReport.expEach}`); // v1179 首屏短句講明來源（無冒號、不被 hintRow 截斷）
@@ -11398,7 +11398,7 @@ function renderBattle() {
       lines.push(`📈 打不過就先練三件事：① 召喚卡池（金幣 ${Math.round(state.resources.coin)}／星辰塵 ${Math.round(state.resources.dust)}）`
         + (unboundGear > 0
           ? ` ② 背包還有 ${unboundGear} 件沒人穿的裝備，開背包給主角裝上（這一項影響最大）`
-          : ' ② 背包目前沒有空閒裝備：先到首頁「⚒️ 製作與鍛造」做武器／鎧甲，再開背包裝給主角')
+          : ' ② 背包目前沒有空閒裝備：先到首頁「製作與鍛造」做武器／鎧甲，再開背包裝給主角')
         + ` ③ 空地建 ${buildingIconHtml('tower', true)} 箭塔／${buildingIconHtml('wall', true)} 城牆（現在塔 ${state.defense?.tower?.plot ? '有' : '無'}、牆 ${state.defense?.wall?.plot ? '有' : '無'}）`
         + ` <button class="ghost small" data-action="switch-page" data-page="gacha">去召喚</button>`
         + ` <button class="ghost small" data-action="open-bag">開背包</button>`

@@ -182,7 +182,7 @@ function renderBuildings() {
       <div class="home-grid">${homeGrid}</div>
     </section>
     <details class="home-group home-craft" ${state.ui.homeCraftOpen ? 'open' : ''}>
-      <summary>⚒️ 製作與鍛造</summary>
+      <summary>製作與鍛造</summary>
       <div class="group-grid">${workshop}</div>
     </details>
     <details class="home-group home-quest" ${state.ui.homeQuestOpen ? 'open' : ''}>
