@@ -18,10 +18,12 @@ let lastLocalOpAt = 0;
 // v1170 分頁心跳：另一分頁關閉後心跳過期，本分頁自動載入較新存檔解除警告，不再永久卡住。
 const TAB_ID = Math.random().toString(36).slice(2,10);
 const TAB_HEARTBEAT_KEY = 'prism-home-tab-heartbeat-v1' + slotSuffix(SAVE_SLOT);
-function writeTabHeartbeat(){ try{ localStorage.setItem(TAB_HEARTBEAT_KEY, JSON.stringify({tab:TAB_ID, at:Date.now()})); }catch(e){} }
-function otherTabAlive(){ try{ const h=JSON.parse(localStorage.getItem(TAB_HEARTBEAT_KEY)||'null'); return Boolean(h && h.tab!==TAB_ID && Date.now()-Number(h.at||0)<20000); }catch(e){ return false; } }
+function writeTabHeartbeat(){ try{ localStorage.setItem(TAB_HEARTBEAT_KEY+'-'+TAB_ID, JSON.stringify({tab:TAB_ID, at:Date.now()})); }catch(e){} }
+// v1172 心跳改每分頁一把 key：舊版單 key 每秒被自己覆蓋，otherTabAlive 永遠判死/誤判，stale 解除與假警告都源於此。
+function otherTabAlive(){ try{ const now=Date.now(); for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(!k||!k.startsWith(TAB_HEARTBEAT_KEY+'-')||k===TAB_HEARTBEAT_KEY+'-'+TAB_ID) continue; const h=JSON.parse(localStorage.getItem(k)||'null'); const age=now-Number(h?.at||0); if(age>120000){ try{localStorage.removeItem(k);}catch(e){} continue; } if(h && age<8000) return true; } return false; }catch(e){ return false; } }
+let saveFailNoticeShown=false;
 function adoptCurrentSaveForRestore(){ try{ lastWrittenStamp = parseSaveRaw(localStorage.getItem(SAVE_KEY))?.saveStamp || null; }catch(e){} staleTabBlocked=false; otherTabNoticeShown=false; }
-function persistRestoredSave(label){ adoptCurrentSaveForRestore(); allowSaveDayRegression=true; saveState(); allowSaveDayRegression=false; const back=parseSaveRaw(localStorage.getItem(SAVE_KEY)); const ok=back && Number(back.day)===Number(state.day); addLog(ok?`${label}已寫入 Slot ${SAVE_SLOT}（第 ${state.day} 天），重新整理也會保留。`:`⚠️ ${label}寫入失敗，請再試一次或匯出檔案備份。`); return ok; }
+function persistRestoredSave(label){ adoptCurrentSaveForRestore(); allowSaveDayRegression=true; const wrote=saveState(); allowSaveDayRegression=false; const back=parseSaveRaw(localStorage.getItem(SAVE_KEY)); const hero=(state.roster||[]).find(h=>h.isPlayer); const backHero=(back?.roster||[]).find(h=>h.isPlayer); const ok=Boolean(wrote&&back&&Number(back.day)===Number(state.day)&&Number(back.resources?.coin)===Number(state.resources?.coin)&&Number(backHero?.advanceStage||0)===Number(hero?.advanceStage||0)&&Number(backHero?.level||0)===Number(hero?.level||0)); addLog(ok?`${label}已寫入 Slot ${SAVE_SLOT}（第 ${state.day} 天），重新整理也會保留。`:`⚠️ ${label}寫入失敗，請再試一次或匯出檔案備份。`); if(typeof visibleNotice==='function') visibleNotice(ok?`${label}成功`:`${label}失敗`, ok?`已還原並落盤：第 ${state.day} 天、金幣 ${state.resources?.coin||0}、主角 Lv.${hero?.level||'?'}。重新整理也會保留。`:'存檔未能寫入本機，請匯出檔案備份後再試。'); return ok; }
 let allowSaveDayRegression = false; // v1164：玩家主動還原/匯入/重開才允許天數倒退落盤
 let pendingRegressionAckMax = 0; // fresh=1 二次確認後，本次開局允許低於此最高天數
 function parseSaveRaw(raw) { try { const v = JSON.parse(raw); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch (e) { return null; } }
@@ -50,7 +52,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1171';
+const APP_VERSION = 'prototype-1172';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -389,7 +391,7 @@ function normalizeState(s) {
     // 角色圖鑑收集記錄（jobId -> 累計次數）。原本完全不在白名單裡，抽到什麼都會被存檔正規化刪掉。
     'codex',
     // 玩家二次確認重開/匯入低天數後允許的最高天數標記，沒它重載會被自動還原最高進度。
-    'regressionAckMax'
+    'regressionAckMax', 'saveStamp'
   ]);
   Object.keys(s).forEach(key => { if (!allowedTopLevelStateKeys.has(key)) delete s[key]; });
   const nonNegativeInt = value => {
@@ -543,7 +545,7 @@ function normalizeState(s) {
   const interruptedBoss = Boolean(s.world.isBoss);
   s.world.active = false;
   s.world.mode = 'idle';
-  (s.roster||[]).forEach(h=>{ if(h.assignment==='world') h.assignment='idle'; });
+  // v1172：待命遠征編制重整保留；戰鬥中斷也保留編制可立刻重新出發（舊版一律召回→遠征0組不成隊）。
   s.world.targetEid = null;
   s.world.isBoss = false;
   s.world.approaching = false;
@@ -554,8 +556,7 @@ function normalizeState(s) {
   s.world.lastDefenderDamage = 0;
   s.world.combatReport = sanitizeCombatReport(s.world.combatReport);
   if (interruptedWorld) {
-    (s.roster||[]).forEach(h=>{ if(h.assignment==='world') h.assignment='idle'; });
-    s.world.report = `上一場${interruptedBoss ? '首領戰' : '野外遭遇戰'}（${s.world.zone || '野外'}）在重新整理時中斷：已擊退 ${interruptedKilled}/${interruptedTotal}，體力不退、戰利品保留。請按「探索野外」重新出發。`;
+    s.world.report = `上一場${interruptedBoss ? '首領戰' : '野外遭遇戰'}（${s.world.zone || '野外'}）在重新整理時中斷：已擊退 ${interruptedKilled}/${interruptedTotal}，體力不退、戰利品保留，遠征編制保留，可直接按「探索野外」重新出發或入夜。`;
   }
   s.battle = s.battle && typeof s.battle === 'object' ? s.battle : {};
   s.battle.defenders = [];
@@ -1093,13 +1094,14 @@ function saveState() {
   const prevStamp = prev?.saveStamp || null;
   if (prevStamp && lastWrittenStamp && prevStamp !== lastWrittenStamp) {
     try { localStorage.setItem(SAVE_OTHER_TAB_KEY, prevRaw); } catch (e) {}
-    if (!otherTabNoticeShown) {
-      otherTabNoticeShown = true;
-      addLog('⚠️ 偵測到另一個分頁也在玩：對方進度已備份成「其他分頁存檔」，首頁可回溯。');
+    // v1172：只有另一分頁真的還活著才停手。單分頁/對方已關閉時以本分頁為準繼續落盤，
+    // 舊版無條件停手＋解除時載入舊檔，是轉職/出發整段回滾與假 stale 警告的根因。
+    if (otherTabAlive()) {
+      if (!otherTabNoticeShown) { otherTabNoticeShown = true; addLog('⚠️ 偵測到另一個分頁也在玩：對方進度已備份成「其他分頁存檔」，首頁可回溯。'); }
+      staleTabBlocked = true; localOpsWhileStale++; lastLocalOpAt = Date.now();
+      return false;
     }
-    // 這一份已經不是我們載入／最後寫入的那一份 → 別人的存檔比較新，舊分頁停手不覆寫。
-    staleTabBlocked = true; localOpsWhileStale++; lastLocalOpAt = Date.now();
-    return;
+    lastWrittenStamp = prevStamp; staleTabBlocked = false; otherTabNoticeShown = false;
   }
   // v1164 天數倒退保護：主檔損壞/被刪/被換低天數都一樣比對 backup、快照、每日備份的最高天數；
   // 已知最高高於要寫入天數就停止覆寫、保留所有備份。玩家二次確認的低天數帶 regressionAckMax 標記放行。
@@ -1110,21 +1112,36 @@ function saveState() {
   if (!allowSaveDayRegression && ackMax < knownMaxDay && knownMaxDay > Number(state.day || 0)) {
     try { if (highest?.raw) localStorage.setItem(SAVE_RESCUE_KEY, highest.raw); } catch (e) {}
     if (!otherTabNoticeShown) { otherTabNoticeShown = true; addLog(`⚠️ 偵測到天數倒退（本機第 ${state.day} 天、已知最高第 ${knownMaxDay} 天），已停止覆寫並保留所有備份，請到系統選單還原最高進度。`); }
-    staleTabBlocked = true;
-    return;
+    staleTabBlocked = true; localOpsWhileStale++;
+    return false;
   }
   if (allowSaveDayRegression && knownMaxDay > Number(state.day || 0)) state.regressionAckMax = Math.max(Number(state.regressionAckMax) || 0, knownMaxDay);
   state.saveStamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  lastWrittenStamp = state.saveStamp;
   const finalRaw = JSON.stringify(state);
-  localStorage.setItem(SAVE_KEY, finalRaw);
-  localStorage.setItem(SAVE_BACKUP_KEY, finalRaw);
+  // v1172 落盤防呆：setItem 可能因 localStorage 配額丟例外，舊版未接住會中斷 render（頁面卡住讀不到）
+  // 且戳記已先更新，下一次存檔自判 stale 永久停手、重整回滾。改成功後才更新戳記，失敗先清備份重試。
+  const writeMain = () => { localStorage.setItem(SAVE_KEY, finalRaw); };
+  try { writeMain(); } catch (e1) {
+    try { const list=JSON.parse(localStorage.getItem(DAILY_ARCHIVE_KEY)||'[]'); if(Array.isArray(list)&&list.length>2) localStorage.setItem(DAILY_ARCHIVE_KEY, JSON.stringify(list.slice(-2))); localStorage.removeItem(SAVE_OTHER_TAB_KEY); localStorage.removeItem(SAVE_RESCUE_KEY); } catch (e) {}
+    try { writeMain(); } catch (e2) {
+      if (!saveFailNoticeShown) { saveFailNoticeShown=true; addLog('⚠️ 存檔寫入失敗（瀏覽器儲存空間可能已滿），進度尚未落盤，請立刻匯出存檔檔案備份。'); if(typeof visibleNotice==='function') visibleNotice('存檔寫入失敗','瀏覽器儲存空間可能已滿，進度尚未落盤。請到系統選單匯出存檔檔案備份。'); }
+      return false;
+    }
+  }
+  const backRaw = (() => { try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; } })();
+  if (!backRaw || parseSaveRaw(backRaw)?.saveStamp !== state.saveStamp) {
+    if (!saveFailNoticeShown) { saveFailNoticeShown=true; addLog('⚠️ 存檔落盤讀回驗證失敗，進度可能未保留，請匯出存檔檔案備份。'); }
+    return false;
+  }
+  lastWrittenStamp = state.saveStamp; saveFailNoticeShown = false; staleTabBlocked = false;
+  try { localStorage.setItem(SAVE_BACKUP_KEY, finalRaw); } catch (e) { /* 備份失敗不影響主存檔 */ }
   // 快照只留最高天數那一份：本機天數不低於快照才更新，低天數重開不洗掉快照。
   try {
     const snapDay = Number(parseSaveRaw(localStorage.getItem(SAVE_SNAPSHOT_KEY))?.day) || 0;
     if (Number(state.day) >= snapDay) localStorage.setItem(SAVE_SNAPSHOT_KEY, finalRaw);
   } catch (e) { /* 快照失敗不影響主存檔 */ }
   scheduleCloudBackup();
+  return true;
 }
 
 // 讀日快照的天數；沒有快照或壞掉就回 0。
@@ -1330,7 +1347,7 @@ async function cloudDownload() {
     localStorage.setItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT)), code);
     const hashed = await cloudHashCode(code);
     const res = await fetch(`${CLOUD_SAVE_API}?game=prism&code=${encodeURIComponent(hashed)}`);
-    if (res.status === 404) { addLog('雲端查無此存檔碼。'); render(); return; }
+    if (res.status === 404) { addLog('雲端查無此存檔碼。'); visibleNotice('雲端還原失敗','雲端查無此存檔碼，本機進度未受影響。'); render(); return; }
     if (!res.ok) throw new Error('http ' + res.status);
     const body = await res.json();
     const data = body.data || body.save || body.payload?.data;
@@ -1340,7 +1357,7 @@ async function cloudDownload() {
     state = normalizeState(cloudParsed);
     localStorage.setItem(('prism-cloud-base' + slotSuffix(SAVE_SLOT)), String(body.updatedAt || Date.now()));
     persistRestoredSave('雲端存檔');
-  } catch (e) { addLog('雲端載入失敗，本機存檔未受影響。'); }
+  } catch (e) { addLog('雲端載入失敗，本機存檔未受影響。'); visibleNotice('雲端還原失敗','未能從雲端載入存檔，本機進度未受影響。請確認存檔碼與網路後再試。'); }
   render();
 }
 function exportSave() {
@@ -2851,7 +2868,7 @@ function chooseBranch(heroId, branchId) {
   const meta = JOB_META[branch.id];
   const nextStageName = meta?.stages[1]?.name || branch.name;
   closeModal();
-  addLog(`${hero.icon} ${hero.name} 選擇${meta?.line || branch.name}，成為${nextStageName}；HP/攻擊/防禦依分支成長。`);
+  addLog(`${hero.icon} ${hero.name} 選擇${meta?.line || branch.name}，成為${nextStageName}（轉職費：金幣 ${cost.coin}、星界精華 ${cost.essence}、主角轉職結晶 1）；HP/攻擊/防禦依分支成長。`);
   afterChange();
 }
 
@@ -2901,7 +2918,7 @@ function promoteHero(heroId) {
     hero.name = info.nextName;
   }
   if (promotedStage.icon) hero.icon = promotedStage.icon;
-  addLog(`${hero.icon} ${hero.name} 晉升為 ${info.nextName}，HP/攻擊/防禦提升 12%。`);
+  addLog(`${hero.icon} ${hero.name} 晉升為 ${info.nextName}（轉職費：金幣 ${cost.coin}、星界精華 ${cost.essence}、轉職結晶 1），HP/攻擊/防禦提升 12%。`);
   afterChange();
   refreshRelatedModal();
 }
@@ -4767,12 +4784,13 @@ function nightSiegeForecast() {
   if (mainHeroForAdv && advInfo) {
     if (!advInfo.canPromote) {
       advNote = `｜⚔️ 主角已到原型最終階段（${advInfo.currentName || mainHeroForAdv.job}）`;
-    } else if (mainHeroForAdv.level >= advInfo.nextLevel && advCrystals >= 1) {
+    } else if (mainHeroForAdv.level >= advInfo.nextLevel && advCrystals >= 1 && (isFreshTraveler || Number(state.resources?.essence||0) >= (advInfo.next||1))) {
       advNote = `｜⚔️ 主角 Lv.${mainHeroForAdv.level} 已可轉職：同伴名單 → 主角 → 「晉升」${isFreshTraveler ? '選九條分支之一' : `升為 ${advInfo.nextName}`}（${advMaterialHint}）`;
     } else {
       const gaps = [];
       if (mainHeroForAdv.level < advInfo.nextLevel) gaps.push(`Lv.${advInfo.nextLevel}（目前 Lv.${mainHeroForAdv.level}）`);
       if (advCrystals < 1) gaps.push(advMaterialHint);
+      if (!isFreshTraveler && Number(state.resources?.essence||0) < (advInfo.next||1)) gaps.push(`星界精華 ${advInfo.next||1}（目前 ${Number(state.resources?.essence||0)}）`);
       advNote = `｜⚔️ 主角下一轉「${advInfo.nextName || '—'}」還差 ${gaps.join('＋')}`;
     }
   }
@@ -7158,10 +7176,10 @@ function worldTick() {
 }
 
 let battleWatchdogSig=''; let battleWatchdogSince=0; let battleWatchdogReloaded=false;
-function battleWatchdog(){ const w=state.world; if(!(w.active&&w.mode==='combat')){battleWatchdogSig='';battleWatchdogReloaded=false;return;} const sig=w.enemies.map(e=>Math.round(e.hp)).join(','); const now=Date.now(); if(sig!==battleWatchdogSig){battleWatchdogSig=sig;battleWatchdogSince=now;return;} if(now-battleWatchdogSince<45000) return; if(now-battleWatchdogSince>=90000) battleWatchdogReloaded=true; const iframe=document.getElementById('roBattleIframe'); if(!battleWatchdogReloaded){ battleWatchdogReloaded=true; battleWatchdogSince=now; addLog('⚠️ 戰鬥畫面疑似卡住，正在重新載入戰鬥框…'); try{ if(iframe) iframe.src=iframe.src.split('#')[0]; }catch(e){} render(); return; } w.active=false; w.mode='idle'; w.enemies=[]; w.targetEid=null; w.cooldown=2; state.stamina=Math.min(160,(state.stamina||0)+15); battleWatchdogSig=''; battleWatchdogReloaded=false; addLog('⚠️ 戰鬥卡住已安全結束：小隊撤回營地，體力已退還，可重新探索。'); saveState(); render(); }
+function battleWatchdog(){ const w=state.world; if(!(w.active&&w.mode==='combat')){battleWatchdogSig='';battleWatchdogReloaded=false;return;} const sig=w.enemies.map(e=>Math.round(e.hp)).join(','); const now=Date.now(); if(sig!==battleWatchdogSig){battleWatchdogSig=sig;battleWatchdogSince=now;return;} if(now-battleWatchdogSince<30000) return; if(now-battleWatchdogSince>=60000) battleWatchdogReloaded=true; const iframe=document.getElementById('roBattleIframe'); if(!battleWatchdogReloaded){ battleWatchdogReloaded=true; battleWatchdogSince=now; addLog('⚠️ 戰鬥畫面疑似卡住，正在重新載入戰鬥框…'); try{ if(iframe) iframe.src=iframe.src.split('#')[0]; }catch(e){} render(); return; } w.active=false; w.mode='idle'; w.enemies=[]; w.targetEid=null; w.cooldown=2; state.stamina=Math.min(160,(state.stamina||0)+15); battleWatchdogSig=''; battleWatchdogReloaded=false; state.roster.forEach(h=>{if(h.assignment==='world')h.assignment='idle';}); addLog('⚠️ 戰鬥卡住已安全結束：小隊撤回營地，體力已退還 15，可重新編隊探索或入夜。'); saveState(); render(); visibleNotice('戰鬥卡住已安全結束','小隊已撤回營地，體力退還 15。可重新編隊探索，或直接入夜守城。'); }
 function tickWorldCooldown() { battleWatchdog();
-  if (state.world.mode === 'idle' && state.world.cooldown > 0) state.world.cooldown -= 1;
-  afterChange();
+  // v1172：舊版每秒 afterChange 全量存檔＋重繪，戰鬥中頁面長時間讀不到。只在冷卻倒數時更新。
+  if (state.world.mode === 'idle' && state.world.cooldown > 0) { state.world.cooldown -= 1; afterChange(); }
   // v1168 自動練功 ON：冷卻結束、體力足夠、遠征隊還在野外編制就自動續打下一場
   if (autoChainArmed && autoHuntEnabled && state.phase === 'day' && !state.postNight && state.world.mode === 'idle'
     && state.world.cooldown <= 0 && state.stamina >= 15 && worldDefenders().length
@@ -12436,7 +12454,7 @@ document.addEventListener('click', (ev) => {
     openModal('<h2>離開遊戲</h2><p class="muted">瀏覽器原型不能直接關閉分頁；目前已返回家園，你可以直接關閉本頁。</p><div class="unit-actions"><button data-close>確定</button></div>');
     return;
   }
-  if (action === 'save') { adoptCurrentSaveForRestore(); saveState(); const back=parseSaveRaw(localStorage.getItem(SAVE_KEY)); addLog(back&&Number(back.day)===Number(state.day)?`💾 已手動存檔（Slot ${SAVE_SLOT}・第 ${state.day} 天）。`:'⚠️ 手動存檔失敗，請匯出檔案備份。'); return afterChange(); }
+  if (action === 'save') { adoptCurrentSaveForRestore(); const wrote=saveState(); const back=parseSaveRaw(localStorage.getItem(SAVE_KEY)); addLog(wrote&&back&&Number(back.day)===Number(state.day)&&back.saveStamp===state.saveStamp?`💾 已手動存檔（Slot ${SAVE_SLOT}・第 ${state.day} 天，落盤讀回驗證通過）。`:'⚠️ 手動存檔失敗，請匯出檔案備份。'); return afterChange(); }
   if (action === 'update-app') return oneClickUpdate();
   if (action === 'export-save') return exportSave();
   if (action === 'import-save') return openImportSave();
@@ -12476,11 +12494,12 @@ document.addEventListener('click', (ev) => {
   if (action === 'claim-world-quest') return claimWorldQuest(id);
   if (action === 'world-retreat') {
     const w = state.world || {};
-    if (!w.active && w.mode === 'idle') { addLog('小隊還在營地待命，沒有需要撤退的戰鬥。'); openModal('<h2>撤退回城</h2><p class="muted">小隊目前在營地待命，沒有進行中的野外戰鬥，不需要撤退。今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>'); setTimeout(()=>{ const b=document.getElementById('modalBackdrop'); if(b && !b.classList.contains('hidden') && /撤退回城/.test(b.innerText||'')) closeModal(); }, 2500); return afterChange(); }
+    if (!w.active && w.mode === 'idle') { const recalled=state.roster.filter(h=>h.assignment==='world'); recalled.forEach(h=>{h.assignment='idle';}); addLog(recalled.length?`已召回遠征隊 ${recalled.length} 人回營地待命，今晚可入夜。`:'小隊還在營地待命，沒有需要撤退的戰鬥。'); openModal('<h2>撤退回城</h2><p class="muted">小隊目前在營地待命，沒有進行中的野外戰鬥，不需要撤退。今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>'); setTimeout(()=>{ const b=document.getElementById('modalBackdrop'); if(b && !b.classList.contains('hidden') && /撤退回城/.test(b.innerText||'')) closeModal(); }, 2500); return afterChange(); }
     // 實玩：野外巡邏（roam）會一直自動接戰，但畫面上沒有任何「結束遠征」的入口，
     // 玩家只能卡在「還不能入夜：野外巡邏中」——這條是硬卡死，補一個撤退回城。
     w.mode = 'idle';
     w.active = false;
+    state.roster.forEach(h => { if (h.assignment === 'world') h.assignment = 'idle'; }); // v1172 撤退真的召回，入夜不再警告遠征在外
     w.enemies = [];
     w.defenders = w.defenders || [];
     w.targetEid = null;
@@ -13249,6 +13268,7 @@ document.querySelectorAll('.tabs button').forEach(btn => btn.addEventListener('c
 
 let productionTickCounter = 0;
 writeTabHeartbeat();
+if (typeof window!=='undefined' && window.addEventListener) window.addEventListener('pagehide', () => { try{ saveState(); }catch(e){} try{ localStorage.removeItem(TAB_HEARTBEAT_KEY+'-'+TAB_ID); }catch(e){} }); // v1172 關閉前落盤＋心跳立即失效，另一分頁不用等逾時
 setInterval(() => {
   writeTabHeartbeat();
   if (staleTabBlocked && !otherTabAlive()) { const raw=localStorage.getItem(SAVE_KEY); const parsed=parseSaveRaw(raw);
