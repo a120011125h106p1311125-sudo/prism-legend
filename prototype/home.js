@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1202';
+const APP_VERSION = 'prototype-1203';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -11920,13 +11920,21 @@ function renderWorldMap() {
 
 function ensureMarket() {
   if (state.market.day === state.day && state.market.listings.length) return;
-  state.market = {
-    day: state.day,
-    listings: [
-      { id: state.uid++, kind: 'potion', potion: 'hp', amount: 1, cost: { coin: 10 + state.day * 2 } },
-      { id: state.uid++, kind: 'potion', potion: 'sp', amount: 1, cost: { coin: 12 + state.day * 2 } }
-    ]
-  };
+  const listings = [
+    { id: state.uid++, kind: 'potion', potion: 'hp', amount: 1, cost: { coin: 10 + state.day * 2 } },
+    { id: state.uid++, kind: 'potion', potion: 'sp', amount: 1, cost: { coin: 12 + state.day * 2 } }
+  ];
+  // v1203 後期金幣消耗端：第10天起每日限量上架強化素材（買完當天不再上架），
+  // 價格隨天數成長對照後期收入；藥水價不動、前期不加品項避免干擾。
+  if (state.day >= 10) {
+    listings.push(
+      { id: state.uid++, kind: 'resource', resource: 'ore', amount: 5, cost: { coin: 300 + state.day * 20 } },
+      { id: state.uid++, kind: 'resource', resource: 'shard', amount: 5, cost: { coin: 250 + state.day * 15 } },
+      { id: state.uid++, kind: 'resource', resource: 'essence', amount: 2, cost: { coin: 500 + state.day * 30 } },
+      { id: state.uid++, kind: 'resource', resource: 'scrap', amount: 10, cost: { coin: 200 + state.day * 10 } }
+    );
+  }
+  state.market = { day: state.day, listings };
 }
 
 function listingText(listing) {
@@ -11934,7 +11942,7 @@ function listingText(listing) {
     const potion = POTION_DEFS[listing.potion];
     return `${potion.icon} ${potion.name} ×${listing.amount}（持有 ${state.potions[listing.potion] || 0}）`;
   }
-  if (listing.kind === 'resource') return resourceText(listing.resource, listing.amount, '×');
+  if (listing.kind === 'resource') return `${resourceText(listing.resource, listing.amount, '×')}（持有 ${state.resources[listing.resource] || 0}）`;
   if (listing.kind === 'equipment') return `隨機${EQUIP_QUALITY[listing.quality]?.name || '普通'}裝備`;
   if (listing.kind === 'card') return '隨機鑲嵌卡 ×1';
   if (listing.kind === 'exchange') return `${resourceText(listing.from, listing.amount, '×')} → ${resourceText(listing.to, listing.amount, '×')}`;
@@ -11945,7 +11953,11 @@ function listingText(listing) {
 
 function marketListingIcon(listing) {
   if (listing.kind === 'potion') return `<img class="market-drop-icon" src="../assets/icons/drops/drop-${listing.potion === 'sp' ? 'sp' : 'hp'}.webp" alt="">`; // v1198 市集用既有 RO 藥水圖示
-  if (listing.kind === 'resource') return RESOURCE_ICONS[listing.resource] || '物';
+  if (listing.kind === 'resource') {
+    // v1203 素材品項用既有 RO 掉落圖：礦石/碎片用裝備圖、結晶用結晶圖、卡片碎片用卡片圖
+    const drop = { ore: 'equipment', scrap: 'equipment', essence: 'crystal', shard: 'card' }[listing.resource];
+    return drop ? `<img class="market-drop-icon" src="../assets/icons/drops/drop-${drop}.webp" alt="">` : (RESOURCE_ICONS[listing.resource] || '物');
+  }
   if (listing.kind === 'equipment') return '<img class="market-drop-icon" src="../assets/icons/drops/drop-equipment.webp" alt="">';
   if (listing.kind === 'card') return '<img class="market-drop-icon" src="../assets/icons/drops/drop-card.webp" alt="">';
   if (listing.kind === 'exchange') return '換';
@@ -12060,7 +12072,7 @@ function renderMarket() {
       <div class="item-actions"><button data-action="market-buy" data-id="${listing.id}" ${disabled ? 'disabled' : ''}>購買</button></div>
     </div>`;
   }).join('');
-  return `<h3>世界交易所</h3><p class="market-sub">HP／SP 藥水｜金幣 ${Math.floor(state.resources.coin)}｜第 ${state.day} 天</p>
+  return `<h3>世界交易所</h3><p class="market-sub">${state.day >= 10 ? '藥水＋每日限量強化素材' : 'HP／SP 藥水'}｜金幣 ${Math.floor(state.resources.coin)}｜第 ${state.day} 天</p>
     <details class="market-note" ${state.ui?.marketNoteOpen?'open':''} ontoggle="state.ui.marketNoteOpen=this.open"><summary>說明</summary><p class="muted">每天更新商品，購買後當天不再上架</p></details>
     <div class="card-row market-row">${listings}</div>`;
 }
