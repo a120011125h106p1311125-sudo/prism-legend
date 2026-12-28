@@ -13,6 +13,13 @@ let otherTabNoticeShown = false;
 // 原本只把被蓋掉的存檔備份起來（還要玩家自己去點「改用這份」），這裡改成：發現別的分頁
 // 已經寫入更新的存檔時，這個分頁直接停止自動儲存，避免覆蓋，並在首頁提示重新整理。
 let staleTabBlocked = false;
+// v1170 分頁心跳：另一分頁關閉後心跳過期，本分頁自動載入較新存檔解除警告，不再永久卡住。
+const TAB_ID = Math.random().toString(36).slice(2,10);
+const TAB_HEARTBEAT_KEY = 'prism-home-tab-heartbeat-v1' + slotSuffix(SAVE_SLOT);
+function writeTabHeartbeat(){ try{ localStorage.setItem(TAB_HEARTBEAT_KEY, JSON.stringify({tab:TAB_ID, at:Date.now()})); }catch(e){} }
+function otherTabAlive(){ try{ const h=JSON.parse(localStorage.getItem(TAB_HEARTBEAT_KEY)||'null'); return Boolean(h && h.tab!==TAB_ID && Date.now()-Number(h.at||0)<20000); }catch(e){ return false; } }
+function adoptCurrentSaveForRestore(){ try{ lastWrittenStamp = parseSaveRaw(localStorage.getItem(SAVE_KEY))?.saveStamp || null; }catch(e){} staleTabBlocked=false; otherTabNoticeShown=false; }
+function persistRestoredSave(label){ adoptCurrentSaveForRestore(); allowSaveDayRegression=true; saveState(); allowSaveDayRegression=false; const back=parseSaveRaw(localStorage.getItem(SAVE_KEY)); const ok=back && Number(back.day)===Number(state.day); addLog(ok?`${label}已寫入 Slot ${SAVE_SLOT}（第 ${state.day} 天），重新整理也會保留。`:`⚠️ ${label}寫入失敗，請再試一次或匯出檔案備份。`); return ok; }
 let allowSaveDayRegression = false; // v1164：玩家主動還原/匯入/重開才允許天數倒退落盤
 let pendingRegressionAckMax = 0; // fresh=1 二次確認後，本次開局允許低於此最高天數
 function parseSaveRaw(raw) { try { const v = JSON.parse(raw); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch (e) { return null; } }
@@ -41,7 +48,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1169';
+const APP_VERSION = 'prototype-1170';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -1258,7 +1265,7 @@ function restoreDailySave(day) {
   if (!confirmDayRegression('還原每日備份', Number(entry.day), Math.max(knownMaxSaveDay(), Number(state.day) || 0))) { addLog('已取消還原每日備份。'); render(); return; }
   try {
     state = normalizeState(decodeSave(entry.code));
-    allowSaveDayRegression = true; saveState(); allowSaveDayRegression = false;
+    persistRestoredSave('每日備份');
     closeModal();
     addLog(`已還原第 ${entry.day} 天的每日備份；之後的進度會被覆蓋。`);
     afterChange();
@@ -1328,9 +1335,9 @@ async function cloudDownload() {
     if (!data) throw new Error('no data');
     const cloudParsed = decodeSave(data);
     if (!confirmDayRegression('載入雲端存檔', Number(cloudParsed.day) || 0, Math.max(knownMaxSaveDay(), Number(state.day) || 0))) { addLog('已取消載入雲端存檔，本機進度未受影響。'); render(); return; }
-    state = normalizeState(cloudParsed); allowSaveDayRegression = true;
+    state = normalizeState(cloudParsed);
     localStorage.setItem(('prism-cloud-base' + slotSuffix(SAVE_SLOT)), String(body.updatedAt || Date.now()));
-    saveState(); allowSaveDayRegression = false; addLog('已載入雲端存檔。');
+    persistRestoredSave('雲端存檔');
   } catch (e) { addLog('雲端載入失敗，本機存檔未受影響。'); }
   render();
 }
@@ -1774,9 +1781,8 @@ function confirmImportSave() {
     const saved = decodeSave(text);
     if (!confirmDayRegression('匯入存檔', Number(saved.day) || 0, Math.max(knownMaxSaveDay(), Number(state.day) || 0))) { addLog('已取消匯入，本機進度未受影響。'); render(); return; }
     state = normalizeState(saved);
-    allowSaveDayRegression = true; saveState(); allowSaveDayRegression = false;
+    persistRestoredSave('匯入存檔');
     closeModal();
-    addLog('存檔已匯入。');
     afterChange();
   } catch (e) {
     addLog('存檔碼無效，請確認是否完整複製。');
@@ -1950,7 +1956,7 @@ function rosterHasRoomFor(hero) {
   if (isHomeSupportJob(hero?.job)) return true;
   return combatRosterCount() < rosterCap();
 }
-function rosterCapText() { return `${combatRosterCount()}/${rosterCap()}（上場 ${Math.min(defenders().length, fieldCap())}/${fieldCap()}・家園人手 ${homeSupportCount()}）`; }
+function rosterCapText() { return `戰鬥名冊 ${combatRosterCount()}/${rosterCap()}（上場 ${Math.min(defenders().length, fieldCap())}/${fieldCap()}・家園人手 ${homeSupportCount()}・同伴共 ${state.roster.length} 人）`; }
 // 名冊上限原本同時代表「能收藏幾個人」與「一晚能上場幾個人」。
 // 實測 D148：戰鬥候補 22 人、上場 11 人，兩件事綁在一起 → 抽到的戰鬥同伴全部卡在候補。
 // 拆開：fieldCap() 是上場人數（兵營決定，影響夜戰難度），rosterCap() 是名冊收藏上限。
@@ -4284,8 +4290,8 @@ function worldExpGain(zone, isBoss = false) {
   const base = isEarlyRegularZone(zone) ? 7 : 3;
   const minLevel = Number(zone?.minLevel) || 1;
   // 野外是主要練功來源，卻固定只給 7：等級一高就完全追不上門檻。
-  const scaled = Math.round(expNextThreshold(minLevel) * 0.1);
-  const gain = Math.max(base + Math.floor(minLevel / 5) + (isBoss ? 4 : 0), scaled); // v1168 EXP 隨區域等級成長
+  const scaled = Math.round(expNextThreshold(minLevel) * 0.06); // v1170 升級偏快下調
+  const gain = Math.max(base + Math.floor(minLevel / 8) + (isBoss ? 4 : 0), scaled); // v1168 EXP 隨區域等級成長，v1170 小幅下調
   // 首領戰要花 25 體力、3-4 分鐘，經驗卻只跟野外一樣，玩家沒有理由打王。
   // 首領經驗 x1.6（其餘獎勵不動），讓打王本身也是一條養成路線。
   return isBoss ? Math.round(gain * 1.6) : gain;
@@ -7146,7 +7152,9 @@ function worldTick() {
   }
 }
 
-function tickWorldCooldown() {
+let battleWatchdogSig=''; let battleWatchdogSince=0; let battleWatchdogReloaded=false;
+function battleWatchdog(){ const w=state.world; if(!(w.active&&w.mode==='combat')){battleWatchdogSig='';battleWatchdogReloaded=false;return;} const sig=w.enemies.map(e=>Math.round(e.hp)).join(','); const now=Date.now(); if(sig!==battleWatchdogSig){battleWatchdogSig=sig;battleWatchdogSince=now;return;} if(now-battleWatchdogSince<45000) return; const iframe=document.getElementById('roBattleIframe'); if(!battleWatchdogReloaded){ battleWatchdogReloaded=true; battleWatchdogSince=now; addLog('⚠️ 戰鬥畫面疑似卡住，正在重新載入戰鬥框…'); try{ if(iframe) iframe.src=iframe.src.split('#')[0]; }catch(e){} render(); return; } w.active=false; w.mode='idle'; w.enemies=[]; w.targetEid=null; w.cooldown=2; state.stamina=Math.min(160,(state.stamina||0)+15); battleWatchdogSig=''; battleWatchdogReloaded=false; addLog('⚠️ 戰鬥卡住已安全結束：小隊撤回營地，體力已退還，可重新探索。'); saveState(); render(); }
+function tickWorldCooldown() { battleWatchdog();
   if (state.world.mode === 'idle' && state.world.cooldown > 0) state.world.cooldown -= 1;
   afterChange();
   // v1168 自動練功 ON：冷卻結束、體力足夠、遠征隊還在野外編制就自動續打下一場
@@ -12423,7 +12431,7 @@ document.addEventListener('click', (ev) => {
     openModal('<h2>離開遊戲</h2><p class="muted">瀏覽器原型不能直接關閉分頁；目前已返回家園，你可以直接關閉本頁。</p><div class="unit-actions"><button data-close>確定</button></div>');
     return;
   }
-  if (action === 'save') return afterChange();
+  if (action === 'save') { adoptCurrentSaveForRestore(); saveState(); const back=parseSaveRaw(localStorage.getItem(SAVE_KEY)); addLog(back&&Number(back.day)===Number(state.day)?`💾 已手動存檔（Slot ${SAVE_SLOT}・第 ${state.day} 天）。`:'⚠️ 手動存檔失敗，請匯出檔案備份。'); return afterChange(); }
   if (action === 'update-app') return oneClickUpdate();
   if (action === 'export-save') return exportSave();
   if (action === 'import-save') return openImportSave();
@@ -12604,8 +12612,9 @@ document.addEventListener('click', (ev) => {
     // 再按一次也只是重排、永遠進不了夜晚。比照 auto-defenders-night：關窗並直接入夜。
     const fromNoDefender = document.getElementById('modalBackdrop')?.innerText?.includes('守軍 0 人');
     autoFillDefenders();
-    if (fromNoDefender) { closeModal(); if (defenders().length) return startNight(); }
-    return;
+    closeModal(); // v1170 召回後一律關彈窗，不用再點知道了
+    if (fromNoDefender && defenders().length) return startNight();
+    return afterChange();
   }
   if (action === 'recall-expedition') {
     const away = worldDefenders();
@@ -13230,7 +13239,10 @@ document.querySelectorAll('.tabs button').forEach(btn => btn.addEventListener('c
 }));
 
 let productionTickCounter = 0;
+writeTabHeartbeat();
 setInterval(() => {
+  writeTabHeartbeat();
+  if (staleTabBlocked && !otherTabAlive()) { const raw=localStorage.getItem(SAVE_KEY); const parsed=parseSaveRaw(raw); if (parsed && Number(parsed.day)>0) { state=normalizeState(parsed); lastWrittenStamp=parsed.saveStamp||null; staleTabBlocked=false; otherTabNoticeShown=false; addLog('✅ 另一分頁已關閉，已載入最新存檔並恢復自動儲存。'); render(); } }
   if (++productionTickCounter % 10 === 0) productionTick(); // v1088 生產每10秒一輪，避免資源秒滿、上班秒升級
   defenseRoTick();
   tickWorldCooldown();
