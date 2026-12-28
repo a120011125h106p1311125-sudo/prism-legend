@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="../assets/icons/icon-192.png">
   <link rel="apple-touch-icon" href="../assets/icons/icon-192.png">
-  <link rel="stylesheet" href="home.css?v=1182">
+  <link rel="stylesheet" href="home.css?v=1183">
 <link rel="preload" as="image" fetchpriority="high" href="../assets/title-menu-bg.webp"><link rel="preload" as="image" href="../assets/sprites/traveler-sprite-sheet.webp"></head>
 <body>
   <header class="topbar">
@@ -79,7 +79,7 @@
       </div>
       <div id="units" class="units"></div>
       <div id="defenseBattleFrame" class="ro-battle-frame defense-ro-frame">
-        <iframe id="defenseBattleIframe" src="ro-auto-hunt.html?v=1182" title="RO 2.5D 守城戰鬥框" allow="autoplay; gamepad"></iframe>
+        <iframe id="defenseBattleIframe" src="ro-auto-hunt.html?v=1183" title="RO 2.5D 守城戰鬥框" allow="autoplay; gamepad"></iframe>
       </div>
       <button type="button" class="records-toggle" data-action="toggle-records" data-target="log" data-label="戰鬥紀錄" aria-expanded="false">▸ 戰鬥紀錄｜紀錄（收合中）</button>
       <div id="log" class="log records-collapsed" aria-live="polite"></div>
@@ -127,7 +127,6 @@
         <div id="worldEnemyInfo" class="stat-line">等待派出遠征小隊</div>
         <div id="worldReport" class="stat-line muted">尚未派出遠征小隊。</div>
         <div id="worldLootPanel" class="loot-report" aria-live="polite"></div>
-        <button type="button" id="autoHuntBtn" class="auto-hunt-button" data-action="auto-hunt">⚙ 自動練功：ON</button>
         <button id="worldStart" data-action="world-start">探索野外（15 體力）</button>
         <button id="worldBoss" data-action="world-boss">挑戰區域首領（25 體力）</button>
         <button id="worldRetreat" class="secondary" data-action="world-retreat" title="結束野外巡邏，讓小隊回城；回城後才能入夜">🏃 撤退回城</button>
@@ -149,7 +148,7 @@
         <span>按左下「探索野外」開始巡邏，或「挑戰區域首領」直接開戰</span>
       </div>
       <div id="roBattleFrame" class="ro-battle-frame">
-        <iframe id="roBattleIframe" src="ro-auto-hunt.html?v=1182" title="RO 2.5D 自動掛機戰鬥框" allow="autoplay; gamepad"></iframe>
+        <iframe id="roBattleIframe" src="ro-auto-hunt.html?v=1183" title="RO 2.5D 自動掛機戰鬥框" allow="autoplay; gamepad"></iframe>
       </div>
       <div id="worldLog" class="log" aria-live="polite"></div>
     </section>
@@ -174,7 +173,7 @@
   <!-- v904：主菜單+選角（乾淨 RO 背景＋真 UI，舊燒死 UI 圖保留不刪） -->
   <div id="titleMenu" class="title-menu hidden">
     <div id="gameLogo" class="game-logo">星界傳說</div>
-    <span class="version-badge title-version" data-version-badge>prototype-1182</span>
+    <span class="version-badge title-version" data-version-badge>prototype-1183</span>
     <div class="title-panel">
       <button id="menuStart" data-action="menu-continue">✦ 開始冒險</button>
       <button data-action="menu-new">📖 新的旅程</button>
@@ -183,7 +182,7 @@
   </div>
   <div id="selectScreen" class="select-screen hidden">
     <div class="select-heading">✦ 選擇角色</div>
-    <span class="version-badge select-version" data-version-badge>prototype-1182</span>
+    <span class="version-badge select-version" data-version-badge>prototype-1183</span>
     <div id="selectStatus" class="select-status">
       <div id="selectDetail" class="select-detail"></div>
       <div id="selectSlots" class="select-roster"></div>
@@ -203,14 +202,14 @@
     </div>
   </div>
 
-  <script src="firebase-config.public.js?v=1182"></script>
-  <script src="cloud-save.js?v=1182"></script>
-  <script src="data-monsters.js?v=1182"></script>
-  <script src="data-zones.js?v=1182"></script>
-  <script src="data-jobs.js?v=1182"></script>
-  <script src="data-equip.js?v=1182"></script>
-  <script src="utils-combat.js?v=1182"></script>
-  <script src="ui-home.js?v=1182"></script>
-  <script src="home.js?v=1182"></script>
+  <script src="firebase-config.public.js?v=1183"></script>
+  <script src="cloud-save.js?v=1183"></script>
+  <script src="data-monsters.js?v=1183"></script>
+  <script src="data-zones.js?v=1183"></script>
+  <script src="data-jobs.js?v=1183"></script>
+  <script src="data-equip.js?v=1183"></script>
+  <script src="utils-combat.js?v=1183"></script>
+  <script src="ui-home.js?v=1183"></script>
+  <script src="home.js?v=1183"></script>
 <nav class="bottom-nav"><button data-action="switch-page" data-page="home">家園</button><button data-action="switch-page" data-page="world">大世界</button><button data-action="switch-page" data-page="gacha">召喚</button><button onclick="document.querySelector('.top-actions [data-action=open-bag]')?.click()">背包</button><button onclick="document.querySelector('.top-actions [data-action=system-menu]')?.click()">系統</button></nav></body>
 </html>

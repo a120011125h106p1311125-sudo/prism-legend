@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1182';
+const APP_VERSION = 'prototype-1183';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -78,7 +78,7 @@ function isEarlyRegularZone(zone) {
 }
 const MAX_OUTPOST_LEVEL = 3;
 const GAME_TITLE = '星界傳說';
-let autoHuntEnabled = (() => { try { return localStorage.getItem('prism-auto-hunt' + slotSuffix(SAVE_SLOT)) !== 'off'; } catch (e) { return true; } })(); // v1174 自動練功開關持久化，重整不回 ON
+let autoHuntEnabled = true; // v1183 本來就自動打怪：拿掉自動練功開關，舊存檔 off 忽略、預設自動接戰/續打
 let autoChainArmed = false; // v1168 玩家按探索後才自動續打
 const LEGACY_COMBAT_METHOD = true; // v1088 楊城市拍板先恢復舊戰鬥，能玩再說
 
@@ -8673,7 +8673,7 @@ function slotSummary(slot) {
     const data = raw ? parseSaveRaw(raw) : null;
     if (!data || !Array.isArray(data.roster) || !data.roster.length) return null;
     const hero = data.roster.find(h => h.isPlayer) || data.roster[0];
-    return { slot, day: Number(data.day) || 1, name: hero?.name || '冒險者', level: Number(hero?.level) || 1, roster: data.roster.length };
+    return { slot, day: Number(data.day) || 1, name: hero?.name || '冒險者', level: Number(hero?.level) || 1, roster: data.roster.length, job: hero?.job || 'traveler', advanceStage: Number(hero?.advanceStage) || 0 };
   } catch (e) { return null; }
 }
 function switchSaveSlot(slot, isNew = false) {
@@ -8723,12 +8723,13 @@ function renderSelectStatus() {
 
   const stats = heroStats(hero);
   const equippedWeapon = selectedSaveSlot === SAVE_SLOT ? state.equipment.find(e => e.boundHero === hero.uid && e.slot === 'weapon') : null;
+  // v1183 手札頭像真顯示精靈圖（原本只顯示 hero.icon emoji，轉職後是 ⚔️ 小劍、像破圖空白）
   const jobName = (hero.jobBase?.stages?.length ? stageInfo(hero).currentName : null) || hero.jobBase?.name || hero.job;
   const stageLabel = protagonistStageLabel(hero.advanceStage || 0);
   detail.innerHTML = `
     <div class="select-detail-title">✦ 冒險者手札</div>
     <div class="select-detail-main">
-      <span class="select-detail-icon">${hero.icon && !/[<>/]/.test(String(hero.icon)) ? hero.icon : '✧'}</span>
+      <span class="select-detail-icon"><img src="${heroSpriteSheet(hero) || '../assets/sprites/traveler-sprite-sheet.webp'}" alt="${hero.name}" decoding="async" onerror="this.onerror=null;if(!this.src.endsWith('traveler-sprite-sheet.webp'))this.src='../assets/sprites/traveler-sprite-sheet.webp';else this.style.display='none'"></span>
       <div>
         <strong>${hero.name}</strong>
         <span>${jobName}｜${stageLabel}｜Lv.${hero.level}</span>
@@ -8765,7 +8766,7 @@ function renderSelectStatus() {
     return `<div class="select-slot occupied ${selected ? 'selected' : ''}">
       <button type="button" class="slot-avatar" data-action="select-slot" data-slot="${slot}" aria-label="Slot ${slot}：${sum.name}">
         <span class="rune-circle"></span>
-        <span class="select-sprite"><img src="../assets/sprites/traveler-sprite-sheet.webp" alt="${sum.name}" decoding="async" onerror="this.onerror=null;this.style.display='none';this.parentElement.insertAdjacentHTML('beforeend','<em class=&quot;paper-icon&quot;>✧</em>')"></span>
+        <span class="select-sprite"><img src="${heroSpriteSheet(sum) || '../assets/sprites/traveler-sprite-sheet.webp'}" alt="${sum.name}" decoding="async" onerror="this.onerror=null;if(!this.src.endsWith('traveler-sprite-sheet.webp'))this.src='../assets/sprites/traveler-sprite-sheet.webp';else{this.style.display='none';this.parentElement.insertAdjacentHTML('beforeend','<em class=&quot;paper-icon&quot;>✧</em>')}"></span>
         <span class="slot-slot-label">Slot ${slot}${slot === SAVE_SLOT ? '｜目前' : ''}</span>
         <strong class="slot-name">${sum.name}</strong>
         <span class="slot-meta">Lv.${sum.level}｜第 ${sum.day} 天｜同伴 ${sum.roster} 人</span>
@@ -10757,8 +10758,6 @@ function renderBattle() {
   }).join('') || '<span class="muted">尚未指派遠征角色</span>';
   const skillBar = document.getElementById('worldSkillBar');
   if (skillBar) skillBar.innerHTML = worldSkillBarHtml();
-  const autoHuntBtn = document.getElementById('autoHuntBtn');
-  if (autoHuntBtn) { autoHuntBtn.textContent = `⚙ 自動練功：${autoHuntEnabled ? 'ON' : 'OFF'}`; autoHuntBtn.classList.toggle('active', autoHuntEnabled); autoHuntBtn.style.display = ''; }
   const zoneSelect = document.getElementById('worldZoneSelect');
   if (zoneSelect) {
     zoneSelect.innerHTML = WORLD_ZONES.map(z => {
@@ -12749,12 +12748,7 @@ document.addEventListener('click', (ev) => {
   if (action === 'upgrade-outpost') return upgradeOutpost(btn.dataset.zone);
   if (action === 'inspect-map-node') return openMapNodeModal(btn.dataset.zone, Number(btn.dataset.index));
   if (action === 'world-skill') return castWorldSkill(id);
-  if (action === 'auto-hunt') {
-    autoHuntEnabled = !autoHuntEnabled;
-    try { localStorage.setItem('prism-auto-hunt' + slotSuffix(SAVE_SLOT), autoHuntEnabled ? 'on' : 'off'); } catch (e) {}
-    addLog(autoHuntEnabled ? '自動練功已開啟，隊伍會自動索敵、尋路追擊、撿寶並喝水續航。' : '自動練功已暫停。');
-    return afterChange();
-  }
+  if (action === 'auto-hunt') { return; } // v1183 開關已拿掉，自動打怪預設開
   if (action === 'promote-hero') return promoteHero(id);
   if (action === 'choose-branch') return chooseBranch(btn.dataset.hero, btn.dataset.id);
   if (action === 'bag-filter-equip') {

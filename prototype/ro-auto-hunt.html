@@ -18,7 +18,7 @@
     .slot { position: relative; width: 60px; height: 60px; border: 1px solid rgba(196,205,255,.35); border-radius: 14px; background: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.04)); display: grid; place-items: center; overflow: hidden; }
     .slot .key { position: absolute; left: 6px; top: 4px; font-size: 12px; opacity: .85; }
     .slot .icon { font-size: 25px; }
-    .slot .label { position: absolute; bottom: 4px; font-size: 10px; white-space: nowrap; opacity: .9; }
+    .slot .label { position: absolute; bottom: 4px; font-size: 9px; white-space: nowrap; opacity: .9; } .slot{cursor:default}
     .slot .count { position: absolute; right: 6px; bottom: 4px; font-size: 11px; color: #ffd454; }
     .cooldown { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: rgba(8,5,18,.62); pointer-events: none; }
     #zoneBadge { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); padding: 7px 12px; border-radius: 999px; background: rgba(24,18,42,.55); border: 1px solid rgba(255,255,255,.18); font-size: 12px; white-space: nowrap; }
@@ -41,16 +41,16 @@
   <div id="frame">
     <canvas id="game"></canvas>
     <div id="hud">
-      <div id="zoneBadge">等待遠征資料</div>
-      <div id="stateBadge">待命 Idle</div>
-      <button id="autoButton" type="button">自動掛機：ON</button>
+      <div id="zoneBadge" style="display:none">等待遠征資料</div> <!-- v1183 左上狀態拿掉，空間留給戰鬥 -->
+      <div id="stateBadge" style="display:none">待命 Idle</div>
+      <button id="autoButton" type="button" style="display:none">自動掛機：ON</button> <!-- v1183 本來就自動打怪，拿掉開關 -->
       <button id="speedButton" type="button">⏩ 1x</button>
       <button id="muteButton" type="button" aria-label="切換音效">🔊</button>
       <div id="skillBar">
-        <div class="slot"><span class="key">1</span><span class="icon">🔥</span><span class="label">火箭術</span><span class="cooldown" data-skill="skill1"></span></div>
-        <div class="slot"><span class="key">2</span><span class="icon">❄️</span><span class="label">暴風雪</span><span class="cooldown" data-skill="skill2"></span></div>
-        <div class="slot"><span class="key">3</span><span class="icon">❤️</span><span class="label">紅水</span><span class="count" id="hpPotionCount">3</span></div>
-        <div class="slot"><span class="key">4</span><span class="icon">🔵</span><span class="label">藍水</span><span class="count" id="spPotionCount">2</span></div>
+        <div class="slot" title="主技能自動施放，不用點"><span class="icon">✦</span><span class="label">普攻・自動</span><span class="cooldown" data-skill="skill1"></span></div>
+        <div class="slot" style="display:none"><span class="icon">❄️</span><span class="label">暴風雪</span><span class="cooldown" data-skill="skill2"></span></div>
+        <div class="slot" style="display:none" title="血量低於一半自動喝，不用點"> <!-- v1183 紅水藍水排拿掉，自動喝水不變 --><span class="icon">❤️</span><span class="label">紅水・自動</span><span class="count" id="hpPotionCount">3</span></div>
+        <div class="slot" style="display:none" title="魔力低於三成自動喝，不用點"><span class="icon">🔵</span><span class="label">藍水・自動</span><span class="count" id="spPotionCount">2</span></div>
       </div>
     </div>
     <div id="errorBanner" role="alert"></div>
@@ -1348,8 +1348,8 @@
     if (!slots.length) return;
     const skill = player.skill;
     slots[0].querySelector('.icon').textContent = skill ? (player.icon || '✦') : '✦';
-    slots[0].querySelector('.label').textContent = skill ? skill.name : '普攻';
-    slots[1].style.display = skill ? '' : 'none';
+    slots[0].querySelector('.label').textContent = skill ? `${skill.name}・自動` : '普攻・自動'; // v1183 全自動不用點，標明
+    slots[1].style.display = 'none'; // v1183 假第二技能格（暴風雪從未接線）不再顯示
     const cooldown = Math.max(0, Math.min(1, (player.skillCooldown || 0) / 4));
     slots[0].querySelector('.cooldown').style.height = `${cooldown * 100}%`;
   }
@@ -1515,11 +1515,7 @@
   window.addEventListener('storage', (e) => { if (e.key === 'prism-battle-speed') syncBattleSpeed(); });
   window.addEventListener('focus', syncBattleSpeed);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) syncBattleSpeed(); });
-  autoButton.addEventListener('click', () => {
-    autoHunt = !autoHunt;
-    autoButton.textContent = `自動掛機：${autoHunt ? 'ON' : 'OFF'}`;
-    autoButton.classList.toggle('off', !autoHunt);
-  });
+  // v1183 自動掛機預設開、無開關（楊城市：「不是本來就會自動打怪？」）
   muteButton.addEventListener('click', () => {
     muted = !muted;
     muteButton.textContent = muted ? '🔇' : '🔊';
@@ -2845,22 +2841,28 @@
   function drawDrop(drop) {
     const p = project3DTo2D(drop.x, drop.y || 0, drop.z);
     const s = { x: p.x, y: p.y };
-    drawShadow(drop.x, drop.z, 8 * p.scale);
+    // v1183 楊城市：「地板掉落物用小點 除非掉落裝備或者好的東西」
+    // 普通掉落（金幣/材料/紅藍水）小圖示不擋畫面；裝備/卡片/稀有大圖示＋光暈光柱顯眼。拾取判定不變。
+    const bigDrop = drop.type === 'equipment' || drop.type === 'card' || (drop.rarity === 'rare' && drop.type !== 'coin');
+    drawShadow(drop.x, drop.z, (bigDrop ? 10 : 5) * p.scale);
     const y = s.y - drop.h * 18 * p.scale + (drop.bob || 0);
-    if (drop.rarity === 'rare' || drop.type === 'equipment' || drop.type === 'card') {
-      ctx.fillStyle = 'rgba(255,212,84,.35)'; ctx.fillRect(s.x - 4, y - 28, 8, 28);
+    if (bigDrop) {
+      const glow = ctx.createRadialGradient(s.x, y, 2, s.x, y, 26);
+      glow.addColorStop(0, 'rgba(255,212,84,.55)'); glow.addColorStop(1, 'rgba(255,212,84,0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(s.x, y, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,212,84,.35)'; ctx.fillRect(s.x - 4, y - 30, 8, 30);
     }
     ctx.save(); ctx.translate(s.x, y);
     const dropIcon = dropIconImage(drop.type);
-    if (dropIcon) { const ds = Math.min(32, 30 * p.scale); ctx.drawImage(dropIcon, -ds / 2, -ds / 2, ds, ds); }
-    else if (drop.type === 'coin') { ctx.fillStyle = '#ffd454'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#b88a1e'; ctx.stroke(); }
-    else if (drop.type === 'equipment') { ctx.fillStyle = '#9a6b3f'; ctx.fillRect(-8, -6, 16, 12); ctx.fillStyle = '#ffd454'; ctx.fillRect(-2, -6, 4, 12); }
-    else if (drop.type === 'card') { ctx.fillStyle = '#b594ff'; ctx.fillRect(-6, -9, 12, 18); }
-    else if (drop.type === 'hp') { ctx.fillStyle = '#ff5b6e'; ctx.beginPath(); ctx.roundRect(-7, -5, 14, 10, 4); ctx.fill(); }
-    else if (drop.type === 'sp') { ctx.fillStyle = '#54a8ff'; ctx.beginPath(); ctx.roundRect(-7, -5, 14, 10, 4); ctx.fill(); }
-    else { ctx.fillStyle = '#8fd88f'; ctx.fillRect(-6, -6, 12, 12); }
+    if (dropIcon) { const ds = bigDrop ? Math.min(36, 34 * p.scale) : Math.min(18, 17 * p.scale); ctx.drawImage(dropIcon, -ds / 2, -ds / 2, ds, ds); }
+    else if (drop.type === 'coin') { ctx.fillStyle = '#ffd454'; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#b88a1e'; ctx.stroke(); }
+    else if (drop.type === 'equipment') { ctx.fillStyle = '#9a6b3f'; ctx.fillRect(-9, -7, 18, 14); ctx.fillStyle = '#ffd454'; ctx.fillRect(-2, -7, 4, 14); }
+    else if (drop.type === 'card') { ctx.fillStyle = '#b594ff'; ctx.fillRect(-7, -10, 14, 20); }
+    else if (drop.type === 'hp') { ctx.fillStyle = '#ff5b6e'; ctx.beginPath(); ctx.roundRect(-4.5, -3.5, 9, 7, 3); ctx.fill(); }
+    else if (drop.type === 'sp') { ctx.fillStyle = '#54a8ff'; ctx.beginPath(); ctx.roundRect(-4.5, -3.5, 9, 7, 3); ctx.fill(); }
+    else { ctx.fillStyle = '#8fd88f'; ctx.fillRect(-4, -4, 8, 8); }
     ctx.restore();
-    const showDropLabel = drop.rarity === 'rare' || drop.type === 'equipment' || drop.type === 'card';
+    const showDropLabel = bigDrop;
     if (showDropLabel) {
       const dropLabel = (drop.name || (drop.type === 'equipment' ? '裝備' : '卡片')).slice(0, 8);
       ctx.font = '10px Microsoft JhengHei';

@@ -4724,3 +4724,31 @@ main.hidden{display:none!important}
 }
 /* v1182 子分頁列 sticky 讓開快捷列（兩列同 top:0 會互相遮） */
 @media(max-width:720px){.mobile-subtabs{top:52px}}
+
+/* v1183 選角手札頭像真顯示精靈圖（原本只有 ⚔️ emoji 小劍像破圖） */
+.select-detail-icon{width:56px;height:72px;overflow:hidden;flex:none;padding:0}
+.select-detail-icon img{display:block;width:400%;height:600%;max-width:none;object-fit:fill;transform:translateX(-12%)}
+/* v1183 篩選列捲動不遮卡：篩選列改單排橫捲（原三排高96px，卡片捲到 sticky 下被暫遮），
+   sticky 堆疊對齊實測高度：快捷60＋子分頁60→篩選列 top:120，卡片 scroll-margin 讓開整疊 */
+.pool-filters{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.pool-filters::-webkit-scrollbar{display:none}
+.pool-filters .pf-btn{flex:none}
+@media(max-width:720px){
+ .mobile-subtabs{top:60px}
+ .pool-filters{top:120px}
+ .gacha-pool .gj-pj{scroll-margin-top:176px}
+}
+@media (orientation:landscape) and (max-height:500px){
+ .pool-filters{top:96px}
+ .gacha-pool .gj-pj{scroll-margin-top:148px}
+}
+
+/* v1183 左上角狀態拿掉、空間全留給戰鬥（楊城市：「左上角那個狀態也不用 都留給戰鬥畫面」） */
+@media(max-width:720px){
+ .world-stage:has(#roBattleFrame.ro-active) .world-hud{display:none}
+ #roBattleFrame.ro-battle-frame.ro-active:not(.defense-ro-frame){top:2px}
+}
+@media (orientation:landscape) and (max-height:500px){
+ .world-stage:has(#roBattleFrame.ro-active) .world-hud{display:none}
+ #roBattleFrame.ro-battle-frame.ro-active:not(.defense-ro-frame){top:2px}
+}
