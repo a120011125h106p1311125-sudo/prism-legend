@@ -114,6 +114,7 @@
     'meteor-wastes': { top: '#746e90', grass: '#7d7480', ground: '#56505c', path: '#aaa2ae', tree: '#4a444f', particle: 'star', landmark: 'meteor' },
     'eclipse-sanctum': { top: '#42284c', grass: '#6b4f78', ground: '#463452', path: '#a88ab8', tree: '#3d2e47', particle: 'darkstar', landmark: 'eclipse' },
     'abyss-horizon': { top: '#243d68', grass: '#48648a', ground: '#31465f', path: '#8fb6d8', tree: '#283d55', particle: 'nebula', landmark: 'abyss' },
+    'rift-ferry': { top: '#2a1e52', grass: '#4a3a7a', ground: '#33265e', path: '#b8a8e8', tree: '#241a45', particle: 'nebula', landmark: 'abyss' }, // v1185 第二章第一區
     'home-siege': { top: '#687c92', grass: '#53657a', ground: '#39485b', path: '#8d939a', tree: '#2f3d4d', particle: 'dust', landmark: 'siege' }
   };
   const defaultVisual = { top: '#8fd87a', grass: '#86c96f', ground: '#6fb45f', path: '#c9a46b', tree: '#2f7d46', particle: 'petal', landmark: 'town' };
@@ -125,7 +126,7 @@
   let ambient = [];
   // v886：大世界戰鬥地面改用 RO 美術生圖（assets/maps/battle/），
   // 程序繪製只留作載入中／載入失敗的 fallback。守城 home-siege 用夜晚家園圖 battle-home-siege.webp。
-  const BATTLE_MAP_ZONES = new Set(['home-siege', 'morning-town', 'golden-plains', 'sakura-valley', 'frost-peak', 'mist-marsh', 'bamboo-path', 'emerald-woods', 'undead-cemetery', 'ancient-ruins', 'crystal-cavern', 'floating-isles', 'cloud-highland', 'gearworks-ruins', 'sand-expanse', 'undersea-temple', 'red-canyon', 'thunder-canyon', 'rift-library', 'meteor-wastes', 'eclipse-sanctum', 'abyss-horizon']);
+  const BATTLE_MAP_ZONES = new Set(['home-siege', 'morning-town', 'golden-plains', 'sakura-valley', 'frost-peak', 'mist-marsh', 'bamboo-path', 'emerald-woods', 'undead-cemetery', 'ancient-ruins', 'crystal-cavern', 'floating-isles', 'cloud-highland', 'gearworks-ruins', 'sand-expanse', 'undersea-temple', 'red-canyon', 'thunder-canyon', 'rift-library', 'meteor-wastes', 'eclipse-sanctum', 'abyss-horizon', 'rift-ferry']); // v1185 第二章樣張區戰鬥地圖
   const battleMapImages = new Map();
   function battleMapImage(zoneId) {
     if (!BATTLE_MAP_ZONES.has(zoneId)) return null;
@@ -965,8 +966,9 @@
   function spawnDamageNumber(x, z, text, kind = 'damage', opts = {}) {
     const isLoot = kind === 'loot';
     const lootIndex = isLoot ? damageNumbers.filter(n => n.kind === 'loot').length : 0;
+    const nearCount = isLoot ? 0 : damageNumbers.filter(n => n.kind !== 'loot' && Math.abs(n.x - x) < 1.6 && Math.abs(n.z - z) < 1.6 && n.age < 0.45).length; // v1185 同位置傷害數字錯開不疊字
     damageNumbers.push({
-      x, y: opts.y || 0, z, ox: 0, oy: opts.oy ?? (isLoot ? -30 - lootIndex * 16 : 0),
+      x, y: opts.y || 0, z, ox: isLoot ? 0 : ((nearCount % 3) - 1) * 26, oy: opts.oy ?? (isLoot ? -30 - lootIndex * 16 : -Math.floor(nearCount / 3) * 20),
       vx: opts.vx ?? (isLoot ? 0 : (Math.random() - 0.5) * 46),
       vy: opts.vy ?? (isLoot ? -22 : -(120 + Math.random() * 55)),
       gravity: opts.gravity ?? (isLoot ? 0 : 620), text, kind,
@@ -2807,10 +2809,10 @@
 
   // v1180 名牌錯開：手機上依單位 id 雜湊上下錯開三檔，名牌血條不疊在一起
   function labelStagger(unit) {
-    if (W >= 560) return 0;
+    // v1185 近戰擠名牌重疊併修：桌面也錯開、四檔上下拉開（原桌面不錯開、手機三檔）
     const key = String(unit.uid ?? unit.eid ?? unit.name ?? '');
     let h = 0; for (let i = 0; i < key.length; i += 1) h = (h * 31 + key.charCodeAt(i)) >>> 0;
-    return ((h % 3) - 1) * 11;
+    return ((h % 4) - 1.5) * 13;
   }
   function drawBar(x, y, w, pct, color) {
     ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x, y, w, 6);

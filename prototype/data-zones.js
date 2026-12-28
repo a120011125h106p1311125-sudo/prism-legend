@@ -105,6 +105,54 @@ const WORLD_ZONES = [
     id: 'abyss-horizon', name: '星淵海天', level: 'Lv.55–65', biome: '滅世級首領領域', map: '../assets/maps/battle/battle-abyss-horizon.webp', requiresCleared: 8,
     desc: '深海與星穹交疊的破界海域；天淵玄鯤游過之處，海天會被壓成一整片無垠深淵。',
     nodes: ['星核海岸', '天流鯤鰭遺跡', '無垠流帶深淵', '星墜之海', '海天裂界', '破界之時', '潮汐星門', '寂淵珊瑚環']
+  },
+  {
+    id: 'rift-ferry', name: '裂星渡口', level: 'Lv.95–100', biome: '第二章・裂星彼岸入口', map: '../assets/maps/battle/battle-rift-ferry.webp',
+    chapter: 2, prevZone: null, requiresBossKills: 0, artReady: true, eliteLevel: 105, bossLevelOverride: 110,
+    desc: '星界重綻後裂隙未全關，浮空渡口通往裂星彼岸，星骸船長守著第一道渡口。',
+    nodes: ["裂星渡口入口", "裂星渡口傳送石", "裂星渡口休息點", "裂星渡口採集點", "裂星渡口隱藏寶箱", "裂星渡口首領區入口", "裂星渡口星紋石碑", "裂星渡口裂隙觀測點", "裂星渡口補給營地", "裂星渡口古戰場", "裂星渡口星屑礦脈", "裂星渡口守望塔", "裂星渡口秘境小徑", "裂星渡口祭壇", "裂星渡口渡口碼頭", "裂星渡口終點星門"]
+  },
+  {
+    id: 'starshard-wastes', name: '星屑荒原', level: 'Lv.100–105', biome: '第二章・碎星荒漠', map: '../assets/maps/battle/battle-starshard-wastes.webp',
+    chapter: 2, prevZone: "rift-ferry", requiresBossKills: 12, artReady: false, eliteLevel: 110, bossLevelOverride: 115,
+    desc: '碎星墜落堆成的荒原，星屑暴君在晶砂風暴中巡行。',
+    nodes: ["星屑荒原入口", "星屑荒原傳送石", "星屑荒原休息點", "星屑荒原採集點", "星屑荒原隱藏寶箱", "星屑荒原首領區入口", "星屑荒原星紋石碑", "星屑荒原裂隙觀測點", "星屑荒原補給營地", "星屑荒原古戰場", "星屑荒原星屑礦脈", "星屑荒原守望塔", "星屑荒原秘境小徑", "星屑荒原祭壇", "星屑荒原渡口碼頭", "星屑荒原終點星門"]
+  },
+  {
+    id: 'counterflow-river', name: '逆流星河', level: 'Lv.105–110', biome: '第二章・逆流星河', map: '../assets/maps/battle/battle-counterflow-river.webp',
+    chapter: 2, prevZone: "starshard-wastes", requiresBossKills: 14, artReady: false, eliteLevel: 115, bossLevelOverride: 120,
+    desc: '星河逆流而上，溯源星龍守著河源的星核。',
+    nodes: ["逆流星河入口", "逆流星河傳送石", "逆流星河休息點", "逆流星河採集點", "逆流星河隱藏寶箱", "逆流星河首領區入口", "逆流星河星紋石碑", "逆流星河裂隙觀測點", "逆流星河補給營地", "逆流星河古戰場", "逆流星河星屑礦脈", "逆流星河守望塔", "逆流星河秘境小徑", "逆流星河祭壇", "逆流星河渡口碼頭", "逆流星河終點星門"]
+  },
+  {
+    id: 'beyond-flower', name: '彼岸花庭', level: 'Lv.110–115', biome: '第二章・彼岸花庭', map: '../assets/maps/battle/battle-beyond-flower.webp',
+    chapter: 2, prevZone: "counterflow-river", requiresBossKills: 16, artReady: false, eliteLevel: 120, bossLevelOverride: 125,
+    desc: '彼岸花開滿忘川兩岸，花后以夢境留住渡河的靈魂。',
+    nodes: ["彼岸花庭入口", "彼岸花庭傳送石", "彼岸花庭休息點", "彼岸花庭採集點", "彼岸花庭隱藏寶箱", "彼岸花庭首領區入口", "彼岸花庭星紋石碑", "彼岸花庭裂隙觀測點", "彼岸花庭補給營地", "彼岸花庭古戰場", "彼岸花庭星屑礦脈", "彼岸花庭守望塔", "彼岸花庭秘境小徑", "彼岸花庭祭壇", "彼岸花庭渡口碼頭", "彼岸花庭終點星門"]
+  },
+  {
+    id: 'star-devour-abyss', name: '噬星深淵', level: 'Lv.115–120', biome: '第二章・噬星深淵', map: '../assets/maps/battle/battle-star-devour-abyss.webp',
+    chapter: 2, prevZone: "beyond-flower", requiresBossKills: 18, artReady: false, eliteLevel: 125, bossLevelOverride: 130,
+    desc: '無光深淵吞噬墜星，噬星者在黑暗中等待下一顆星。',
+    nodes: ["噬星深淵入口", "噬星深淵傳送石", "噬星深淵休息點", "噬星深淵採集點", "噬星深淵隱藏寶箱", "噬星深淵首領區入口", "噬星深淵星紋石碑", "噬星深淵裂隙觀測點", "噬星深淵補給營地", "噬星深淵古戰場", "噬星深淵星屑礦脈", "噬星深淵守望塔", "噬星深淵秘境小徑", "噬星深淵祭壇", "噬星深淵渡口碼頭", "噬星深淵終點星門"]
+  },
+  {
+    id: 'end-corridor', name: '終焉迴廊', level: 'Lv.120–130', biome: '第二章・終焉迴廊', map: '../assets/maps/battle/battle-end-corridor.webp',
+    chapter: 2, prevZone: "star-devour-abyss", requiresBossKills: 20, artReady: false, eliteLevel: 135, bossLevelOverride: 140,
+    desc: '時間在此停滯，鏡像與命運守著通往王座的長廊。',
+    nodes: ["終焉迴廊入口", "終焉迴廊傳送石", "終焉迴廊休息點", "終焉迴廊採集點", "終焉迴廊隱藏寶箱", "終焉迴廊首領區入口", "終焉迴廊星紋石碑", "終焉迴廊裂隙觀測點", "終焉迴廊補給營地", "終焉迴廊古戰場", "終焉迴廊星屑礦脈", "終焉迴廊守望塔", "終焉迴廊秘境小徑", "終焉迴廊祭壇", "終焉迴廊渡口碼頭", "終焉迴廊終點星門"]
+  },
+  {
+    id: 'rift-throne', name: '裂星王座', level: 'Lv.130–140', biome: '第二章・裂星王座', map: '../assets/maps/battle/battle-rift-throne.webp',
+    chapter: 2, prevZone: "end-corridor", requiresBossKills: 22, artReady: false, eliteLevel: 135, bossLevelOverride: 140, chapterFinal: true,
+    desc: '裂星之王坐在破碎星核鑄成的王座上，等待挑戰者。',
+    nodes: ["裂星王座入口", "裂星王座傳送石", "裂星王座休息點", "裂星王座採集點", "裂星王座隱藏寶箱", "裂星王座首領區入口", "裂星王座星紋石碑", "裂星王座裂隙觀測點", "裂星王座補給營地", "裂星王座古戰場", "裂星王座星屑礦脈", "裂星王座守望塔", "裂星王座秘境小徑", "裂星王座祭壇", "裂星王座渡口碼頭", "裂星王座終點星門"]
+  },
+  {
+    id: 'beyond-end', name: '彼岸終焉', level: 'Lv.135–145', biome: '第二章・彼岸終焉', map: '../assets/maps/battle/battle-beyond-end.webp',
+    chapter: 2, prevZone: "rift-throne", requiresBossKills: 24, artReady: false, eliteLevel: 140, bossLevelOverride: 145, chapterFinal: true,
+    desc: '彼岸的盡頭，終焉女帝守著星界最後的裂縫。',
+    nodes: ["彼岸終焉入口", "彼岸終焉傳送石", "彼岸終焉休息點", "彼岸終焉採集點", "彼岸終焉隱藏寶箱", "彼岸終焉首領區入口", "彼岸終焉星紋石碑", "彼岸終焉裂隙觀測點", "彼岸終焉補給營地", "彼岸終焉古戰場", "彼岸終焉星屑礦脈", "彼岸終焉守望塔", "彼岸終焉秘境小徑", "彼岸終焉祭壇", "彼岸終焉渡口碼頭", "彼岸終焉終點星門"]
   }
 ];
 
@@ -129,7 +177,15 @@ const ZONE_ENCOUNTERS = {
   'rift-library': { races: ['惡魔', '巨人', '飛禽', '人形'], loot: { dust: 5, essence: 2, shard: 2, coin: 9 }, boss: { profile: 'spacetime-tome' }, elite: 'forbidden-librarian' },
   'meteor-wastes': { races: ['巨人', '蟲族', '獸型', '不死'], loot: { dust: 4, ore: 2, stone: 4, coin: 7, essence: 1 }, boss: { profile: 'meteor-titan' }, elite: 'meteor-scorpion' },
   'eclipse-sanctum': { races: ['飛禽', '不死'], loot: { dust: 5, essence: 2, ore: 2, coin: 10 }, boss: { profile: 'sun-phoenix' }, elite: 'eclipse-rite-warden' },
-  'abyss-horizon': { races: ['鯨族', '獸型', '龍族', '軟體'], loot: { dust: 5, essence: 2, ore: 2, coin: 10 }, boss: { profile: 'sky-whale' }, elite: 'abyss-leviathan' }
+  'abyss-horizon': { races: ['鯨族', '獸型', '龍族', '軟體'], loot: { dust: 5, essence: 2, ore: 2, coin: 10 }, boss: { profile: 'sky-whale' }, elite: 'abyss-leviathan' },
+  'rift-ferry': { races: ["不死", "巨人", "蟲族", "軟體", "獸型"], loot: { dust: 6, essence: 2, ore: 2, coin: 14 }, boss: { profile: 'rift-ferry-lord' }, elite: 'anchor-golem-warden' },
+  'starshard-wastes': { races: ["巨人", "蟲族", "獸型", "飛禽", "蛇族"], loot: { stone: 6, dust: 5, ore: 2, coin: 15 }, boss: { profile: 'starshard-tyrant' }, elite: 'shard-scorpion-king' },
+  'counterflow-river': { races: ["龍族", "軟體", "獸型", "人形"], loot: { food: 6, dust: 5, essence: 2, coin: 16 }, boss: { profile: 'counterflow-dragon' }, elite: 'nebula-eel-elder' },
+  'beyond-flower': { races: ["人形", "蟲族", "不死", "獸型", "巨人"], loot: { dust: 7, essence: 2, shard: 2, coin: 17 }, boss: { profile: 'beyond-flower-queen' }, elite: 'flower-maiden-elder' },
+  'star-devour-abyss': { races: ["惡魔", "獸型", "軟體", "蟲族"], loot: { dust: 7, essence: 3, ore: 3, coin: 18 }, boss: { profile: 'star-devourer' }, elite: 'eclipse-shark-alpha' },
+  'end-corridor': { races: ["不死", "人形", "巨人", "飛禽"], loot: { dust: 8, essence: 3, shard: 3, coin: 20 }, boss: { profile: 'end-corridor-warden' }, elite: 'mirror-knight-captain' },
+  'rift-throne': { races: ["人形", "蟲族", "巨人", "惡魔"], loot: { dust: 9, essence: 4, ore: 3, coin: 24 }, boss: { profile: 'rift-star-king' }, elite: 'throne-guard-captain' },
+  'beyond-end': { races: ["惡魔", "不死", "蟲族", "軟體", "龍族"], loot: { dust: 10, essence: 4, shard: 4, coin: 28 }, boss: { profile: 'beyond-end-empress' }, elite: 'beyond-reaper-elder' }
 };
 
 const ZONE_NORMAL_POOL = {
@@ -153,5 +209,13 @@ const ZONE_NORMAL_POOL = {
   'rift-library': ['page-sprite', 'clock-guardian', 'ink-slime', 'starchart-owl'],
   'meteor-wastes': ['meteor-golem', 'star-jackal', 'void-moth', 'star-wisp'],
   'eclipse-sanctum': ['corona-ravager', 'eclipse-revenant', 'eclipse-owl', 'shadow-wisp'],
-  'abyss-horizon': ['abyss-rorqual', 'abyss-seal', 'abyss-eel', 'pearl-jelly']
+  'abyss-horizon': ['abyss-rorqual', 'abyss-seal', 'abyss-eel', 'pearl-jelly'],
+  'rift-ferry': ["rift-ferryman", "starshard-crab", "void-jelly", "comet-fox", "rift-moth", "anchor-golem"],
+  'starshard-wastes': ["shard-scorpion", "dust-jackal", "crystal-vulture", "meteor-turtle", "glass-snake", "ruin-sentinel"],
+  'counterflow-river': ["star-koi", "tide-spirit", "moon-hippo", "nebula-eel", "lotus-fairy", "river-dragon-pup"],
+  'beyond-flower': ["beyond-butterfly", "soul-lantern", "flower-maiden", "grave-fox", "petal-golem", "dream-bee"],
+  'star-devour-abyss': ["void-angler", "star-leech", "abyss-crab", "dark-jelly", "maw-worm", "eclipse-shark"],
+  'end-corridor': ["clock-wraith", "mirror-knight", "void-priest", "star-reaper", "chain-golem", "fate-owl"],
+  'rift-throne': ["throne-guard", "star-herald", "crown-moth", "void-lancer", "throne-golem", "eclipse-herald"],
+  'beyond-end': ["end-butterfly", "final-lantern", "beyond-reaper", "star-embryo", "void-queen-guard", "last-dragon"]
 };

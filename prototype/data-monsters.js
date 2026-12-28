@@ -95,7 +95,55 @@ const MONSTERS = [
   { id: 'abyss-seal', name: '深淵海豹', icon: '🦭', race: '獸型', weakness: ['lightning', 'holy'], hp: 59, atk: 15, power: 18, dodge: 8, crit: 8, critDmg: 155, hit: 100, minWave: 1, worldOnly: true, spriteUrl: '../assets/sprites/abyss-seal-sprite-sheet.webp' },
   { id: 'boss', name: '攻城巨人', icon: '👿', race: '巨人', weakness: ['holy', 'fire'], hp: 170, atk: 20, power: 28, dodge: 8, crit: 12, critDmg: 160, hit: 100, minWave: 5, spriteUrl: '../assets/sprites/boss-sprite-sheet.webp' },
   { id: 'siege-rhino', name: '鐵背攻城巨犀', icon: '🦏', race: '巨人', weakness: ['holy', 'pierce'], hp: 190, atk: 18, power: 30, dodge: 4, crit: 8, critDmg: 160, hit: 100, minWave: 5, siegeBoss: true, spriteUrl: '../assets/sprites/siege-rhino-sprite-sheet.webp' },
-  { id: 'siege-octopus', name: '霧港吞城巨章', icon: '🐙', race: '惡魔', weakness: ['lightning', 'holy'], hp: 175, atk: 21, power: 30, dodge: 10, crit: 10, critDmg: 165, hit: 100, minWave: 5, siegeBoss: true, spriteUrl: '../assets/sprites/siege-octopus-sprite-sheet.webp' }
+  { id: 'siege-octopus', name: '霧港吞城巨章', icon: '🐙', race: '惡魔', weakness: ['lightning', 'holy'], hp: 175, atk: 21, power: 30, dodge: 10, crit: 10, critDmg: 165, hit: 100, minWave: 5, siegeBoss: true, spriteUrl: '../assets/sprites/siege-octopus-sprite-sheet.webp' },
+  { id: 'rift-ferryman', name: '裂星擺渡靈', icon: '🏮', race: '不死', weakness: ["holy", "fire"], hp: 52, atk: 12, power: 17, dodge: 5, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true, spriteUrl: '../assets/sprites/rift-ferryman-sprite-sheet.webp' },
+  { id: 'starshard-crab', name: '星屑寄居蟹', icon: '🦀', race: '蟲族', weakness: ["pierce", "lightning"], hp: 55, atk: 12, power: 18, dodge: 6, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true, spriteUrl: '../assets/sprites/starshard-crab-sprite-sheet.webp' },
+  { id: 'void-jelly', name: '虛空水母', icon: '🪼', race: '軟體', weakness: ["lightning", "fire"], hp: 58, atk: 13, power: 19, dodge: 7, crit: 9, critDmg: 160, hit: 102, minWave: 1, worldOnly: true, spriteUrl: '../assets/sprites/void-jelly-sprite-sheet.webp' },
+  { id: 'comet-fox', name: '彗尾小狐', icon: '🦊', race: '獸型', weakness: ["water", "ice"], hp: 61, atk: 13, power: 20, dodge: 8, crit: 10, critDmg: 160, hit: 102, minWave: 1, worldOnly: true, spriteUrl: '../assets/sprites/comet-fox-sprite-sheet.webp' },
+  { id: 'rift-moth', name: '裂隙星蛾', icon: '🦋', race: '蟲族', weakness: ["fire", "wind"], hp: 64, atk: 14, power: 21, dodge: 9, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true, spriteUrl: '../assets/sprites/rift-moth-sprite-sheet.webp' },
+  { id: 'anchor-golem', name: '星錨魔像', icon: '⚓', race: '巨人', weakness: ["lightning", "pierce"], hp: 67, atk: 14, power: 22, dodge: 5, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true, spriteUrl: '../assets/sprites/anchor-golem-sprite-sheet.webp' },
+  { id: 'shard-scorpion', name: '星屑毒蠍', icon: '🦂', race: '蟲族', weakness: ["ice", "water"], hp: 59, atk: 14, power: 19, dodge: 5, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'dust-jackal', name: '塵星胡狼', icon: '🐺', race: '獸型', weakness: ["fire", "holy"], hp: 62, atk: 14, power: 20, dodge: 6, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'crystal-vulture', name: '晶羽禿鷲', icon: '🦅', race: '飛禽', weakness: ["ice", "pierce"], hp: 65, atk: 14, power: 21, dodge: 7, crit: 9, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'meteor-turtle', name: '隕星龜', icon: '🐢', race: '獸型', weakness: ["water", "lightning"], hp: 68, atk: 15, power: 22, dodge: 8, crit: 10, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'glass-snake', name: '琉璃沙蛇', icon: '🐍', race: '蛇族', weakness: ["ice", "wind"], hp: 71, atk: 15, power: 23, dodge: 9, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'ruin-sentinel', name: '星骸哨兵', icon: '🗿', race: '巨人', weakness: ["holy", "pierce"], hp: 74, atk: 16, power: 24, dodge: 5, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'star-koi', name: '星河錦鯉', icon: '🐟', race: '龍族', weakness: ["lightning", "pierce"], hp: 66, atk: 15, power: 21, dodge: 5, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'tide-spirit', name: '逆流潮靈', icon: '🌊', race: '軟體', weakness: ["fire", "lightning"], hp: 69, atk: 16, power: 22, dodge: 6, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'moon-hippo', name: '月灣河馬', icon: '🦛', race: '獸型', weakness: ["poison", "pierce"], hp: 72, atk: 16, power: 23, dodge: 7, crit: 9, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'nebula-eel', name: '星雲鰻', icon: '🐍', race: '龍族', weakness: ["ice", "pierce"], hp: 75, atk: 16, power: 24, dodge: 8, crit: 10, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'lotus-fairy', name: '星蓮精', icon: '🪷', race: '人形', weakness: ["fire", "dark"], hp: 78, atk: 17, power: 25, dodge: 9, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'river-dragon-pup', name: '星河幼龍', icon: '🐉', race: '龍族', weakness: ["ice", "holy"], hp: 81, atk: 17, power: 26, dodge: 5, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'beyond-butterfly', name: '彼岸蝶', icon: '🦋', race: '蟲族', weakness: ["fire", "wind"], hp: 73, atk: 17, power: 23, dodge: 5, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'soul-lantern', name: '引魂燈靈', icon: '🏮', race: '不死', weakness: ["holy", "water"], hp: 76, atk: 17, power: 24, dodge: 6, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'flower-maiden', name: '彼岸花娘', icon: '🌸', race: '人形', weakness: ["fire", "ice"], hp: 79, atk: 18, power: 25, dodge: 7, crit: 9, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'grave-fox', name: '守墓狐', icon: '🦊', race: '獸型', weakness: ["holy", "lightning"], hp: 82, atk: 18, power: 26, dodge: 8, crit: 10, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'petal-golem', name: '花瓣魔像', icon: '🌺', race: '巨人', weakness: ["fire", "pierce"], hp: 85, atk: 18, power: 27, dodge: 9, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'dream-bee', name: '夢境蜂', icon: '🐝', race: '蟲族', weakness: ["wind", "fire"], hp: 88, atk: 19, power: 28, dodge: 5, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'void-angler', name: '虛空鮟鱇', icon: '🐡', race: '獸型', weakness: ["lightning", "holy"], hp: 80, atk: 18, power: 25, dodge: 5, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'star-leech', name: '噬星水蛭', icon: '🪱', race: '軟體', weakness: ["fire", "poison"], hp: 83, atk: 19, power: 26, dodge: 6, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'abyss-crab', name: '深淵巨蟹', icon: '🦀', race: '蟲族', weakness: ["pierce", "lightning"], hp: 86, atk: 19, power: 27, dodge: 7, crit: 9, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'dark-jelly', name: '暗星水母', icon: '🪼', race: '軟體', weakness: ["holy", "fire"], hp: 89, atk: 20, power: 28, dodge: 8, crit: 10, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'maw-worm', name: '巨口星蟲', icon: '🐛', race: '蟲族', weakness: ["ice", "pierce"], hp: 92, atk: 20, power: 29, dodge: 9, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'eclipse-shark', name: '蝕星鯊', icon: '🦈', race: '獸型', weakness: ["lightning", "holy"], hp: 95, atk: 20, power: 30, dodge: 5, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'clock-wraith', name: '終焉時靈', icon: '🕰️', race: '不死', weakness: ["holy", "lightning"], hp: 87, atk: 20, power: 27, dodge: 5, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'mirror-knight', name: '鏡像騎士', icon: '🪞', race: '人形', weakness: ["dark", "pierce"], hp: 90, atk: 20, power: 28, dodge: 6, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'void-priest', name: '虛空祭司', icon: '🔮', race: '人形', weakness: ["holy", "physical"], hp: 93, atk: 21, power: 29, dodge: 7, crit: 9, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'star-reaper', name: '星鐮死神', icon: '💀', race: '不死', weakness: ["holy", "fire"], hp: 96, atk: 21, power: 30, dodge: 8, crit: 10, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'chain-golem', name: '鎖鏈魔像', icon: '⛓️', race: '巨人', weakness: ["lightning", "water"], hp: 99, atk: 22, power: 31, dodge: 9, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'fate-owl', name: '命運梟', icon: '🦉', race: '飛禽', weakness: ["dark", "pierce"], hp: 102, atk: 22, power: 32, dodge: 5, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'throne-guard', name: '王座近衛', icon: '🛡️', race: '人形', weakness: ["dark", "pierce"], hp: 94, atk: 22, power: 29, dodge: 5, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'star-herald', name: '裂星傳令', icon: '📯', race: '人形', weakness: ["physical", "wind"], hp: 97, atk: 22, power: 30, dodge: 6, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'crown-moth', name: '王冠星蛾', icon: '🦋', race: '蟲族', weakness: ["fire", "ice"], hp: 100, atk: 22, power: 31, dodge: 7, crit: 9, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'void-lancer', name: '虛空槍騎', icon: '🐎', race: '人形', weakness: ["holy", "lightning"], hp: 103, atk: 23, power: 32, dodge: 8, crit: 10, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'throne-golem', name: '王座魔像', icon: '🗿', race: '巨人', weakness: ["lightning", "pierce"], hp: 106, atk: 23, power: 33, dodge: 9, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'eclipse-herald', name: '蝕日傳令', icon: '🌑', race: '惡魔', weakness: ["holy", "water"], hp: 109, atk: 24, power: 34, dodge: 5, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'end-butterfly', name: '終焉蝶', icon: '🦋', race: '蟲族', weakness: ["fire", "holy"], hp: 101, atk: 23, power: 31, dodge: 5, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'final-lantern', name: '終焉燈靈', icon: '🏮', race: '不死', weakness: ["holy", "water"], hp: 104, atk: 24, power: 32, dodge: 6, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'beyond-reaper', name: '彼岸死神', icon: '💀', race: '不死', weakness: ["holy", "fire"], hp: 107, atk: 24, power: 33, dodge: 7, crit: 9, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'star-embryo', name: '星核胚胎', icon: '🌟', race: '軟體', weakness: ["dark", "ice"], hp: 110, atk: 24, power: 34, dodge: 8, crit: 10, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'void-queen-guard', name: '虛空女王近衛', icon: '👑', race: '惡魔', weakness: ["holy", "pierce"], hp: 113, atk: 25, power: 35, dodge: 9, crit: 7, critDmg: 160, hit: 102, minWave: 1, worldOnly: true },
+  { id: 'last-dragon', name: '末代星龍', icon: '🐉', race: '龍族', weakness: ["ice", "dark"], hp: 116, atk: 25, power: 36, dodge: 5, crit: 8, critDmg: 160, hit: 102, minWave: 1, worldOnly: true }
 ];
 
 const BOSS_PROFILES = {
@@ -402,6 +450,105 @@ const BOSS_PROFILES = {
     nativeLeft: true,
     home: { hp: 265, atk: 22, power: 37, dodge: 8, crit: 12, critDmg: 175 },
     world: { hp: 540, atk: 21, power: 66, dodge: 8, crit: 12, critDmg: 175 }
+  },
+  'anchor-golem-warden': {
+    tier: 'elite', name: '星錨魔像・守渡', icon: '◆', race: '巨人', weakness: ['holy', 'pierce'],
+    trait: '第二章菁英小王（Lv.105），比一般怪更硬，掉落裝備。',
+    spriteSheet: '../assets/sprites/anchor-golem-sprite-sheet.webp',
+    home: { hp: 168, atk: 15, power: 36, dodge: 6, crit: 9, critDmg: 160 },
+    world: { hp: 240, atk: 15, power: 42, dodge: 6, crit: 10, critDmg: 160 }
+  },
+  'rift-ferry-lord': {
+    tier: 'boss', name: '裂星渡主・星骸船長', icon: '👑', race: '不死', weakness: ['holy', 'fire'],
+    trait: '第二章區域首領（Lv.110），同級隊伍需配裝與星紋覺醒才穩。',
+    spriteSheet: '../assets/sprites/rift-ferry-lord-sprite-sheet.webp',
+    reference: '../assets/enemies/bosses/rift-ferry-lord.webp',
+    home: { hp: 264, atk: 20, power: 46, dodge: 7, crit: 11, critDmg: 170 },
+    world: { hp: 480, atk: 16, power: 60, dodge: 7, crit: 12, critDmg: 170 }
+  },
+  'shard-scorpion-king': {
+    tier: 'elite', name: '星屑蠍王', icon: '◆', race: '蟲族', weakness: ['holy', 'pierce'],
+    trait: '第二章菁英小王（Lv.110），比一般怪更硬，掉落裝備。',
+    home: { hp: 199, atk: 16, power: 41, dodge: 6, crit: 9, critDmg: 160 },
+    world: { hp: 285, atk: 16, power: 47, dodge: 6, crit: 10, critDmg: 160 }
+  },
+  'starshard-tyrant': {
+    tier: 'boss', name: '星屑暴君・碎星者', icon: '👑', race: '巨人', weakness: ['holy', 'fire'],
+    trait: '第二章區域首領（Lv.115），同級隊伍需配裝與星紋覺醒才穩。',
+    home: { hp: 302, atk: 21, power: 52, dodge: 7, crit: 11, critDmg: 170 },
+    world: { hp: 550, atk: 17, power: 66, dodge: 7, crit: 12, critDmg: 170 }
+  },
+  'nebula-eel-elder': {
+    tier: 'elite', name: '星雲鰻長老', icon: '◆', race: '龍族', weakness: ['holy', 'pierce'],
+    trait: '第二章菁英小王（Lv.115），比一般怪更硬，掉落裝備。',
+    home: { hp: 230, atk: 17, power: 46, dodge: 6, crit: 9, critDmg: 160 },
+    world: { hp: 330, atk: 17, power: 52, dodge: 6, crit: 10, critDmg: 160 }
+  },
+  'counterflow-dragon': {
+    tier: 'boss', name: '逆流星龍・溯源', icon: '👑', race: '龍族', weakness: ['holy', 'fire'],
+    trait: '第二章區域首領（Lv.120），同級隊伍需配裝與星紋覺醒才穩。',
+    home: { hp: 341, atk: 22, power: 58, dodge: 7, crit: 11, critDmg: 170 },
+    world: { hp: 620, atk: 18, power: 72, dodge: 7, crit: 12, critDmg: 170 }
+  },
+  'flower-maiden-elder': {
+    tier: 'elite', name: '彼岸花娘・大姊', icon: '◆', race: '人形', weakness: ['holy', 'pierce'],
+    trait: '第二章菁英小王（Lv.120），比一般怪更硬，掉落裝備。',
+    home: { hp: 262, atk: 18, power: 51, dodge: 6, crit: 9, critDmg: 160 },
+    world: { hp: 375, atk: 18, power: 57, dodge: 6, crit: 10, critDmg: 160 }
+  },
+  'beyond-flower-queen': {
+    tier: 'boss', name: '彼岸花后・忘川', icon: '👑', race: '人形', weakness: ['holy', 'fire'],
+    trait: '第二章區域首領（Lv.125），同級隊伍需配裝與星紋覺醒才穩。',
+    home: { hp: 379, atk: 23, power: 64, dodge: 7, crit: 11, critDmg: 170 },
+    world: { hp: 690, atk: 19, power: 78, dodge: 7, crit: 12, critDmg: 170 }
+  },
+  'eclipse-shark-alpha': {
+    tier: 'elite', name: '蝕星鯊王', icon: '◆', race: '獸型', weakness: ['holy', 'pierce'],
+    trait: '第二章菁英小王（Lv.125），比一般怪更硬，掉落裝備。',
+    home: { hp: 294, atk: 19, power: 56, dodge: 6, crit: 9, critDmg: 160 },
+    world: { hp: 420, atk: 19, power: 62, dodge: 6, crit: 10, critDmg: 160 }
+  },
+  'star-devourer': {
+    tier: 'boss', name: '噬星者・無光', icon: '👑', race: '惡魔', weakness: ['holy', 'fire'],
+    trait: '第二章區域首領（Lv.130），同級隊伍需配裝與星紋覺醒才穩。',
+    home: { hp: 418, atk: 24, power: 70, dodge: 7, crit: 11, critDmg: 170 },
+    world: { hp: 760, atk: 20, power: 84, dodge: 7, crit: 12, critDmg: 170 }
+  },
+  'mirror-knight-captain': {
+    tier: 'elite', name: '鏡像騎士團長', icon: '◆', race: '人形', weakness: ['holy', 'pierce'],
+    trait: '第二章菁英小王（Lv.135），比一般怪更硬，掉落裝備。',
+    home: { hp: 325, atk: 20, power: 61, dodge: 6, crit: 9, critDmg: 160 },
+    world: { hp: 465, atk: 20, power: 67, dodge: 6, crit: 10, critDmg: 160 }
+  },
+  'end-corridor-warden': {
+    tier: 'boss', name: '終焉迴廊守門者', icon: '👑', race: '不死', weakness: ['holy', 'fire'],
+    trait: '第二章區域首領（Lv.140），同級隊伍需配裝與星紋覺醒才穩。',
+    home: { hp: 456, atk: 25, power: 76, dodge: 7, crit: 11, critDmg: 170 },
+    world: { hp: 830, atk: 21, power: 90, dodge: 7, crit: 12, critDmg: 170 }
+  },
+  'throne-guard-captain': {
+    tier: 'elite', name: '王座近衛長', icon: '◆', race: '人形', weakness: ['holy', 'pierce'],
+    trait: '第二章菁英小王（Lv.135），比一般怪更硬，掉落裝備。',
+    home: { hp: 357, atk: 21, power: 66, dodge: 6, crit: 9, critDmg: 160 },
+    world: { hp: 510, atk: 21, power: 72, dodge: 6, crit: 10, critDmg: 160 }
+  },
+  'rift-star-king': {
+    tier: 'boss', name: '裂星之王・王座', icon: '👑', race: '人形', weakness: ['holy', 'fire'],
+    trait: '第二章終焉首領（Lv.140），同級隊伍需配裝與星紋覺醒才穩。',
+    home: { hp: 385, atk: 17, power: 82, dodge: 7, crit: 11, critDmg: 170 },
+    world: { hp: 700, atk: 13, power: 96, dodge: 7, crit: 12, critDmg: 170 }
+  },
+  'beyond-reaper-elder': {
+    tier: 'elite', name: '彼岸死神・長老', icon: '◆', race: '不死', weakness: ['holy', 'pierce'],
+    trait: '第二章菁英小王（Lv.140），比一般怪更硬，掉落裝備。',
+    home: { hp: 388, atk: 22, power: 71, dodge: 6, crit: 9, critDmg: 160 },
+    world: { hp: 555, atk: 22, power: 77, dodge: 6, crit: 10, critDmg: 160 }
+  },
+  'beyond-end-empress': {
+    tier: 'boss', name: '彼岸終焉女帝', icon: '👑', race: '惡魔', weakness: ['holy', 'fire'],
+    trait: '第二章終焉首領（Lv.145），同級隊伍需配裝與星紋覺醒才穩。',
+    home: { hp: 429, atk: 18, power: 88, dodge: 7, crit: 11, critDmg: 170 },
+    world: { hp: 780, atk: 14, power: 102, dodge: 7, crit: 12, critDmg: 170 }
   }
 };
 

@@ -36,12 +36,19 @@ const EQUIPMENT_POOL = [
   { id: 'harvest-hat', name: '豐饒草帽', slot: 'headgear', quality: 'common', set: 'harvest', craftOnly: true, baseStats: { atk: 0, def: 1, hp: 8, production: { food: 2 } }, slots: 0 },
   { id: 'harvest-shawl', name: '豐饒披巾', slot: 'garment', quality: 'common', set: 'harvest', craftOnly: true, baseStats: { atk: 0, def: 1, hp: 8, production: { wood: 2, leather: 1 } }, slots: 0 },
   { id: 'harvest-clogs', name: '豐饒木屐', slot: 'boots', quality: 'common', set: 'harvest', craftOnly: true, baseStats: { atk: 0, def: 1, hp: 6, production: { stone: 1 } }, slots: 0 },
-  { id: 'harvest-horn', name: '豐饒角笛', slot: 'trinket', quality: 'rare', set: 'harvest', craftOnly: true, baseStats: { atk: 0, def: 0, hp: 10, production: { iron: 2, dust: 1 } }, slots: 0 }
+  { id: 'harvest-horn', name: '豐饒角笛', slot: 'trinket', quality: 'rare', set: 'harvest', craftOnly: true, baseStats: { atk: 0, def: 0, hp: 10, production: { iron: 2, dust: 1 } }, slots: 0 },
+  // ── v1185 第二章裂星套裝：新區掉落＋鍛造，數值跟 Lv.95-145 怪帶
+  { id: 'riftstar-blade', name: '裂星刃', slot: 'weapon', quality: 'ultra', set: 'riftstar', chapter2: true, baseStats: { atk: 38, def: 0, hp: 40, crit: 6, critDmg: 15, production: {} }, slots: 2 },
+  { id: 'riftstar-aegis', name: '裂星盾', slot: 'shield', quality: 'ultra', set: 'riftstar', chapter2: true, baseStats: { atk: 0, def: 18, hp: 200, production: {} }, slots: 1 },
+  { id: 'riftstar-armor', name: '裂星鎧', slot: 'armor', quality: 'ultra', set: 'riftstar', chapter2: true, baseStats: { atk: 4, def: 14, hp: 160, production: {} }, slots: 1 },
+  { id: 'riftstar-crown', name: '裂星冠', slot: 'headgear', quality: 'ultra', set: 'riftstar', chapter2: true, baseStats: { atk: 10, def: 8, hp: 90, crit: 6, production: {} }, slots: 1 },
+  { id: 'riftstar-ring', name: '裂星戒', slot: 'accessory', quality: 'ultra', set: 'riftstar', chapter2: true, baseStats: { atk: 16, def: 4, hp: 60, crit: 8, critDmg: 20, production: {} }, slots: 0 }
 ];
 
 // 隨機掉落／獎勵只從這個池抽：套裝部件（craftOnly）要自己鍛造。
-const LOOT_POOL = EQUIPMENT_POOL.filter(e => !e.craftOnly);
-function randomLootTemplate() { return LOOT_POOL[Math.floor(Math.random() * LOOT_POOL.length)]; }
+const LOOT_POOL = EQUIPMENT_POOL.filter(e => !e.craftOnly && !e.chapter2);
+const CHAPTER2_LOOT_POOL = EQUIPMENT_POOL.filter(e => e.chapter2);
+function randomLootTemplate(zone) { const pool = zone?.chapter === 2 ? CHAPTER2_LOOT_POOL : LOOT_POOL; return pool[Math.floor(Math.random() * pool.length)]; }
 
 const EQUIP_SETS = {
   ironguard: {
@@ -90,11 +97,21 @@ const EQUIP_SETS = {
       3: { production: { stone: 2, iron: 2 }, desc: '3 件：石料 +2、鐵礦 +2／分' },
       4: { production: { food: 4, wood: 4, stone: 2, iron: 2, dust: 1 }, desc: '4 件：食物 +4、木材 +4、石料 +2、鐵礦 +2、粉塵 +1／分（給生產 NPC 穿）' }
     }
+  },
+  riftstar: {
+    name: '裂星套裝',
+    pieces: ['riftstar-blade', 'riftstar-aegis', 'riftstar-armor', 'riftstar-crown', 'riftstar-ring'],
+    bonus: {
+      2: { atk: 18, hp: 120, desc: '2 件：攻擊 +18、血量 +120' },
+      3: { atk: 28, def: 12, crit: 5, desc: '3 件：攻擊 +28、防禦 +12、暴擊 +5%' },
+      4: { atk: 40, hp: 220, critDmg: 20, desc: '4 件：攻擊 +40、血量 +220、暴擊傷害 +20%' },
+      5: { atk: 60, def: 18, hp: 350, crit: 8, desc: '5 件：攻擊 +60、防禦 +18、血量 +350、暴擊 +8%（第二章畢業套）' }
+    }
   }
 };
 
 const EQUIP_CRAFT = EQUIPMENT_POOL.map(e => {
-  const cost = e.quality === 'common'
+  const cost = e.chapter2 ? { essence: 3, ore: 2, shard: 6, coin: 300 } : e.quality === 'common'
     ? { wood: 5, scrap: 3, coin: 10 }
     : e.quality === 'rare'
       ? { iron: 6, scrap: 4, coin: 15 }
@@ -224,7 +241,7 @@ WORLD_ZONES.forEach((zone, index) => {
   const levelNums = (zone.level.match(/\d+/g) || ['1', '10']).map(Number);
   zone.minLevel = levelNums[0];
   zone.maxLevel = levelNums[1] || levelNums[0] + 10;
-  zone.bossLevel = zone.maxLevel + 2;
+  zone.bossLevel = zone.bossLevelOverride || zone.maxLevel + 2; // v1185 第二章首領等級明定（菁英+5/首領+10、終焉140/145）
   zone.unlockDay = index + 1;
   const preset = ZONE_ENCOUNTERS[zone.id] || { races: ['獸型'], loot: { coin: 5 }, boss: { profile: null, name: '區域首領', icon: '👿', race: '巨人', weakness: ['holy', 'fire'], trait: '' }, elite: null };
   zone.enemyRaces = preset.races;
@@ -246,7 +263,7 @@ WORLD_ZONES.forEach((zone, index) => {
 
 const FINAL_ZONE_IDS = ['eclipse-sanctum', 'abyss-horizon'];
 WORLD_ZONES.forEach(zone => {
-  if (!FINAL_ZONE_IDS.includes(zone.id)) zone.bossLevel = Math.min(zone.bossLevel, zone.minLevel + 3);
+  if (!FINAL_ZONE_IDS.includes(zone.id) && !zone.bossLevelOverride) zone.bossLevel = Math.min(zone.bossLevel, zone.minLevel + 3);
 });
 
 // 必須早於 loadState()／normalizeState() 執行，否則讀檔會踩 TDZ 而整份存檔被重置。

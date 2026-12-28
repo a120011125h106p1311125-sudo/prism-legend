@@ -4754,4 +4754,4 @@ main.hidden{display:none!important}
 }
 
 /* v1184 篩選列 sticky 黑條：捲動時經過的卡列被不透明黑底蓋住名字，改半透明＋毛玻璃＋下緣漸層 */
-.pool-filters{background:linear-gradient(180deg,rgba(16,12,30,.88),rgba(16,12,30,.72));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:4px 2px;border-radius:0 0 10px 10px}
+.pool-filters{background:linear-gradient(180deg,rgba(16,12,30,.62),rgba(16,12,30,.42));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:4px 2px;border-radius:0 0 10px 10px} /* v1185 篩選列再透明一點，捲動看得到經過的卡名 */

@@ -61,17 +61,18 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1184';
+const APP_VERSION = 'prototype-1185';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
+const MAX_LEVEL = 150; // v1185 第二章等級上限（楊城市拍板擴大）
 function expNextThreshold(heroOrLevel) {
   const level = Math.max(1, Number(typeof heroOrLevel === 'object' ? heroOrLevel?.level : heroOrLevel) || 1);
   const base = level <= 2 ? level * 10 : level * 20;
-  // v1178 難度：普通玩家破關 Lv.97 碾壓最終首領 Lv.62/67（楊城市問會不會太簡單）。
-  // Lv.36（四轉門檻）以前完全不動、保前期節奏；之後門檻逐級加權，
-  // Lv.52 約 x1.8、Lv.65 約 x2.45、Lv.97 約 x4.05，目標破關約 Lv.60-70。
-  return level <= 36 ? base : Math.round(base * (1 + (level - 36) * 0.05));
+  // v1178 難度：Lv.36 以前不動保前期；之後逐級加權，目標第一章破關約 Lv.60-70。
+  // v1185 第二章：Lv.100 後再加陡（每級 +3%），配合新區 EXP，目標第二章破關約 Lv.130-140、上限 150。
+  if (level <= 36) return base;
+  return Math.round(base * (1 + (level - 36) * 0.05 + Math.max(0, level - 100) * 0.03));
 }
 function isEarlyRegularZone(zone) {
   return Boolean(zone) && !FINAL_ZONE_IDS.includes(zone.id) && (Number(zone.minLevel) || 1) <= 10;
@@ -882,7 +883,7 @@ function normalizeState(s) {
     'uid', 'job', 'rarity', 'name', 'icon', 'type', 'level', 'exp', 'advanceStage', 'injured', 'position',
     'attackType', 'draft', 'branch', 'isPlayer', 'rarityMult', 'assignment', 'jobBase', 'worldSkillCooldown', 'starter',
     // 手動移到候補的角色要記住，否則名額一空就被自動召回，「騰名額」等於白做。
-    'manualReserve', 'stars'
+    'manualReserve', 'stars', 'starRune' // v1185 星紋覺醒進白名單
   ]);
   const usedRosterUids = globalUidUsed;
   // 候補名單先併回 roster 一起跑正規化，避免候補角色長期不受檢查（名額外但已入隊）
@@ -897,10 +898,11 @@ function normalizeState(s) {
     h.name = typeof h.name === 'string' && h.name.trim() ? h.name.slice(0, 12) : job.name;
     h.icon = job.icon;
     h.type = job.type;
-    h.level = Math.max(1, Math.round(Number(h.level) || 1));
+    h.level = Math.min(MAX_LEVEL, Math.max(1, Math.round(Number(h.level) || 1))); // v1185 上限 150，舊檔不重置
+    h.starRune = Math.max(0, Math.min(5, Math.round(Number(h.starRune) || 0))); // v1185 星紋覺醒 0-5
     h.exp = nonNegativeInt(h.exp);
     let expThreshold = expNextThreshold(h);
-    while (h.exp >= expThreshold) {
+    while (h.exp >= expThreshold && h.level < MAX_LEVEL) {
       h.exp -= expThreshold;
       h.level += 1;
       expThreshold = expNextThreshold(h);
@@ -2264,7 +2266,7 @@ function heroStats(hero) {
   const base = hero.jobBase.combat;
   const trait = COMBAT_TRAITS[hero.job] || COMBAT_TRAITS.farmer;
   const levelMult = 1 + (hero.level - 1) * 0.08;
-  const stageMult = (1 + (hero.advanceStage || 0) * 0.12) * heroStarMult(hero);
+  const stageMult = (1 + (hero.advanceStage || 0) * 0.12) * heroStarMult(hero) * (1 + (Number(hero.starRune) || 0) * 0.04); // v1185 星紋覺醒每階全屬性+4%（技能吃 atk/heal 同步成長）
   const draft = Boolean(hero.jobBase?.draft || hero.draft);
   const isFinalGuardian = !draft && (hero.type === 'final' || hero.jobBase.type === 'final');
   const guardianAssigned = isFinalGuardian && hero.assignment === 'defense';
@@ -2748,14 +2750,16 @@ function buildingWorkerTickText(buildingId, hero) {
 
 function gainExp(hero, amount) {
   if (!hero || !Number.isFinite(Number(amount))) return;
+  if ((Number(hero.level) || 1) >= MAX_LEVEL) { hero.level = MAX_LEVEL; hero.exp = 0; return; } // v1185 上限 Lv.150
   hero.exp = (Number(hero.exp) || 0) + Math.max(0, Math.round(Number(amount))); // v1176 EXP 只進本人、擋 NaN 串號
   let threshold = expNextThreshold(hero);
-  while (hero.exp >= threshold) {
+  while (hero.exp >= threshold && hero.level < MAX_LEVEL) {
     hero.exp -= threshold;
     hero.level += 1;
     threshold = expNextThreshold(hero);
     addLog(`${hero.name} 升到 ${hero.level} 級！`);
   }
+  if (hero.level >= MAX_LEVEL) { hero.level = MAX_LEVEL; hero.exp = 0; }
 }
 
 function stageInfo(hero) {
@@ -2940,6 +2944,28 @@ function expBarHtml(hero) {
   return `<div class="exp-bar" title="EXP ${exp}/${threshold}"><span class="exp-label">Lv.${hero.level} · EXP ${exp}/${threshold}</span><i style="width:${pct}%"></i></div>`;
 }
 
+// v1185 星紋覺醒：Lv.90 起、最高5階，每階全屬性+4%（技能吃 atk/heal 同步成長），成本隨階上升
+function starRuneCost(hero) { const n = (Number(hero?.starRune) || 0) + 1; return { essence: n * 2, shard: n * 4, coin: n * 200 }; }
+function starRuneState(hero) {
+  const level = Number(hero?.starRune) || 0;
+  const cost = starRuneCost(hero);
+  const ready = Boolean(hero) && level < 5 && (Number(hero.level) || 0) >= 90 && Object.entries(cost).every(([k, v]) => (Number(state.resources[k]) || 0) >= v);
+  return { level, max: 5, cost, ready, locked: (Number(hero?.level) || 0) < 90 };
+}
+function awakenStarRune(uid) {
+  const hero = heroById(Number(uid));
+  if (!hero) return;
+  const st = starRuneState(hero);
+  if (st.level >= 5) { addLog(`${hero.name} 星紋已滿階（5/5）。`); return afterChange(); }
+  if (st.locked) { addLog(`星紋覺醒需 Lv.90（${hero.name} 目前 Lv.${hero.level}）。`); return afterChange(); }
+  const gap = Object.entries(st.cost).filter(([k, v]) => (Number(state.resources[k]) || 0) < v).map(([k, v]) => `${(RESOURCE_LABELS[k] || k)} ${Number(state.resources[k]) || 0}/${v}`).join('、');
+  if (gap) { addLog(`星紋覺醒材料不足：${gap}。`); return afterChange(); }
+  Object.entries(st.cost).forEach(([k, v]) => state.resources[k] -= v);
+  hero.starRune = st.level + 1;
+  addLog(`✦ ${hero.name} 星紋覺醒 ${hero.starRune}/5：全屬性 +${hero.starRune * 4}%。`);
+  afterChange();
+  refreshRelatedModal();
+}
 function promoteHero(heroId) {
   const hero = heroById(Number(heroId));
   if (!hero) return;
@@ -4334,13 +4360,28 @@ function finalBossGateProgression() {
 
 function zoneUnlocked(zone) {
   const clearedCount = Object.keys(state.stats?.clearedZones || {}).length;
+  if (zone.chapter === 2) {
+    // v1185 第二章：破關＋攻略前區＋首領討伐數逐區開，不純天數；美術未齊的區先鎖（不進破圖畫面）
+    if (!zone.artReady) return false;
+    if (!state.endingDone) return false;
+    if (zone.prevZone && !state.stats?.clearedZones?.[zone.prevZone]) return false;
+    return (Number(state.stats?.bossKills) || 0) >= (zone.requiresBossKills || 0);
+  }
   if (FINAL_ZONE_IDS.includes(zone.id) && !finalBossGateState().passed) return false;
   return state.day >= zone.unlockDay && clearedCount >= (zone.requiresCleared || 0);
 }
+function chapter2ClearedCount() { return WORLD_ZONES.filter(z => z.chapter === 2 && state.stats?.clearedZones?.[z.id]).length; }
 
 function zoneLockReasonText(targetZone) {
   const clearedCount = Object.keys(state.stats?.clearedZones || {}).length;
   const reasons = [];
+  if (targetZone.chapter === 2) {
+    if (!targetZone.artReady) reasons.push('美術製作中·下一批開放');
+    if (!state.endingDone) reasons.push('需先破關（討伐兩名滅世首領）');
+    if (targetZone.prevZone && !state.stats?.clearedZones?.[targetZone.prevZone]) reasons.push(`需先攻略${WORLD_ZONES.find(z => z.id === targetZone.prevZone)?.name || '前區'}`);
+    if ((Number(state.stats?.bossKills) || 0) < (targetZone.requiresBossKills || 0)) reasons.push(`需首領討伐 ${targetZone.requiresBossKills}（${Number(state.stats?.bossKills) || 0}/${targetZone.requiresBossKills}）`);
+    return reasons.join('｜');
+  }
   if (state.day < targetZone.unlockDay) reasons.push(`第 ${targetZone.unlockDay} 天解鎖`);
   if (targetZone.requiresCleared && clearedCount < targetZone.requiresCleared) reasons.push(`需攻略 ${targetZone.requiresCleared} 區（${clearedCount}/${targetZone.requiresCleared}）`);
   if (FINAL_ZONE_IDS.includes(targetZone.id)) {
@@ -4351,6 +4392,7 @@ function zoneLockReasonText(targetZone) {
 }
 
 function worldExpGain(zone, isBoss = false) {
+  if (zone?.chapter === 2) { const g = Math.round((Number(zone.minLevel) || 95) * 7); return isBoss ? Math.round(g * 1.6) : g; } // v1185 新區 EXP 跟 Lv.100+ 門檻
   const base = isEarlyRegularZone(zone) ? 7 : 3;
   const minLevel = Number(zone?.minLevel) || 1;
   // 野外是主要練功來源，卻固定只給 7：等級一高就完全追不上門檻。
@@ -5390,7 +5432,7 @@ function applyRoLoot(drop) {
   } else if (drop.type === 'sp') {
     state.potions.sp = Math.max(0, state.potions.sp + amount);
   } else if (drop.type === 'equipment') {
-    const template = EQUIPMENT_POOL.find(item => item.id === drop.templateId) || randomLootTemplate();
+    const template = EQUIPMENT_POOL.find(item => item.id === drop.templateId) || randomLootTemplate(zoneById(state.world?.zoneId)); // v1185 地板裝備掉落跟區域階梯
     const eq = makeEquipment(template.id);
     eq.quality = drop.quality || 'common';
     state.equipment.push(eq);
@@ -6987,7 +7029,7 @@ function startWorldSkirmish(autoEngage = true, isBoss = false) {
       name: `◆ ${zone.elite.name}`,
       icon: zone.elite.icon,
       race: zone.elite.race,
-      level: zone.bossLevel - 1,
+      level: zone.eliteLevel || zone.bossLevel - 1, // v1185 菁英+5 明定
       weakness: [...zone.elite.weakness],
       hp: Math.round((eliteProfile?.hp ?? 180) * miniScale * eliteHpMult),
       maxHp: Math.round((eliteProfile?.hp ?? 180) * miniScale * eliteHpMult),
@@ -7008,7 +7050,7 @@ function startWorldSkirmish(autoEngage = true, isBoss = false) {
   }
 
   if (isBoss) {
-    const apocalypse = zone.boss.tier === 'apocalypse';
+    const apocalypse = zone.boss.tier === 'apocalypse' || Boolean(zone.chapterFinal); // v1185 第二章終焉首領同滅世倍率
     const earlyBoss = earlyZone && !apocalypse;
     const bossScale = apocalypse
       ? Math.max(1.35, 1.35 + zone.minLevel * 0.045 + state.day * 0.025)
@@ -7414,9 +7456,9 @@ function settleWorld(win) {
     const equipChance = Math.min(0.22 + zone.minLevel * 0.004, 0.35);
     const cardChance = Math.min(0.18 + zone.minLevel * 0.003, 0.3);
     if (Math.random() < equipChance) {
-      const template = randomLootTemplate();
+      const template = randomLootTemplate(zone); // v1185 第二章掉裂星套裝
       const eq = makeEquipment(template.id);
-      eq.quality = Math.random() < 0.25 ? 'rare' : 'common';
+      eq.quality = zone.chapter === 2 ? (Math.random() < 0.35 ? 'ultra' : 'holo') : (Math.random() < 0.25 ? 'rare' : 'common');
       state.equipment.push(eq);
       loot.equipment.push(`${eq.name}（${EQUIP_QUALITY[eq.quality].name}）`);
       addLog(`野外戰利品：裝備「${eq.name}」（${EQUIP_QUALITY[eq.quality].name}）。`);
@@ -7452,9 +7494,9 @@ function settleWorld(win) {
         addLog(`首領掉落鑲嵌卡「${cardTemplate.name}」（機率 50%）。`);
       }
       if (Math.random() < 0.5) {
-        const template = randomLootTemplate();
+        const template = randomLootTemplate(zone);
         const eq = makeEquipment(template.id);
-        eq.quality = Math.random() < 0.35 ? 'holo' : 'rare';
+        eq.quality = zone.chapter === 2 ? 'ultra' : (Math.random() < 0.35 ? 'holo' : 'rare');
         state.equipment.push(eq);
         loot.equipment.push(`${eq.name}（${EQUIP_QUALITY[eq.quality].name}・首領）`);
         addLog(`首領保底裝備「${eq.name}」（${EQUIP_QUALITY[eq.quality].name}）。`);
@@ -8059,14 +8101,14 @@ function finalBossDefeatCount() {
 }
 
 function regularZoneCount() {
-  return WORLD_ZONES.filter(zone => !FINAL_ZONE_IDS.includes(zone.id)).length;
+  return WORLD_ZONES.filter(zone => !FINAL_ZONE_IDS.includes(zone.id) && zone.chapter !== 2).length; // v1185 一般19與第二章8分開計
 }
 
 function openMainEndingModal() {
   openModal(`<h2>✦ 結局：星界重綻</h2>
     <p class="muted">日蝕神凰・曜燼與天淵玄鯤・無垠先後陷落，吞噬世界的失衡裂縫終於收攏。Prism 之光重新落入晨星城，家園燈火再度點亮，倖存者終於可以在安定的星空下重整隊伍。</p>
     <p>最終討伐獎勵：結晶 5、強化礦石 5、卡片碎片 10、金幣 50。</p>
-    <p class="muted">結局已記錄。破關後玩法：自由經營家園、重打滅世首領與區域首領、挑戰精靈、培養同伴與收集圖鑑；高難度二周目尚未開放，開放前不會假裝有入口。</p>
+    <p class="muted">結局已記錄。第二章「裂星彼岸」已開啟：裂隙未全關，先往裂星渡口（Lv.95–100）遠征；等級上限 Lv.150，裝備與星紋覺醒跟上新區。</p>
     <div class="unit-actions"><button data-close>繼續冒險</button></div>`);
 }
 
@@ -10139,7 +10181,7 @@ function nextStepsTrackerHtml() {
   const material = materialSourcePreview();
   const finalCount = finalBossDefeatCount();
   const mainGoalText = state.endingDone
-    ? '主線結局已達成：星界重綻；破關後可自由經營、重打滅世/區域首領與培養同伴（二周目尚未開放）。'
+    ? '主線結局已達成：星界重綻；第二章「裂星彼岸」開啟，等級上限 Lv.150，往裂星渡口遠征。'
     : `主線目標：討伐滅世級首領 ${finalCount}/${FINAL_ZONE_IDS.length}（日蝕神凰・曜燼、天淵玄鯤・無垠）。`;
   const protagonist = protagonistHero();
   const promotionHint = protagonist?.isPlayer && protagonist.job === 'traveler'
@@ -10164,7 +10206,7 @@ function nextStepsTrackerHtml() {
   ].join('');
   // v802：三行摘要原本全是同一個灰字方塊，玩家看不出哪行是主線、哪行是風險。
   const nextStepText = state.postNight ? '👉 下一步：昨夜已守住，先領獎勵/整理隊伍，按「☀️ 迎接早晨」進入新的一天。' // v1178 夜戰勝利後不再顯示過時「守住今晚」
-    : state.endingDone ? '👉 下一步：主線已破關，可自由經營家園、重打滅世首領與區域首領、培養同伴；二周目尚未開放。'
+    : state.endingDone ? '👉 下一步：第二章「裂星彼岸」已開啟，去大世界選裂星渡口（Lv.95–100）遠征，星紋覺醒與裂星裝備跟上。'
     : claimableMilestones ? `👉 下一步：先領取 ${claimableMilestones} 個里程碑獎勵。`
     : promotionHint ? '👉 下一步：主角轉職選分支。'
     : specialNight(state.day) ? `👉 下一步：今晚是${specialNight(state.day).name}（${specialNight(state.day).desc}），守軍編滿再入夜。`
@@ -10805,7 +10847,7 @@ function renderBattle() {
   const record = document.getElementById('worldRecord');
   if (record) {
     const clearedCount = Object.keys(state.stats.clearedZones || {}).length;
-    record.textContent = `戰績 勝${state.stats.worldWins || 0}/敗${state.stats.worldDefeats || 0}｜首領 ${state.stats.bossKills || 0}｜一般區域 ${WORLD_ZONES.filter(z=>!FINAL_ZONE_IDS.includes(z.id)&&state.stats.clearedZones?.[z.id]).length}/${regularZoneCount()}｜滅世 ${finalBossDefeatCount()}/${FINAL_ZONE_IDS.length}`; // v1177 分子不含滅世區（21區=一般19+滅世2）
+    record.textContent = `戰績 勝${state.stats.worldWins || 0}/敗${state.stats.worldDefeats || 0}｜首領 ${state.stats.bossKills || 0}｜一般區域 ${WORLD_ZONES.filter(z=>!FINAL_ZONE_IDS.includes(z.id)&&z.chapter!==2&&state.stats.clearedZones?.[z.id]).length}/${regularZoneCount()}｜滅世 ${finalBossDefeatCount()}/${FINAL_ZONE_IDS.length}｜第二章 ${chapter2ClearedCount()}/8`; // v1185 一般19+滅世2+第二章8分開計
   }
   const readiness = document.getElementById('worldReadiness');
   if (readiness) readiness.innerHTML = worldReadinessHtml();
@@ -11439,7 +11481,7 @@ function renderWorldMap() {
   const advice = unlocked
     ? (level >= zone.minLevel ? `隊伍平均 Lv.${level}，符合「${zone.name}」的建議等級。` : `隊伍平均 Lv.${level}，建議先提升到 Lv.${zone.minLevel} 再深入「${zone.name}」。`)
     : `${zone.name} 尚未開放：${zoneLockReasonText(zone)}。`;
-  const progressSummary = `一般區域 ${WORLD_ZONES.filter(z=>!FINAL_ZONE_IDS.includes(z.id)&&state.stats.clearedZones?.[z.id]).length}/${regularZoneCount()}｜滅世首領 ${finalBossDefeatCount()}/${FINAL_ZONE_IDS.length}｜野外勝場 ${state.stats.worldWins || 0}｜敗場 ${state.stats.worldDefeats || 0}｜首領討伐 ${state.stats.bossKills || 0}｜隊伍平均 Lv.${level}`;
+  const progressSummary = `一般區域 ${WORLD_ZONES.filter(z=>!FINAL_ZONE_IDS.includes(z.id)&&z.chapter!==2&&state.stats.clearedZones?.[z.id]).length}/${regularZoneCount()}｜滅世首領 ${finalBossDefeatCount()}/${FINAL_ZONE_IDS.length}｜第二章 ${chapter2ClearedCount()}/8｜野外勝場 ${state.stats.worldWins || 0}｜敗場 ${state.stats.worldDefeats || 0}｜首領討伐 ${state.stats.bossKills || 0}｜隊伍平均 Lv.${level}`;
   const repPreview = zoneReputationPreview(zone);
   const reputationSummary = `區域${repPreview.text}`;
   const bossWeaknessText = weaknessLabelText(zone.boss.weakness);
@@ -11472,7 +11514,7 @@ function renderWorldMap() {
   // v849：這張卡原本是「標題＋220px 地圖＋13 行灰字」，玩家只看到前三行，其餘全埋在下面，
   // 而且沒有任何層級。改成：狀態膠囊＋帶印章的地圖＋四格關鍵數字＋三組可折疊事實。
   // 存檔的 clearedZones 同時含一般區與首領區，直接數會出現 14/12 這種看起來像壞掉的數字。
-  const regularCleared = WORLD_ZONES.filter(target => !FINAL_ZONE_IDS.includes(target.id) && state.stats.clearedZones[target.id]).length;
+  const regularCleared = WORLD_ZONES.filter(target => !FINAL_ZONE_IDS.includes(target.id) && target.chapter !== 2 && state.stats.clearedZones[target.id]).length;
   const statusText = cleared ? '已攻略' : unlocked ? '可探索' : '未解鎖';
   const statusClass = cleared ? 'is-cleared' : unlocked ? 'is-open' : 'is-locked';
   const kpi = [
@@ -11486,7 +11528,7 @@ function renderWorldMap() {
       <div class="zone-map-title"><strong>${zone.name}</strong><span>${zone.level} · ${zone.biome}</span></div>
       <span class="zone-status-pill ${statusClass}">${statusText}</span>
     </div>
-    <div class="zone-map-hero">${cleared ? '<span class="zone-map-stamp">已攻略</span>' : ''}<img class="zone-map-img" src="${zone.map}" alt="${zone.name}地圖" loading="lazy" onerror="this.remove()"></div>
+    <div class="zone-map-hero">${cleared ? '<span class="zone-map-stamp">已攻略</span>' : ''}${zone.artReady === false ? '<div class="zone-map-locked">美術製作中·下一批開放</div>' : `<img class="zone-map-img" src="${zone.map}" alt="${zone.name}地圖" loading="lazy" onerror="this.remove()">`}</div>
     <p class="world-sub">隊伍 Lv.${level}｜${statusText}｜一般 ${regularCleared}/${regularZoneCount()}｜EXP 一般 +${fieldExp}／首領 +${bossExp}</p><details class="zone-desc-fold"><summary>說明</summary><p class="zone-desc">${zone.desc}</p></details>
     <div class="zone-kpi">${kpi}</div>
     <div class="zone-advice">${advice}</div>
@@ -11503,7 +11545,7 @@ function renderWorldMap() {
       <summary>首領情報</summary>
       <div class="stat-line muted">${zone.boss.tier === 'apocalypse' ? '滅世級首領' : '區域首領'}：${zone.boss.icon} ${zone.boss.name} Lv.${zone.bossLevel}｜弱點：${bossWeaknessText}${counterText}${zone.boss.trait ? `｜特性：${zone.boss.trait}` : ''}｜建議留守軍。${zone.boss.reference && zone.boss.profile ? ` <button type="button" class="boss-ref-button" data-action="preview-zone-boss" data-id="${zone.boss.profile}">完整美術圖</button>` : ''}</div>
       <div class="stat-line muted">${BOSS_PHASE_HINT}</div>
-      ${zone.elite ? `<div class="stat-line muted">菁英小王：${zone.elite.icon} ${zone.elite.name} Lv.${zone.bossLevel - 1}｜弱點：${eliteWeaknessText}${zone.elite.trait ? `｜特性：${zone.elite.trait}` : ''}</div>` : ''}
+      ${zone.elite ? `<div class="stat-line muted">菁英小王：${zone.elite.icon} ${zone.elite.name} Lv.${zone.eliteLevel || zone.bossLevel - 1}｜弱點：${eliteWeaknessText}${zone.elite.trait ? `｜特性：${zone.elite.trait}` : ''}</div>` : ''}
       <div class="chips">${zone.nodes.map((node, index) => `<button type="button" class="chip map-node" data-action="inspect-map-node" data-zone="${zone.id}" data-index="${index}">${node}</button>`).join('')}</div>
     </details>
     <details class="zone-fold">
@@ -11905,6 +11947,8 @@ function heroCard(h, opts = {}) {
     ? Object.entries(POSITIONS).map(([p, pos]) => `<button data-action="position" data-id="${h.uid}" data-position="${p}" ${h.position === p ? 'class="active"' : ''}>${pos.icon} ${pos.name}</button>`).join('')
     : '';
   const positionText = canSetPosition && h.position ? ` · ${POSITIONS[h.position].name}` : '';
+  const runeState = starRuneState(h);
+  const runeButton = (h.type === 'hero' || h.isPlayer) && !runeState.locked ? `<button data-action="awaken-star-rune" data-id="${h.uid}" class="${runeState.ready ? '' : 'needs-material'}" title="星紋覺醒 ${runeState.level}/5：每階全屬性+4%${runeState.level >= 5 ? '（已滿階）' : `，下一階需結晶${runeState.cost.essence}、碎片${runeState.cost.shard}、金幣${runeState.cost.coin}`}">星紋 ${runeState.level}/5</button>` : '';
   const promoteButton = info.canPromote ? `<button data-action="promote-hero" data-id="${h.uid}" class="${promotion.ready ? '' : 'needs-material'}" title="${promotion.hint}；結晶來源：守城每6場、區域首領掉落">晉升</button>` : '';
   const raceText = Object.entries(s.raceBonus || {}).map(([race, value]) => `剋${race} +${Math.round(value * 100)}%`).join('、');
   const attackLabel = attackTypeLabel(h.attackType || h.jobBase.attackType);
@@ -11936,6 +11980,7 @@ function heroCard(h, opts = {}) {
     <button data-action="rest" data-id="${h.uid}" ${h.injured ? 'title="免費休養：立刻恢復，不消耗食物"' : (h.assignment === 'idle' ? 'title="已在待命：到生產建築就能指派工作"' : 'title="改回待命：不守城也不隨隊，之後可到生產建築指派工作"')}>${h.injured ? '休息' : (h.assignment === 'idle' ? '待命中' : '改回待命')}</button>
     <button data-action="detail-hero" data-id="${h.uid}">詳情</button>
     ${promoteButton}
+    ${runeButton}
     ${positionButtons}
     ${h.isPlayer ? '' : `<button data-action="to-reserve" data-id="${h.uid}" ${state.roster.length <= 1 ? 'disabled' : ''} title="移到候補名單，騰出名額給新同伴；隨時可以召回">移至候補</button>`}
     ${h.injured ? `<button data-action="heal" data-id="${h.uid}">治療（10 食物）</button>` : ''}`;
@@ -12769,6 +12814,7 @@ document.addEventListener('click', (ev) => {
   if (action === 'world-skill') return castWorldSkill(id);
   if (action === 'auto-hunt') { return; } // v1183 開關已拿掉，自動打怪預設開
   if (action === 'promote-hero') return promoteHero(id);
+  if (action === 'awaken-star-rune') return awakenStarRune(id); // v1185
   if (action === 'choose-branch') return chooseBranch(btn.dataset.hero, btn.dataset.id);
   if (action === 'bag-filter-equip') {
     state.ui.bagEquipFilter = ['all', 'equipped', 'locked', 'loose'].includes(btn.dataset.filter) ? btn.dataset.filter : 'all';
