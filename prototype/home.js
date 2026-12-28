@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1194';
+const APP_VERSION = 'prototype-1195';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -7902,7 +7902,9 @@ function recycleBattleFrame(id) {
 }
 
 function addLog(text) {
-  if (state.log[0] === text) return; // v1168 同一句紀錄不重複寫兩次
+  // v1195 品質收尾：紀錄改純文字標籤，emoji 一律剝除（重點短句保留）
+  text = String(text ?? '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, '').replace(/\s{2,}/g, ' ').trim();
+  if (!text || state.log[0] === text) return; // v1168 同一句紀錄不重複寫兩次
   state.log.unshift(text);
   state.log = state.log.slice(0, 30);
 }
@@ -12827,7 +12829,10 @@ function bagHtml(opts = {}) {
         return `<article class="unit-card codex-card rarity-${rarityId}"><div class="unit-head"><span>${job.icon || '✦'}</span><strong>${isPlayer ? '主角・' : ''}${job.name}</strong><span class="pill">${isPlayer ? '主角' : rarityName}</span></div>`
           + `<p class="muted codex-awaken">${count > 1 ? `覺醒：+${count - 1}` : '覺醒：初次獲得'}</p></article>`;
       }).join('')
-      : '<p class="muted">尚無收集記錄</p>'}</div></section>`;
+      : '<p class="muted">尚無收集記錄</p>'}</div>`
+    // v1195 怪物圖鑑（原本只有角色圖鑑）：既有 RO 精靈圖，預設收合不拉長頁
+    + `<details class="codex-desc monster-codex"><summary>怪物圖鑑（${MONSTERS.length}）</summary>`
+    + `<div class="card-row codex-grid">${MONSTERS.map(m => `<article class="unit-card codex-card monster-codex-card"><div class="unit-head">${m.spriteUrl ? `<span class="monster-sprite" style="background-image:url('${m.spriteUrl}')"></span>` : ''}<strong>${m.name}</strong><span class="pill">${m.race || ''}</span></div><p class="muted codex-awaken">弱點：${(m.weakness || []).join('、') || '無'}</p></article>`).join('')}</div></details></section>`;
   if (compact) {
     const slotIcon = slotId => EQUIP_SLOTS.find(slot => slot.id === slotId)?.icon || '⚔️';
     const equipRow = eq => `<div class="bag-compact-row">
