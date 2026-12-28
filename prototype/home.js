@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1188';
+const APP_VERSION = 'prototype-1189';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -350,6 +350,7 @@ function defaultState() {
     milestones: { claimed: {} },
     worldQuests: {},
     homeReward: null,
+    home: { damaged: {}, borrowed: {}, prodPenaltyDay: 0, layoutClaimDay: 0 }, // v1189 家園受損/借人/生產懲罰/佈置獎勵
     log: ['你隨星界之光墜入新世界；神明給予你拯救世界、建造家園、聚集同伴的囑託。白天生產與建設，夜晚防守怪物攻城。'],
     selectedHero: null,
     playerName: '',
@@ -393,7 +394,7 @@ function normalizeState(s) {
     'uid', 'day', 'phase', 'timeLeft', 'pendingWorldStart', 'stamina', 'siegeStandby', 'prepareLeft',
     'postNight', 'settings', 'staminaReminderSnoozed', 'admin', 'resources', 'roster', 'equipment',
     'socketCards', 'buildings', 'defense', 'facilities', 'enemy', 'worldMode', 'world', 'zoneReputation',
-    'advancement', 'market', 'potions', 'stats', 'endingDone', 'milestones', 'worldQuests', 'homeReward', 'productionReward', 'offlineReport', 'outposts', // v1179 productionReward 進白名單，生產收益重整仍看得到
+    'advancement', 'market', 'potions', 'stats', 'endingDone', 'milestones', 'worldQuests', 'homeReward', 'home', 'productionReward', 'offlineReport', 'outposts', // v1179 productionReward 進白名單，生產收益重整仍看得到
     'log', 'selectedHero', 'playerName', 'introDone', 'selectedTab', 'selectedWorldTab', 'page', 'ui', 'battle', 'lastSeen',
     // reserveRoster 之前不在白名單裡 → 存檔正規化時整批候補同伴被刪掉（抽到的治療角色一重載就消失）。
     'reserveRoster',
@@ -434,7 +435,7 @@ function normalizeState(s) {
   };
   const resourceKeys = Object.keys(RESOURCE_LABELS);
   const validAdvanceKeys = new Set(['traveler', 'knight', 'archer', 'mage', 'priest', 'rogue', 'smith']);
-  const allowedEquipmentKeys = new Set(['uid', 'templateId', 'name', 'slot', 'quality', 'set', 'baseStats', 'subStats', 'slots', 'refine', 'locked', 'boundHero']);
+  const allowedEquipmentKeys = new Set(['uid', 'templateId', 'name', 'slot', 'quality', 'set', 'baseStats', 'subStats', 'slots', 'refine', 'locked', 'boundHero', 'affixStyle']);
   const allowedSocketCardKeys = new Set(['uid', 'id', 'name', 'slot', 'effects', 'desc', 'level', 'locked', 'boundEquip']);
   s.codex = s.codex && typeof s.codex === 'object' && !Array.isArray(s.codex) ? s.codex : {};
   Object.keys(s.codex).forEach(k => { const n = Number(s.codex[k]); if (Number.isFinite(n) && n > 0) s.codex[k] = Math.min(9999, Math.round(n)); else delete s.codex[k]; });
@@ -466,6 +467,7 @@ function normalizeState(s) {
     const slotCount = t ? t.slots : 0;
     e.slots = Array.from({ length: slotCount }, (_, index) => savedSlots[index] ?? null);
     e.subStats = cleanSubStats(e.subStats, e.slot || (t ? t.slot : 'weapon'));
+    e.affixStyle = ['assault', 'crit', 'guard', 'swift', 'mend', 'harvest'].includes(e.affixStyle) ? e.affixStyle : null; // v1189 詞條流派舊裝相容
     Object.keys(e).forEach(key => { if (!allowedEquipmentKeys.has(key)) delete e[key]; });
   });
   s.buildings = s.buildings && typeof s.buildings === 'object' ? s.buildings : {};
@@ -501,6 +503,15 @@ function normalizeState(s) {
   Object.keys(s.buildings).forEach(key => { if (!BUILDINGS[key]) delete s.buildings[key]; });
   Object.keys(s.defense).forEach(key => { if (!['wall', 'tower', 'barracks'].includes(key)) delete s.defense[key]; });
   Object.keys(s.facilities).forEach(key => { if (!['warehouse', 'trap'].includes(key)) delete s.facilities[key]; });
+  // v1189 家園狀態 sanitize：受損只認已知建築、借人只認數字 uid、天數非負整數
+  s.home = s.home && typeof s.home === 'object' && !Array.isArray(s.home) ? s.home : {};
+  const cleanDayMap = (raw, validKey) => { const out = {}; if (raw && typeof raw === 'object' && !Array.isArray(raw)) Object.entries(raw).forEach(([k, v]) => { const d = Math.round(Number(v)); if (validKey(k) && Number.isFinite(d) && d > 0) out[k] = d; }); return out; };
+  s.home = {
+    damaged: cleanDayMap(s.home.damaged, k => HOME_BUILDING_DEFS.some(d => d.id === k)),
+    borrowed: cleanDayMap(s.home.borrowed, k => /^\d+$/.test(k)),
+    prodPenaltyDay: nonNegativeInt(s.home.prodPenaltyDay),
+    layoutClaimDay: nonNegativeInt(s.home.layoutClaimDay)
+  };
   const savedResourceCap = 120 + (s.facilities.warehouse.plot ? s.facilities.warehouse.level * 80 : 0);
   resourceKeys.forEach(key => {
     if (key === 'coin') return;
@@ -525,7 +536,7 @@ function normalizeState(s) {
   s.introDone = Array.isArray(s.roster) && s.roster.length > 0 ? true : Boolean(s.introDone);
   s.endingDone = Boolean(s.endingDone);
   s.ui = s.ui && typeof s.ui === 'object' && !Array.isArray(s.ui) ? s.ui : {};
-  const allowedUiKeys = new Set(['homeCraftOpen', 'homeQuestOpen', 'bagEquipFilter', 'bagCardFilter', 'dailyAutoDownload']);
+  const allowedUiKeys = new Set(['homeCraftOpen', 'homeQuestOpen', 'bagEquipFilter', 'bagCardFilter', 'dailyAutoDownload', 'craftStyle']);
   Object.keys(s.ui).forEach(key => { if (!allowedUiKeys.has(key)) delete s.ui[key]; });
   s.ui.homeCraftOpen = false;
   s.ui.homeQuestOpen = Boolean(s.ui.homeQuestOpen);
@@ -533,6 +544,7 @@ function normalizeState(s) {
   s.ui.bagCardFilter = ['all', 'bound', 'loose'].includes(s.ui.bagCardFilter) ? s.ui.bagCardFilter : 'all';
   // 預設開啟：新存檔與舊存檔都要有值，才不會因為 undefined 被當成「已關」。
   s.ui.dailyAutoDownload = s.ui.dailyAutoDownload !== false;
+  s.ui.craftStyle = ['assault', 'crit', 'guard', 'swift', 'mend', 'harvest'].includes(s.ui.craftStyle) ? s.ui.craftStyle : 'assault';
   s.world = Object.assign({ active: false, mode: 'idle', targetEid: null, defenders: [], enemies: [], cooldown: 0, zoneId: WORLD_ZONES[0].id, zone: WORLD_ZONES[0].name, zoneLevel: WORLD_ZONES[0].level, zoneDesc: WORLD_ZONES[0].desc, report: '尚未派出遠征小隊。', power: 0, enemyPower: 0, lastDamage: 0, lastDefenderDamage: 0, lastLoot: null }, s.world || {});
   s.world.mode = s.world.mode || (s.world.active ? 'combat' : 'idle');
   s.world.targetEid = s.world.targetEid || null;
@@ -1989,7 +2001,8 @@ function makeEquipment(templateId, uid, owner = state) {
     slots: new Array(t.slots).fill(null),
     refine: 0,
     locked: false,
-    boundHero: null
+    boundHero: null,
+    affixStyle: null
   };
 }
 
@@ -2331,6 +2344,17 @@ function heroStats(hero) {
     stats.hit += bonus.hit || 0;
     Object.entries(bonus.production || {}).forEach(([k, v]) => stats.production[k] = (stats.production[k] || 0) + v);
   });
+  // v1189 詞條流派搭配：同流派2件以上啟動流派加成
+  const affix = heroAffixStyleInfo(hero);
+  if (affix.bonus) {
+    stats.atk = Math.round(stats.atk * (1 + (affix.bonus.atkPct || 0)));
+    stats.hp = Math.round(stats.hp * (1 + (affix.bonus.hpPct || 0)));
+    stats.def = Math.round(stats.def * (1 + (affix.bonus.defPct || 0)));
+    stats.heal = Math.round(stats.heal * (1 + (affix.bonus.healPct || 0)));
+    stats.crit += affix.bonus.crit || 0;
+    stats.dodge += affix.bonus.dodge || 0;
+    stats.hit += affix.bonus.hit || 0;
+  }
   stats.crit = clampTraitPct(stats.crit, 0, 40);
   stats.dodge = clampTraitPct(stats.dodge, 0, 25);
   stats.critDmg = Math.max(120, Math.min(250, Math.round(stats.critDmg)));
@@ -2339,6 +2363,59 @@ function heroStats(hero) {
     stats.raceBonus[race] = Math.min(0.25, stats.raceBonus[race]);
   });
   return stats;
+}
+
+// ===== v1189 職業技能搭配＋裝備詞條流派 =====
+const AFFIX_STYLES = {
+  assault: { icon: '../assets/icons/styles/style-assault.webp', name: '攻擊流', hint: '攻擊、暴傷', bonus: { atkPct: 0.06 }, bonusText: '攻擊+6%' },
+  crit: { icon: '../assets/icons/styles/style-crit.webp', name: '暴擊流', hint: '暴擊、暴傷', bonus: { crit: 6 }, bonusText: '暴擊+6%' },
+  guard: { icon: '../assets/icons/styles/style-guard.webp', name: '生存流', hint: '防禦、血量、閃避', bonus: { hpPct: 0.08, defPct: 0.05 }, bonusText: '血量+8%、防禦+5%' },
+  swift: { icon: '../assets/icons/styles/style-swift.webp', name: '速度流', hint: '閃避、命中、暴擊', bonus: { dodge: 5, hit: 3 }, bonusText: '閃避+5%、命中+3%' },
+  mend: { icon: '../assets/icons/styles/style-mend.webp', name: '治療流', hint: '治療、血量、命中', bonus: { healPct: 0.15 }, bonusText: '治療+15%' },
+  harvest: { icon: '../assets/icons/styles/style-harvest.webp', name: '生產流', hint: '資源產出', bonus: {}, bonusText: '生產詞條強化' }
+};
+function heroAffixStyleInfo(hero) {
+  const counts = {};
+  state.equipment.filter(e => e.boundHero === hero.uid && e.affixStyle && AFFIX_STYLES[e.affixStyle])
+    .forEach(e => { counts[e.affixStyle] = (counts[e.affixStyle] || 0) + 1; });
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || null;
+  if (!top) return { style: null, count: 0, bonus: null, text: '流派：未定（重鑄選流派，2件同流派啟動加成）' };
+  const [style, count] = top;
+  const active = count >= 2;
+  return { style, count, bonus: active ? AFFIX_STYLES[style].bonus : null,
+    text: `流派：${AFFIX_STYLES[style].name} ${count}件${active ? `（加成啟動：${AFFIX_STYLES[style].bonusText}）` : '（再1件啟動加成）'}` };
+}
+function squadComboInfo(heroes) {
+  const list = (heroes || []).filter(Boolean);
+  const profiles = list.map(h => heroSkillProfile(h));
+  const taunt = list.filter(h => defenderTaunting({ ...h, assignment: 'defense' })).length;
+  const heal = profiles.filter(p => p === 'heal').length;
+  const shield = profiles.filter(p => p === 'shield').length;
+  const aoe = profiles.filter(p => p === 'aoe').length;
+  const attack = profiles.filter(p => p === 'attack').length;
+  const summon = profiles.filter(p => p === 'summon').length;
+  const combos = [];
+  if (taunt >= 1 && heal >= 1 && (attack + aoe) >= 1) combos.push({ id: 'trinity', name: '經典鐵三角', desc: '坦+補+輸出：全隊血量+8%、防禦+8%', hpPct: 0.08, defPct: 0.08 });
+  if (aoe >= 2) combos.push({ id: 'dual-mage', name: '雙法爆發', desc: '雙範圍技能：全隊攻擊+10%、暴擊+5%', atkPct: 0.10, crit: 5 });
+  if (shield >= 1 && heal >= 1) combos.push({ id: 'aegis', name: '守護結界', desc: '護盾+治療：全隊防禦+10%、治療+15%', defPct: 0.10, healPct: 0.15 });
+  if (summon >= 1 && aoe >= 1) combos.push({ id: 'legion', name: '召喚軍團', desc: '召喚+範圍：全隊攻擊+6%、血量+6%', atkPct: 0.06, hpPct: 0.06 });
+  if (attack >= 3) combos.push({ id: 'gale-combo', name: '疾風連擊', desc: '三輸出：全隊攻擊+5%、暴擊+8%', atkPct: 0.05, crit: 8 });
+  const total = { atkPct: 0, hpPct: 0, defPct: 0, healPct: 0, crit: 0 };
+  combos.forEach(c => Object.keys(total).forEach(k => { total[k] += c[k] || 0; }));
+  return { combos, total, text: combos.length ? `技能搭配：${combos.map(c => `${c.name}（${c.desc.split('：')[1]}）`).join('；')}` : '技能搭配：未啟動（坦+補+輸出／雙範圍／護盾+治療可啟動）' };
+}
+function applySquadCombo(snaps, heroes) {
+  const info = squadComboInfo(heroes);
+  if (!info.combos.length) return info;
+  snaps.forEach(snap => {
+    snap.atk = Math.round(snap.atk * (1 + info.total.atkPct));
+    snap.maxHp = Math.round(snap.maxHp * (1 + info.total.hpPct));
+    snap.hp = snap.maxHp;
+    snap.def = Math.round((snap.def || 0) * (1 + info.total.defPct));
+    snap.heal = Math.round((snap.heal || 0) * (1 + info.total.healPct));
+    snap.crit = Math.min(40, (snap.crit || 0) + info.total.crit);
+  });
+  return info;
 }
 
 function activeSetBonuses(hero) {
@@ -2361,7 +2438,9 @@ const SET_SKILLS = {
   'verdant-aegis': { setId: 'verdant', name: '森語・溢療成盾', desc: '治療溢出轉成護盾（上限 25% 最大生命）' },
   'iron-bastion': { setId: 'ironguard', name: '鐵衛・不動壁壘', desc: '每 6 秒獲得 3 秒 6% 減傷' },
   'arcane-echo': { setId: 'arcane', name: '秘術・魔爆迴響', desc: '暴擊時追加 30% 攻擊力真傷' },
-  'gale-tempo': { setId: 'gale', name: '疾風・追風節奏', desc: '擊殺後 4 秒攻速 +20%' }
+  'gale-tempo': { setId: 'gale', name: '疾風・追風節奏', desc: '擊殺後 4 秒攻速 +20%' },
+  'harvest-regen': { setId: 'harvest', name: '豐饒・大地回春', desc: '戰鬥中每 10 秒回復 3% 最大生命' },
+  'riftstar-critheal': { setId: 'riftstar', name: '裂星・暴擊星療', desc: '暴擊時回復 2% 最大生命' }
 };
 
 function setSkillOf(hero) {
@@ -2375,11 +2454,17 @@ function setSkillOf(hero) {
   if ((tiers.ironguard || 0) >= 5) out.push('iron-bastion');
   if ((tiers.arcane || 0) >= 5) out.push('arcane-echo');
   if ((tiers.gale || 0) >= 4) out.push('gale-tempo');
+  if ((tiers.harvest || 0) >= 4) out.push('harvest-regen');
+  if ((tiers.riftstar || 0) >= 5) out.push('riftstar-critheal');
   return out;
 }
 
 function setSkillText(hero) {
-  return setSkillOf(hero).map(id => SET_SKILLS[id]?.name).filter(Boolean).join('、');
+  return setSkillOf(hero).map(id => SET_SKILLS[id] ? `${SET_SKILLS[id].name}：${SET_SKILLS[id].desc}` : '').filter(Boolean).join('；');
+}
+function setEffectTextForSet(setId) {
+  const skill = Object.values(SET_SKILLS).find(s => s.setId === setId);
+  return skill ? `套裝特效「${skill.name}」：${skill.desc}` : '';
 }
 
 function equippedSetSummary(hero) {
@@ -2729,7 +2814,7 @@ function workerTickEstimate(buildingId, hero) {
   const level = state.buildings[buildingId]?.level || 1;
   const prod = hero ? productionOf(hero, bd.resource) : 0;
   const amount = hero
-    ? Math.max(1, Math.round((bd.base + level) * 0.35 + prod * (1 + level * 0.12)))
+    ? Math.max(1, Math.round(Math.max(1, Math.round((bd.base + level) * 0.35 + prod * (1 + level * 0.12))) * productionMultFor(buildingId)))
     : 0;
   return {
     prod,
@@ -3162,7 +3247,8 @@ function defenseReadinessPreview() {
   if (constructionMaterialGaps.length) recommendations.push('先在工藝坊加工精製木材、砌石，並備好皮革，再升級守城與倉庫建設');
   if (wallMissing > 0) recommendations.push('使用修復配方或等守城結束後補滿城牆');
   const threatLabel = threat.tier === 'late' ? '後期攻城' : threat.tier === 'mid' ? '中期攻城' : '新手攻城';
-  const text = `守城預覽：${squad.length} 人｜防守戰力 ${totalPower}｜預估敵方 ${enemyPower}｜${threatLabel}｜前排 ${tauntCount}｜治療 ${healCount}｜城牆 ${Math.max(0, Math.round(wall.hp))}/${wall.maxHp}${risks.length ? `｜風險：${risks.join('、')}` : '｜編制大致完整'}`;
+  const combo = squadComboInfo(squad);
+  const text = `守城預覽：${squad.length} 人｜防守戰力 ${totalPower}｜預估敵方 ${enemyPower}｜${threatLabel}｜前排 ${tauntCount}｜治療 ${healCount}｜城牆 ${Math.max(0, Math.round(wall.hp))}/${wall.maxHp}｜${combo.text}${risks.length ? `｜風險：${risks.join('、')}` : '｜編制大致完整'}`;
   return {
     wave,
     threat: threat.tier,
@@ -3249,7 +3335,8 @@ function worldSquadPreview(zoneArg) {
   }
   if (levelGap > 0) risks.push(`平均等級低於建議 ${levelGap} 級`);
   if (squad.length && counters === 0) risks.push('目前隊伍沒有對應首領弱點的攻擊屬性');
-  const text = `遠征隊預覽：${items.length} 人｜總戰力 ${totalPower}｜平均 Lv.${avgLevel}｜對策 ${counters}｜前排 ${tauntCount}｜治療技 ${healSkillCount}｜輸出 ${dpsCount}${risks.length ? `｜風險：${risks.join('、')}` : '｜編制大致完整'}`;
+  const combo = squadComboInfo(squad);
+  const text = `遠征隊預覽：${items.length} 人｜總戰力 ${totalPower}｜平均 Lv.${avgLevel}｜對策 ${counters}｜前排 ${tauntCount}｜治療技 ${healSkillCount}｜輸出 ${dpsCount}｜${combo.text}${risks.length ? `｜風險：${risks.join('、')}` : '｜編制大致完整'}`;
   return { zone: zone.id, squad: items, totalPower, avgLevel, counters, tauntCount, healerCount, healSkillCount, healStatOnlyCount, dpsCount, levelGap, missing: squad.length === 0, roleAlerts, risks, text };
 }
 
@@ -4096,9 +4183,13 @@ function siegeThreat(wave) {
       Math.max(3, Math.round(fieldCap() * 1.15) - (playerFactor < 0.7 ? 1 : 0))
     ));
 
+  // v1189 攻城怪隨章節變強：破關後每攻略一區第二章 +5%（上限+50%），前期不卡牆、後期不升級佈置守不住
+  const ch2Cleared = WORLD_ZONES.filter(z => z.chapter === 2 && state?.stats?.clearedZones?.[z.id]).length;
+  const chapterFactor = 1 + Math.min(0.5, ch2Cleared * 0.05) + (state?.endingDone ? 0.1 : 0);
   return {
     wave: w,
     tier,
+    chapterFactor,
     // 第 25 天後敵人也會慢慢變多（上限 10），否則後期永遠是 8 隻、越打越沒壓力。
     // 起步期（1～8 晚）玩家通常只有 2 人、主角還只有 Lv.2～4 且沒裝備，
     // 6 隻怪圍 2 個人的結果是「主角一定倒、然後全員撤退」，連兩晚就卡死。
@@ -4128,7 +4219,7 @@ function siegeThreat(wave) {
     // 不然「預估敵方戰力」會跟實際打起來的硬度對不上。
     hpLengthPush: Math.min(w <= 8 ? 1.3 : 2.0, Math.max(1, 1 + (Math.max(0, powerRatio - 1.3)) * 0.75)), // v1168 前期血量不再拖長
     special: specialNight(w),
-    hpScale: (specialNight(w)?.hpMult || 1) * (1 + (w <= 20 ? w * 0.024 : 0.48 + (w - 20) * 0.010) + late * 0.003) * (1 + Math.min(0.3, deep * 0.004)) * (1 - relief * 0.5) * hpFactor,
+    hpScale: chapterFactor * (specialNight(w)?.hpMult || 1) * (1 + (w <= 20 ? w * 0.024 : 0.48 + (w - 20) * 0.010) + late * 0.003) * (1 + Math.min(0.3, deep * 0.004)) * (1 - relief * 0.5) * hpFactor,
     playerFactor,
     // 起步期教學保護：實機第 5～7 晚連續撤退，血量交換是「我方 194 傷害／承傷 215」，
     // 兩隻角色 209 總血被 3 隻小怪磨光。起步期（1～8 晚）敵人傷害再降 35%，
@@ -4136,7 +4227,7 @@ function siegeThreat(wave) {
     // 實機第 12 晚：5 隻怪在「六回合內」打出 218 承傷（我方總血 217），戰鬥約 6 秒就結束，
     // 我方只打出 5 次攻擊 —— 也就是「一開場就被集火打死」，玩家看到的是滿血進場、瞬間躺平。
     // 中前期基礎傷害再降（0.45 → 0.35），讓 5 隻怪的火力落在 8 秒以上，玩家才有時間清怪。
-    combatScale: (0.45 + (w <= 20 ? w * 0.02 : 0.4 + (w - 20) * 0.012) + late * 0.002) * (w <= 8 ? 0.65 : Math.max(0.65, Math.min(1, 1 - Math.max(0, 14 - w) * 0.07))) * (1 + Math.min(0.32, deep * 0.004)) * (1 - relief) * (0.72 + 0.28 * playerFactor) * (w <= 8 ? 1 : 1 + Math.min(0.35, (w - 8) * 0.02)), // v1178 第9晚起守城漸進加壓，前8晚不動
+    combatScale: chapterFactor * (0.45 + (w <= 20 ? w * 0.02 : 0.4 + (w - 20) * 0.012) + late * 0.002) * (w <= 8 ? 0.65 : Math.max(0.65, Math.min(1, 1 - Math.max(0, 14 - w) * 0.07))) * (1 + Math.min(0.32, deep * 0.004)) * (1 - relief) * (0.72 + 0.28 * playerFactor) * (w <= 8 ? 1 : 1 + Math.min(0.35, (w - 8) * 0.02)), // v1178 第9晚起守城漸進加壓，前8晚不動
     relief, defeatStreak: streak,
     // 只調 combatScale 對「整數化的怪物 atk」幾乎沒用：12 × 0.68 和 12 × 0.63 都會四捨五入成 8，
     // 所以第 12、13 晚明明調降了係數，實機承傷還是 218 / 220。這裡改成在 atk 上再乘一個折扣，
@@ -4154,6 +4245,77 @@ function siegeThreat(wave) {
   };
 }
 
+// ===== v1189 家園完整設計（楊城市拍板）=====
+// 佈置格 4×4（plot-1..16）；最下排 plot-13..16 是進攻路線前線。
+function plotGridIndex(plot) { const i = PLOT_IDS.indexOf(plot); return i >= 0 ? i : -1; }
+function isFrontlinePlot(plot) { return plotGridIndex(plot) >= 12; }
+function adjacentBuildingIds(id) {
+  const plot = homeBuildingState(id)?.plot; const i = plotGridIndex(plot);
+  if (i < 0) return [];
+  const r = Math.floor(i / 4), c = i % 4, out = [];
+  [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].forEach(([rr, cc]) => {
+    if (rr < 0 || rr > 3 || cc < 0 || cc > 3) return;
+    const occ = buildingAtPlot(PLOT_IDS[rr * 4 + cc], id);
+    if (occ) out.push(occ.id);
+  });
+  return out;
+}
+// 相鄰加成：生產相鄰倉庫產量+20%；箭塔/陷阱相鄰城牆傷害+20%
+function buildingAdjacencyBonus(id) {
+  const def = HOME_BUILDING_DEFS.find(d => d.id === id);
+  if (!def || !homeBuildingState(id)?.plot) return 0;
+  const adj = adjacentBuildingIds(id);
+  if (def.kind === 'production' && adj.includes('warehouse')) return 0.2;
+  if ((id === 'tower' || id === 'trap') && adj.includes('wall')) return 0.2;
+  return 0;
+}
+function buildingDamaged(id) {
+  const until = Number(state.home?.damaged?.[id]) || 0;
+  return until >= state.day;
+}
+function productionMultFor(id) {
+  let mult = 1 + buildingAdjacencyBonus(id);
+  if (buildingDamaged(id)) mult *= 0.5; // 受損產量減半，修復或隔天自動修好
+  if ((Number(state.home?.prodPenaltyDay) || 0) === state.day) mult *= 0.9; // 攻破隔天生產-10%
+  return mult;
+}
+function homeLayoutInfo() {
+  const placed = HOME_BUILDING_DEFS.filter(d => homeBuildingState(d.id)?.plot);
+  const adjacencyCount = placed.filter(d => buildingAdjacencyBonus(d.id) > 0).length;
+  const frontlineCount = placed.filter(d => ['tower', 'trap', 'wall'].includes(d.id) && isFrontlinePlot(homeBuildingState(d.id).plot)).length;
+  const totalLevels = placed.reduce((s, d) => s + (homeBuildingState(d.id).level || 1), 0);
+  const score = Math.min(100, placed.length * 5 + adjacencyCount * 10 + frontlineCount * 10 + totalLevels * 2);
+  const borrowedCount = defenders().filter(h => state.home?.borrowed?.[h.uid]).length;
+  // 佈置評分換遠征加成（最高+10%）；駐守借遠征隊的人時加成打折一半，畫面講清楚
+  const expeditionBonus = (score / 100) * 0.10 * (borrowedCount ? 0.5 : 1);
+  const damagedIds = placed.filter(d => buildingDamaged(d.id)).map(d => d.id);
+  return { score, adjacencyCount, frontlineCount, placedCount: placed.length, totalLevels, borrowedCount, expeditionBonus, damagedIds,
+    expeditionCount: worldDefenders().length, defenseCount: defenders().length };
+}
+function repairBuilding(id) {
+  const def = HOME_BUILDING_DEFS.find(d => d.id === id);
+  if (!def || !buildingDamaged(id)) return;
+  const level = homeBuildingState(id)?.level || 1;
+  const cost = { wood: 3 + level, stone: 3 + level };
+  if (!payCost(cost)) return;
+  delete state.home.damaged[id];
+  addLog(`🔧 ${def.name} 修復完成，產量恢復（花費 ${resourceEntriesText(cost, { sep: ' / ' })}）。`);
+  afterChange();
+}
+function claimLayoutReward() {
+  const info = homeLayoutInfo();
+  if ((Number(state.home.layoutClaimDay) || 0) === state.day) { addLog('佈置獎勵今天已領取，明天再來。'); render(); return; }
+  if (info.score <= 0) { addLog('先把建築放上空地，佈置評分才有獎勵。'); render(); return; }
+  state.home.layoutClaimDay = state.day;
+  const coin = info.score, wood = Math.floor(info.score / 10), stone = Math.floor(info.score / 10);
+  state.resources.coin = (state.resources.coin || 0) + coin;
+  state.resources.wood = (state.resources.wood || 0) + wood;
+  state.resources.stone = (state.resources.stone || 0) + stone;
+  clampResources();
+  addLog(`🏡 佈置評分 ${info.score}/100：每日獎勵金幣 ${coin}、木材 ${wood}、石頭 ${stone}；遠征加成 +${Math.round(info.expeditionBonus * 100)}%。`);
+  afterChange();
+}
+
 function defenseBuildingBonuses() {
   const wall = state.defense.wall;
   const tower = state.defense.tower;
@@ -4163,12 +4325,14 @@ function defenseBuildingBonuses() {
   const towerLevel = tower.plot ? Number(tower.level) || 1 : 0;
   const barracksLevel = barracks.plot ? Number(barracks.level) || 1 : 0;
   const trapLevel = trap.plot ? Number(trap.level) || 1 : 0;
-  const wallHp = wallLevel > 0 ? wallLevel * 18 : 0; // v1178 城牆一蓋就有感（原 Lv.1 給 0）
+  // v1189 防線位置：塔/陷阱在前線（進攻路線）傷害+30%、相鄰城牆再+20%；城牆在前線吸收+30%
+  const frontMult = id => isFrontlinePlot(homeBuildingState(id)?.plot) ? 1.3 : 1;
+  const wallHp = wallLevel > 0 ? Math.round(wallLevel * 18 * frontMult('wall')) : 0; // v1178 城牆一蓋就有感（原 Lv.1 給 0）
   const wallDef = wallLevel > 0 ? (wallLevel - 1) * 2 : 0;
-  const towerAtk = towerLevel > 0 ? towerLevel * 3 : 0; // v1178 箭塔一蓋就有感（原 Lv.1 給 0）
+  const towerAtk = towerLevel > 0 ? Math.round(towerLevel * 3 * frontMult('tower') * (1 + buildingAdjacencyBonus('tower'))) : 0; // v1178 箭塔一蓋就有感（原 Lv.1 給 0）
   const barracksHp = barracksLevel > 0 ? (barracksLevel - 1) * 8 : 0;
   const barracksAtk = barracksLevel > 0 ? barracksLevel - 1 : 0;
-  const trapDamage = trapLevel > 0 ? trapLevel * 14 : 0; // v1178 陷阱開場傷害有感
+  const trapDamage = trapLevel > 0 ? Math.round(trapLevel * 14 * frontMult('trap') * (1 + buildingAdjacencyBonus('trap'))) : 0; // v1178 陷阱開場傷害有感
   const bonusPower = Math.round((wallHp + barracksHp) / 20 + wallDef * 1.8 + (towerAtk + barracksAtk) * 2.2);
   return { wallLevel, towerLevel, barracksLevel, trapLevel, wallHp, wallDef, towerAtk, barracksHp, barracksAtk, trapDamage, bonusPower };
 }
@@ -5230,6 +5394,7 @@ function roWorldSnapshotMessage() {
       spriteUrl: enemy.spriteUrl || '../assets/sprites/slime-sprite-sheet.webp',
       boss: Boolean(enemy.boss),
       elite: Boolean(enemy.elite),
+      mechanic: enemy.mechanic || null,
       ...bossPhaseSnapshot(enemy),
       statuses: statusList(enemy).map(({ type, turns, power, def }) => ({ type, label: def.label, icon: def.icon, turns, power })),
       drops: roEnemyDrops(enemy)
@@ -6073,7 +6238,8 @@ function productionTick() {
     if (!building.plot || !hero || hero.assignment !== buildingId) return;
     const before = { level: hero.level, exp: hero.exp, threshold: expNextThreshold(hero) };
     const prod = productionOf(hero, def.resource);
-    const amount = prod > 0 ? Math.max(1, Math.round((def.base + building.level) * 0.35 + prod * (1 + building.level * 0.12))) : Math.max(1, Math.round(def.base * 0.15));
+    const baseAmount = prod > 0 ? Math.max(1, Math.round((def.base + building.level) * 0.35 + prod * (1 + building.level * 0.12))) : Math.max(1, Math.round(def.base * 0.15));
+    const amount = Math.max(1, Math.round(baseAmount * productionMultFor(buildingId))); // v1189 相鄰/受損/攻破隔天倍率
     state.resources[def.resource] = (state.resources[def.resource] || 0) + amount;
     reward.resources[def.resource] = (reward.resources[def.resource] || 0) + amount;
     gainExp(hero, 1);
@@ -6387,6 +6553,7 @@ function setupDefenders() {
     applyHomeDefenseBonuses(defender);
     return defender;
   });
+  applySquadCombo(state.battle.defenders, defenders()); // v1189 技能搭配進戰鬥數值
 }
 
 function defenseRoTick() {
@@ -6720,6 +6887,11 @@ function settleNightInner(win) {
     awardResource('shard', 1);
     awardResource('scrap', 2);
     awardResource('coin', 22 + wave * 6);
+    // v1189 守住獎勵約攻破損失1.5倍：以當日資源20%損失估值補金幣（有上限防通膨）
+    const lossValue = Object.entries(state.resources).reduce((s, [k, v]) => (k === 'coin' || k === 'dust') ? s : s + Math.floor((Number(v) || 0) * 0.2), 0);
+    const awardValue = Object.values(reward.resources).reduce((s, v) => s + v, 0);
+    const topUp = Math.max(0, Math.min(50 + wave * 10, Math.round(lossValue * 1.5) - awardValue));
+    if (topUp > 0) { awardResource('coin', topUp); reward.bonuses.push(`守住獎勵約攻破損失1.5倍：補給金幣 ${topUp}`); }
     const special = specialNight(wave);
     if (special) {
       const bonus = Math.round((special.rewardMult - 1) * 100);
@@ -6799,6 +6971,17 @@ function settleNightInner(win) {
     state.defense.wall.hp = state.defense.wall.plot
       ? Math.round(state.defense.wall.maxHp * 0.35)
       : state.defense.wall.maxHp;
+    // v1189 攻破代價：1-2棟建築受損產量減半（修復少量材料、隔天自動修好）＋隔天生產-10%；不刪檔不掉裝備等級
+    state.home = state.home || { damaged: {}, borrowed: {}, prodPenaltyDay: 0, layoutClaimDay: 0 };
+    const placedDefs = HOME_BUILDING_DEFS.filter(d => homeBuildingState(d.id)?.plot);
+    const shuffled = placedDefs.slice().sort(() => Math.random() - 0.5);
+    const damagedNow = shuffled.slice(0, Math.min(placedDefs.length, wave >= 10 ? 2 : 1));
+    damagedNow.forEach(d => { state.home.damaged[d.id] = wave + 1; });
+    state.home.prodPenaltyDay = wave + 1;
+    if (damagedNow.length) {
+      reward.bonuses.push(`建築受損：${damagedNow.map(d => d.name).join('、')} 產量減半（可修復）；隔天生產-10%`);
+      reward.detail += ` 受損建築：${damagedNow.map(d => d.name).join('、')}（產量減半，修復少量木材/石頭或隔天自動修好）；隔天生產-10%。`;
+    }
     // 金幣原本只在「勝利」時發（15 + 3×晚數），連敗的晚上一個金幣都沒有，
     // 而金幣是抽卡唯一貨幣 → 實機 D43–D48 連敗六晚，金幣整整卡在 143 動不了，
     // 十連永遠是灰的。失敗也給一半守城津貼，抽卡才有翻身的機會。
@@ -6864,6 +7047,18 @@ function finalizeMorning() {
     return;
   }
   syncSiegeCrystals();
+  // v1189 受損建築隔天自動修好；兵營（輔助）早晨自動治療傷兵
+  if (state.home?.damaged) {
+    const repaired = Object.keys(state.home.damaged).filter(id => (Number(state.home.damaged[id]) || 0) < state.day + 1);
+    repaired.forEach(id => delete state.home.damaged[id]);
+    if (repaired.length) addLog(`🔧 受損建築已修好：${repaired.map(id => HOME_BUILDING_DEFS.find(d => d.id === id)?.name || id).join('、')}。`);
+  }
+  if (state.defense.barracks.plot) {
+    const healCap = Math.ceil((state.defense.barracks.level || 1) / 2);
+    const healed = state.roster.filter(h => h.injured).slice(0, healCap);
+    healed.forEach(h => { h.injured = false; });
+    if (healed.length) addLog(`🏥 兵營輔助治療：${healed.map(h => h.name).join('、')} 已恢復。`);
+  }
   state.postNight = false;
   state.phase = 'day';
   state.day += 1;
@@ -6928,6 +7123,19 @@ function worldSkirmishEstimate(isBoss = false, zone = currentZone()) {
   const total = spec.count * avgPower * avgLevelScale * spec.swarmScale * eliteMult;
   return Math.max(40, Math.round(total));
 }
+
+// v1189 第二章8首領各一機制（戰鬥內提示、自動戰鬥可應對不卡死）
+const CH2_BOSS_MECHANICS = {
+  'rift-ferry': { id: 'shield', name: '星骸護盾', desc: '開場護盾吸收15%生命傷害，先打碎護盾' },
+  'starshard-wastes': { id: 'enrage', name: '晶砂狂暴', desc: '生命低於40%攻擊+30%，留治療應對' },
+  'counterflow-river': { id: 'reflect', name: '逆流反傷', desc: '反彈10%所受傷害，坦克與治療更重要' },
+  'beyond-flower': { id: 'regen', name: '彼岸花療', desc: '每8秒回復2%生命，集中火力壓過回復' },
+  'star-devour-abyss': { id: 'splash', name: '噬星範圍', desc: '攻擊濺射其他隊員30%傷害，全隊血量要顧' },
+  'end-corridor': { id: 'seal', name: '時間封印', desc: '攻擊使目標技能冷卻+2秒，靠普攻與多人輸出' },
+  'rift-throne': { id: 'transform', name: '王座變身', desc: '階段變身後減傷與攻擊再提升，速戰速決' },
+  'beyond-end': { id: 'summon', name: '召喚星光', desc: '每10秒召喚星光治療隨從10%，先清隨從' }
+};
+function bossMechanicForZone(zone) { const m = zone?.chapter === 2 ? (CH2_BOSS_MECHANICS[zone.id] || null) : null; return m ? { ...m, icon: `../assets/icons/styles/mech-${m.id}.webp` } : null; }
 
 function startWorldSkirmish(autoEngage = true, isBoss = false) {
   const w = state.world;
@@ -7077,6 +7285,7 @@ function startWorldSkirmish(autoEngage = true, isBoss = false) {
       hit: 100,
       boss: true,
       apocalypse,
+      mechanic: bossMechanicForZone(zone),
       trait: zone.boss.trait || '',
       spriteUrl: bossProfile?.spriteSheet || '../assets/sprites/slime-sprite-sheet.webp',
       spriteNativeLeft: Boolean(bossProfile?.nativeLeft),
@@ -7085,7 +7294,7 @@ function startWorldSkirmish(autoEngage = true, isBoss = false) {
     });
   }
 
-  const homeSupport = isBoss ? Math.min(0.35, defensePower() / 600) : 0;
+  const homeSupport = Math.min(0.35, (isBoss ? defensePower() / 600 : 0) + homeLayoutInfo().expeditionBonus); // v1189 佈置評分遠征加成
   w.homeSupport = homeSupport;
   w.enemies = enemies;
   w.defenders = squad.map(hero => {
@@ -7100,6 +7309,7 @@ function startWorldSkirmish(autoEngage = true, isBoss = false) {
     snap.taunting = defenderTaunting(snap);
     return snap;
   });
+  applySquadCombo(w.defenders, squad); // v1189 技能搭配
   w.defenders.forEach((defender, index) => ensureUnitVisual(defender, 'def', index, w.defenders.length));
   enemies.forEach((monster, index) => ensureUnitVisual(monster, 'enemy', index, enemies.length));
   w.mode = 'roam';
@@ -7118,8 +7328,9 @@ function startWorldSkirmish(autoEngage = true, isBoss = false) {
   w.battleId = state.uid++;
   w.lastDamage = 0;
   w.lastDefenderDamage = 0;
+  const bossMech = isBoss ? bossMechanicForZone(zone) : null;
   w.report = isBoss
-    ? `已遭遇${zone.boss.name}（Lv.${zone.bossLevel}）與隨從；家園防守支援 +${Math.round(homeSupport * 100)}%，小隊自動接戰中。`
+    ? `已遭遇${zone.boss.name}（Lv.${zone.bossLevel}）與隨從；${bossMech ? `首領機制「${bossMech.name}」：${bossMech.desc}；` : ''}家園防守支援 +${Math.round(homeSupport * 100)}%，小隊自動接戰中。`
     : `已在${zone.name}（${zone.level}）遭遇 ${enemies.length} 隻${zone.enemyRaces.join('／')}怪物，小隊自動索敵接戰中。`;
   addLog(isBoss ? `區域首領戰：${zone.name} ${zone.boss.name}（Lv.${zone.bossLevel}）。` : `大世界探索：${zone.name}（${zone.level}），${enemies.length} 隻${zone.enemyRaces.join('／')}怪物等待接戰。`);
   afterChange();
@@ -7169,7 +7380,7 @@ function startEventBossBattle(bossId) {
   const zone = currentZone();
   const level = Math.max(zone.bossLevel || 65, 65);
   const enemy = eventBossCombatEnemy(boss, level);
-  const homeSupport = Math.min(0.35, defensePower() / 600);
+  const homeSupport = Math.min(0.35, defensePower() / 600 + homeLayoutInfo().expeditionBonus); // v1189 佈置評分遠征加成
   w.homeSupport = homeSupport;
   w.enemies = [enemy];
   w.defenders = squad.map(hero => {
@@ -7184,6 +7395,7 @@ function startEventBossBattle(bossId) {
     snap.taunting = defenderTaunting(snap);
     return snap;
   });
+  applySquadCombo(w.defenders, squad); // v1189 技能搭配
   w.defenders.forEach((defender, index) => ensureUnitVisual(defender, 'def', index, w.defenders.length));
   w.enemies.forEach((monster, index) => ensureUnitVisual(monster, 'enemy', index, w.enemies.length));
   w.mode = 'roam';
@@ -7623,7 +7835,8 @@ function buildingUpgradeCost(id, level) {
     wood: 18 * level,
     stone: 12 * level,
     iron: 4 * level,
-    ...processedCost(level, ['plank', 'stoneblock'])
+    ...processedCost(level, ['plank', 'stoneblock']),
+    ...(level >= 6 ? { ore: level - 5 } : {}) // v1189 第二章材料回流升級建築
   };
 }
 
@@ -7631,7 +7844,7 @@ function defenseUpgradeCost(type, level) {
   return {
     wall: { stone: 20 * level, iron: 8 * level, ...processedCost(level, ['stoneblock']) },
     tower: { wood: 20 * level, stone: 10 * level, iron: 4 * level, leather: 2 * level, ...processedCost(level, ['plank']) },
-    barracks: { iron: 10 * level, coin: 20 * level }
+    barracks: { iron: 10 * level, coin: 20 * level, ...(level >= 6 ? { shard: level - 5 } : {}) }
   }[type] || {};
 }
 
@@ -7685,18 +7898,18 @@ function homeUpgradePreview(def) {
       next,
       current,
       nextValue,
-      text: `產量約 ${resourceText(bd.resource, current)} → ${resourceText(bd.resource, nextValue)}/tick；等級加成 ${level * 12}% → ${next * 12}%`
+      text: `產量約 ${resourceText(bd.resource, current)} → ${resourceText(bd.resource, nextValue)}/tick（漲幅 +${current ? Math.round((nextValue / current - 1) * 100) : 0}%）；等級加成 ${level * 12}% → ${next * 12}%`
     };
   }
   if (def.id === 'wall') {
     const current = b.maxHp;
     const nextValue = current + 40;
-    return { level, next, current, nextValue, text: `城牆耐久 ${current} → ${nextValue}（+40）` };
+    return { level, next, current, nextValue, text: `城牆耐久 ${current} → ${nextValue}（+40，漲幅 +${Math.round(40 / current * 100)}%）；防線吸收同步提升` };
   }
   if (def.id === 'tower') {
     const current = b.power;
     const nextValue = current + 8;
-    return { level, next, current, nextValue, text: `塔戰力 ${current} → ${nextValue}（+8，配置後生效）` };
+    return { level, next, current, nextValue, text: `塔戰力 ${current} → ${nextValue}（+8，漲幅 +${Math.round(8 / current * 100)}%，配置後生效）` };
   }
   if (def.id === 'barracks') {
     const current = fieldCap();
@@ -7713,12 +7926,12 @@ function homeUpgradePreview(def) {
     const placed = Boolean(b.plot);
     const current = placed ? 120 + level * 80 : 120;
     const nextValue = placed ? 120 + next * 80 : 120;
-    const text = placed ? `資源上限 ${current} → ${nextValue}（+80）` : `放置後資源上限 ${120 + next * 80}（目前未配置）`;
+    const text = placed ? `資源上限 ${current} → ${nextValue}（+80，漲幅 +${Math.round(80 / current * 100)}%）` : `放置後資源上限 ${120 + next * 80}（目前未配置）`;
     return { level, next, current, nextValue, text };
   }
   const current = level * 8;
   const nextValue = next * 8;
-  return { level, next, current, nextValue, text: `陷阱傷害 ${current} → ${nextValue}（+8）` };
+  return { level, next, current, nextValue, text: `陷阱傷害 ${current} → ${nextValue}（+8，漲幅 +${Math.round(8 / current * 100)}%）` };
 }
 
 function upgradeBuilding(id) {
@@ -8069,6 +8282,10 @@ function assignHero(heroId, assignment, buildingId) {
     return;
   }
   Object.entries(state.buildings).forEach(([id, b]) => { if (b.worker === hero.uid) b.worker = null; });
+  // v1189 分隊借人：遠征隊被借去駐守時標記，遠征加成打折（畫面明示）
+  state.home = state.home || { damaged: {}, borrowed: {}, prodPenaltyDay: 0, layoutClaimDay: 0 };
+  if (hero.assignment === 'world' && assignment === 'defense') state.home.borrowed[hero.uid] = state.day;
+  else if (assignment !== 'defense') delete state.home.borrowed[hero.uid];
   hero.assignment = assignment;
   if (assignment === 'defense' || assignment === 'world') hero.position = hero.position || defaultPosition(hero.job);
   if (buildingId) {
@@ -9969,19 +10186,28 @@ function decomposeLooseGear() {
 // 玩家湊齊套裝後沒有任何手段把它推向自己的定位——坦的套裝可能洗出暴擊。
 // 這裡給四個方向，各自有固定成本，讓「這件要往哪個方向推」變成一個決定。
 const SET_REFORGE = {
-  assault: { name: '攻擊向', icon: '⚔️', hint: '攻擊、暴擊、暴傷', cost: { scrap: 3, coin: 30, essence: 1 } },
-  guard: { name: '防禦向', icon: '🛡️', hint: '防禦、血量、閃避', cost: { scrap: 3, coin: 30, essence: 1 } },
-  mend: { name: '治療向', icon: '🌿', hint: '治療、血量、命中', cost: { scrap: 3, coin: 30, essence: 1 } },
-  harvest: { name: '生產向', icon: '🌾', hint: '資源產出', cost: { scrap: 2, coin: 20 } }
+  assault: { name: '攻擊流', icon: '⚔️', hint: '攻擊、暴傷', cost: { scrap: 3, coin: 30, essence: 1 } },
+  crit: { name: '暴擊流', icon: '🎯', hint: '暴擊、暴傷', cost: { scrap: 3, coin: 30, essence: 1 } },
+  guard: { name: '生存流', icon: '🛡️', hint: '防禦、血量、閃避', cost: { scrap: 3, coin: 30, essence: 1 } },
+  swift: { name: '速度流', icon: '💨', hint: '閃避、命中、暴擊', cost: { scrap: 3, coin: 30, essence: 1 } },
+  mend: { name: '治療流', icon: '🌿', hint: '治療、血量、命中', cost: { scrap: 3, coin: 30, essence: 1 } },
+  harvest: { name: '生產流', icon: '🌾', hint: '資源產出', cost: { scrap: 2, coin: 20 } }
 };
 
 function rollDirectedSubStats(slot, dir) {
   const r = (min, range) => min + Math.floor(Math.random() * range);
   const sub = {};
   if (dir === 'assault') {
-    sub.atk = r(4, 5);
-    sub.crit = r(3, 4);
-    if (Math.random() < 0.5) sub.critDmg = r(8, 8);
+    sub.atk = r(5, 6);
+    if (Math.random() < 0.6) sub.critDmg = r(8, 8);
+  } else if (dir === 'crit') {
+    sub.crit = r(5, 5);
+    sub.critDmg = r(8, 10);
+    if (Math.random() < 0.5) sub.atk = r(2, 4);
+  } else if (dir === 'swift') {
+    sub.dodge = r(4, 4);
+    sub.hit = r(3, 3);
+    if (Math.random() < 0.6) sub.crit = r(3, 4);
   } else if (dir === 'guard') {
     sub.def = r(3, 4);
     sub.hp = r(16, 15);
@@ -10000,12 +10226,12 @@ function rollDirectedSubStats(slot, dir) {
 function reforgeSetPiece(equipId, dir) {
   const eq = equipById(equipId);
   const plan = SET_REFORGE[dir];
-  if (!eq || !plan) return;
-  if (!eq.set || !EQUIP_SETS[eq.set]) { addLog('這件不是套裝部件：散裝請用一般「重鑄副屬性」。'); return; }
+  if (!eq || !plan) return; // v1189 詞條流派重鑄所有裝備可選
   const costState = resourceCostState(plan.cost);
   if (!costState.enough) { addLog(`洗練材料不足：${costState.hint}。`); return; }
   if (!payCost(plan.cost)) return;
   eq.subStats = rollDirectedSubStats(eq.slot, dir);
+  eq.affixStyle = dir;
   const parts = [];
   const sub = eq.subStats || {};
   if (sub.atk) parts.push(`攻擊 +${sub.atk}`);
@@ -10017,7 +10243,7 @@ function reforgeSetPiece(equipId, dir) {
   if (sub.dodge) parts.push(`閃避 +${sub.dodge}%`);
   if (sub.hit) parts.push(`命中 +${sub.hit}%`);
   Object.entries(sub.production || {}).forEach(([k, v]) => parts.push(`${resourceText(k, v, '+')}`));
-  addLog(`🧩 套裝洗練：「${eq.name}」→ ${plan.name}（${parts.join('、')}）。`);
+  addLog(`🧩 詞條流派重鑄：「${eq.name}」→ ${plan.name}（${parts.join('、')}）；同流派2件啟動流派加成。`);
   afterChange();
   refreshRelatedModal();
 }
@@ -10028,7 +10254,8 @@ function reforgeEquipment(equipId) {
   const cost = { scrap: 2, coin: 20 };
   if (!payCost(cost)) return;
   eq.subStats = rollSubStats(eq.slot);
-  addLog(`重新鍛造「${eq.name}」的副屬性。`);
+  eq.affixStyle = null;
+  addLog(`重新鍛造「${eq.name}」的副屬性（流派未定）。`);
   afterChange();
   refreshRelatedModal();
 }
@@ -10078,8 +10305,10 @@ function craft(recipeId) {
   if (!payCost(adjustedCost)) return;
   if (recipe.equip) {
     const eq = makeEquipment(recipe.equip);
+    const style = state.ui?.craftStyle;
+    if (style && SET_REFORGE[style]) { eq.affixStyle = style; eq.subStats = rollDirectedSubStats(eq.slot, style); }
     state.equipment.push(eq);
-    addLog(`鍛造獲得裝備「${eq.name}」。`);
+    addLog(`鍛造獲得裝備「${eq.name}」${eq.affixStyle ? `（${SET_REFORGE[eq.affixStyle].name}詞條）` : ''}。`);
   }
   if (recipe.result) {
     Object.entries(recipe.result).forEach(([key, amount]) => {
@@ -10159,8 +10388,12 @@ function worldQuestProgress(quest) {
       ? (state.stats.bossKills || 0)
       : quest.metric === 'ending'
         ? (state.endingDone ? 1 : 0)
-        : quest.metric === 'ch2' // v1186 第二章主線進度
+        : quest.metric === 'ch2' // v1189 第二章主線每區一項
           ? chapter2ClearedCount()
+        : quest.metric === 'ch2finale'
+          ? (state.stats.clearedZones?.['beyond-end'] ? 1 : 0)
+        : quest.metric === 'ch3echo'
+          ? (state.worldQuests?.['ch2-finale'] ? 1 : 0)
         : Object.keys(state.stats.clearedZones || {}).length;
   return { current: Math.min(current, quest.target), target: quest.target };
 }
@@ -10242,21 +10475,28 @@ function renderWorldQuests() {
       .join('') || '<span class="quest-reward quest-reward-none">無額外資源</span>';
     const pct = Math.max(0, Math.min(100, Math.round((progress.current / Math.max(1, progress.target)) * 100)));
     const questState = claimed ? 'is-claimed' : done ? 'is-ready' : 'is-progress';
-    const mainTag = quest.metric === 'ch2' ? '<span class="quest-main-tag">主線・第二章</span>' : quest.metric === 'ending' ? '<span class="quest-main-tag">主線</span>' : '';
+    const mainTag = quest.metric === 'ch2' ? '<span class="quest-main-tag">主線・第二章</span>' : quest.metric === 'ch2finale' ? '<span class="quest-main-tag">主線・終章</span>' : quest.metric === 'ch3echo' ? '<span class="quest-main-tag">主線・第三章伏筆</span>' : quest.metric === 'ending' ? '<span class="quest-main-tag">主線</span>' : '';
+    const zoneArt = quest.zoneId ? (WORLD_ZONES.find(z => z.id === quest.zoneId)?.map || '') : '';
+    const questIcon = zoneArt ? `<img class="quest-zone-art" src="${zoneArt}" alt="">` : quest.icon;
     return `<div class="building-card world-quest-card ${questState}" data-quest-id="${quest.id}">
-      <div class="building-head"><strong>${quest.icon} ${quest.name}</strong>${mainTag}<span class="quest-progress-pill">${progress.current}/${progress.target}</span></div>
+      <div class="building-head"><strong>${questIcon} ${quest.name}</strong>${mainTag}<span class="quest-progress-pill">${progress.current}/${progress.target}</span></div>
       <div class="quest-bar"><span style="width:${pct}%"></span></div>
       <p class="quest-goal">${quest.desc.split('；')[0].split('，')[0]}｜目標 ${progress.current}/${progress.target}</p><details class="quest-desc" ${state.ui?.questOpen?.[quest.id]?'open':''} ontoggle="state.ui.questOpen=state.ui.questOpen||{};state.ui.questOpen['${quest.id}']=this.open"><summary>說明</summary><div class="muted">獎勵：${rewardText}</div></details>
       <div class="quest-rewards">${rewardChips}</div>
       <div class="building-actions">${action}</div>
     </div>`;
   };
-  // v1187 主線分組置頂：第二章主線 5 項全列（已領也顯示），不再被支線淹沒/誤數
-  const mainQuests = WORLD_QUESTS.filter(q => q.metric === 'ch2' || q.metric === 'ending');
-  const sideQuests = WORLD_QUESTS.filter(q => q.metric !== 'ch2' && q.metric !== 'ending');
+  // v1189 主線置頂：第二章8項+終章+伏筆；下一步未領可見、已領收合
+  const isMain = q => ['ch2', 'ch2finale', 'ch3echo', 'ending'].includes(q.metric);
+  const mainQuests = WORLD_QUESTS.filter(isMain);
+  const sideQuests = WORLD_QUESTS.filter(q => !isMain(q));
   const ch2Count = WORLD_QUESTS.filter(q => q.metric === 'ch2').length;
-  return `<p class="quest-sub">任務 ${WORLD_QUESTS.length} 項｜主線・第二章 ${ch2Count} 項｜已領 ${Object.keys(state.worldQuests||{}).length}｜第 ${state.day} 天</p>`
-    + `<h4 class="quest-group-title">✦ 主線（${mainQuests.length} 項）</h4><div class="card-row world-quests world-quests-main">${mainQuests.map(questCard).join('')}</div>`
+  const mainOpen = mainQuests.filter(q => !state.worldQuests[q.id]);
+  const mainClaimed = mainQuests.filter(q => state.worldQuests[q.id]);
+  const nextMain = mainOpen.find(q => q.metric === 'ch2') || mainOpen[0];
+  return `<p class="quest-sub">任務 ${WORLD_QUESTS.length} 項｜主線・第二章 ${ch2Count} 項｜已領 ${Object.keys(state.worldQuests||{}).length}｜第 ${state.day} 天${nextMain ? `｜下一步：${nextMain.name}` : '｜主線全完成'}</p>`
+    + `<h4 class="quest-group-title">✦ 主線（${mainQuests.length} 項）</h4><div class="card-row world-quests world-quests-main">${mainOpen.map(questCard).join('') || '<p class="muted">主線已全領取</p>'}</div>`
+    + (mainClaimed.length ? `<details class="quest-claimed"><summary>已領主線 ${mainClaimed.length} 項（收合）</summary><div class="card-row world-quests">${mainClaimed.map(questCard).join('')}</div></details>` : '')
     + `<h4 class="quest-group-title">支線（${sideQuests.length} 項）</h4><div class="card-row world-quests">${sideQuests.map(questCard).join('')}</div>`;
 }
 
@@ -12025,6 +12265,7 @@ function heroCard(h, opts = {}) {
       <div class="hero-facts">
         <div class="hero-fact"><span class="fact-key">裝備</span><span class="fact-val">${bound}</span></div>
         <div class="hero-fact"><span class="fact-key">套裝</span><span class="fact-val">${setSummary}</span></div>
+        <div class="hero-fact"><span class="fact-key">流派</span><span class="fact-val">${heroAffixStyleInfo(h).style ? `<img class="style-icon" src="${AFFIX_STYLES[heroAffixStyleInfo(h).style].icon}" alt="">` : ''}${heroAffixStyleInfo(h).text}</span></div>
         ${setText !== '無套裝共鳴' ? `<div class="hero-fact fact-sub"><span class="fact-key"></span><span class="fact-val">${setText}</span></div>` : ''}
         ${guardianText ? `<div class="hero-fact"><span class="fact-key">特化</span><span class="fact-val">${guardianText}</span></div>` : ''}
         <div class="hero-fact"><span class="fact-key">生產</span><span class="fact-val">${productionBonusText(h)}</span></div>
@@ -12037,6 +12278,7 @@ function heroCard(h, opts = {}) {
 
 function equipmentStatList(e) {
   const stats = [];
+  if (e.affixStyle && AFFIX_STYLES[e.affixStyle]) stats.push(`詞條流派：${AFFIX_STYLES[e.affixStyle].name}`);
   if (e.baseStats.atk) stats.push(`攻擊 ${e.baseStats.atk}`);
   if (e.baseStats.def) stats.push(`防禦 ${e.baseStats.def}`);
   if (e.baseStats.hp) stats.push(`血量 ${e.baseStats.hp}`);
@@ -12093,11 +12335,11 @@ function equipmentActionButtons(e) {
       <button data-action="punch-socket" data-id="${e.uid}" ${punchDisabled ? 'disabled' : ''}>${upgrade.punchable ? (punchDisabled ? `打孔｜${upgrade.punch.hint}` : `打孔 ${Math.round(punchChance(e) * 100)}%`) : '孔位已滿'}</button>
       <button data-action="refine-equipment" data-id="${e.uid}" ${refineDisabled ? 'disabled' : ''}>${refineDisabled ? `強化｜${upgrade.refine.hint}` : '強化'}</button>
       <button data-action="reforge-equipment" data-id="${e.uid}" ${reforgeDisabled ? 'disabled' : ''}>${reforgeDisabled ? `重鑄｜${upgrade.reforge.hint}` : '重鑄'}</button>
-      ${e.set && EQUIP_SETS[e.set] ? `<div class="set-reforge"><div class="muted">套裝洗練｜方向決定副屬性，成本如下</div>`
+      ${`<div class="set-reforge"><div class="muted">詞條流派重鑄｜選流派決定副屬性，同流派2件啟動加成</div>`
         + Object.entries(SET_REFORGE).map(([key, plan]) => {
           const st = resourceCostState(plan.cost);
-          return `<button data-action="reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="${st.hint}">${plan.name}｜${plan.hint}｜${resourceEntriesText(plan.cost, { sep: ' / ' })}${st.enough ? '' : `｜${st.hint}`}</button>`;
-        }).join('') + `</div>` : ''}
+          return `<button data-action="reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="${st.hint}"><img class="style-icon" src="../assets/icons/styles/style-${key}.webp" alt="">${plan.name}｜${plan.hint}｜${resourceEntriesText(plan.cost, { sep: ' / ' })}${st.enough ? '' : `｜${st.hint}`}</button>`;
+        }).join('') + `</div>`}
       <button data-action="upgrade-equipment" data-id="${e.uid}" ${upgradeDisabled ? 'disabled' : ''}>${upgradeDisabled ? `升階｜${owner ? '已裝備中' : e.locked ? '已鎖定' : !upgrade.nextQuality ? '已滿階' : dupCount === 0 ? '缺同名裝備' : upgrade.upgrade.hint}` : '升階'}</button>
       <button data-action="lock-equipment" data-id="${e.uid}">${e.locked ? '🔓 解鎖裝備' : '🔒 鎖定裝備'}</button>
       <button data-action="decompose-equipment" data-id="${e.uid}" ${owner || e.locked ? 'disabled' : ''}>${owner ? '分解｜已裝備中' : e.locked ? '分解｜已鎖定' : '分解換材料'}</button>${refineOreNote}`;
@@ -12109,7 +12351,7 @@ function equipmentCard(e) {
   const filled = e.slots.filter(Boolean).length;
   const setInfo = e.set && EQUIP_SETS[e.set] ? EQUIP_SETS[e.set] : null;
   const setName = setInfo ? setInfo.name : '無套裝';
-  const setBonusText = setInfo ? Object.entries(setInfo.bonus || {}).map(([tier,bonus]) => `${tier} 件｜${bonus.desc.replace(/^\d+ 件：/,'').split('、').join('<br>')}`).join('<br>') : '';
+  const setBonusText = setInfo ? Object.entries(setInfo.bonus || {}).map(([tier,bonus]) => `${tier} 件｜${bonus.desc.replace(/^\d+ 件：/,'').split('、').join('<br>')}`).join('<br>') + `<br>${setEffectTextForSet(e.set)}` : '';
   const qualityName = EQUIP_QUALITY[e.quality]?.name || e.quality;
   const compareHero = heroById(state.selectedHero);
   const currentSlot = compareHero && !owner ? state.equipment.find(x => x.boundHero === compareHero.uid && x.slot === e.slot && x.uid !== e.uid) : null;
@@ -12133,7 +12375,7 @@ function equipmentDetailHtml(e) {
   const slotMeta = EQUIP_SLOTS.find(slot => slot.id === e.slot) || { id: e.slot, name: slotName(e.slot), icon: '物' };
   const setInfo = e.set && EQUIP_SETS[e.set] ? EQUIP_SETS[e.set] : null;
   const setName = setInfo ? setInfo.name : '無套裝';
-  const setBonusText = setInfo ? Object.entries(setInfo.bonus || {}).map(([tier,bonus]) => `${tier} 件｜${bonus.desc.replace(/^\d+ 件：/,'').split('、').join('<br>')}`).join('<br>') : '';
+  const setBonusText = setInfo ? Object.entries(setInfo.bonus || {}).map(([tier,bonus]) => `${tier} 件｜${bonus.desc.replace(/^\d+ 件：/,'').split('、').join('<br>')}`).join('<br>') + `<br>${setEffectTextForSet(e.set)}` : '';
   const qualityName = EQUIP_QUALITY[e.quality]?.name || e.quality;
   const upgrade = equipmentUpgradeState(e);
   const recommendation = equipmentRecommendation(e);
@@ -13454,6 +13696,8 @@ document.addEventListener('click', (ev) => {
   if (action === 'inspect-equip') return inspectEquipment(id);
   if (action === 'inspect-card') return inspectCard(id);
   if (action === 'upgrade-building') return upgradeBuilding(id);
+  if (action === 'repair-building') return repairBuilding(id);
+  if (action === 'claim-layout-reward') return claimLayoutReward();
   if (action === 'upgrade-defense') return upgradeDefense(id);
   if (action === 'upgrade-all-buildings') return upgradeAllBuildings();
   if (action === 'place-production-set') return placeProductionSet();
@@ -13488,6 +13732,7 @@ document.addEventListener('click', (ev) => {
     return;
   }
   if (action === 'craft') return craft(id);
+  if (action === 'craft-style') { state.ui.craftStyle = btn.dataset.dir; addLog(`鍛造詞條流派切換為「${AFFIX_STYLES[state.ui.craftStyle].name}」。`); return afterChange(); }
   if (btn.dataset.tab) { state.selectedTab = btn.dataset.tab; document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b === btn)); afterChange(); scrollPageTop(); return; } // v1181 切頁回頂
   if (action && !['world-zone', 'assign-outpost', 'bag-owner', 'assign-building'].includes(action)) { // v1169 select 操作走 change，不可誤報尚未接線
     addLog(`操作「${action}」尚未接線或目前版本不支援；已記錄此原型問題。`);
@@ -13710,6 +13955,12 @@ if (
     expNextThreshold,
     confirmIntroName,
     setHomePlot,
+    homeLayoutInfo,
+    squadComboInfo,
+    heroAffixStyleInfo,
+    bossMechanicForZone,
+    repairBuilding,
+    claimLayoutReward,
     assignHero,
     productionTick,
     claimMilestone,

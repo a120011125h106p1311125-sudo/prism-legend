@@ -219,12 +219,17 @@ const WORLD_QUESTS = [
   { id: 'world-explore-2', name: '踏足新區域', icon: '🧭', metric: 'zones', target: 2, desc: '攻略 2 個不同探索區域，累積冒險材料。', reward: { dust: 6, ore: 2, shard: 4 }, check: s => Object.keys(s.stats.clearedZones || {}).length >= 2 },
   { id: 'world-boss-1', name: '首領討伐', icon: '👿', metric: 'boss', target: 1, desc: '擊退 1 名區域首領，取得高階強化材料。', reward: { essence: 2, ore: 2, scrap: 4 }, check: s => s.stats.bossKills >= 1 },
   { id: 'world-ending', name: '星界重綻', icon: '🌟', metric: 'ending', target: 1, desc: '討伐兩名滅世級首領，完成主線結局；此任務只記錄結局進度，不發放額外資源。', reward: {}, check: s => Boolean(s.endingDone) },
-  // v1186 第二章主線：逐區攻略，獎勵餵星紋覺醒/裂星鍛造（essence/shard/ore）
-  { id: 'ch2-ferry', name: '第二章・渡口', icon: '⛵', metric: 'ch2', target: 1, desc: '攻略裂星渡口，踏入裂星彼岸。', reward: { essence: 4, shard: 8, coin: 300 }, check: s => Boolean(s.stats.clearedZones?.['rift-ferry']) },
-  { id: 'ch2-wastes', name: '第二章・荒原星河', icon: '🌌', metric: 'ch2', target: 3, desc: '攻略第二章 3 區（至逆流星河）。', reward: { essence: 6, shard: 12, ore: 4, coin: 600 }, check: s => ['rift-ferry','starshard-wastes','counterflow-river'].filter(id => s.stats.clearedZones?.[id]).length >= 3 },
-  { id: 'ch2-abyss', name: '第二章・花庭深淵', icon: '🌸', metric: 'ch2', target: 5, desc: '攻略第二章 5 區（至噬星深淵）。', reward: { essence: 8, shard: 16, ore: 6, coin: 1000 }, check: s => ['rift-ferry','starshard-wastes','counterflow-river','beyond-flower','star-devour-abyss'].filter(id => s.stats.clearedZones?.[id]).length >= 5 },
-  { id: 'ch2-throne', name: '第二章・王座', icon: '👑', metric: 'ch2', target: 7, desc: '攻略第二章 7 區，討伐裂星之王。', reward: { essence: 12, shard: 24, ore: 8, coin: 1800 }, check: s => Boolean(s.stats.clearedZones?.['rift-throne']) },
-  { id: 'ch2-empress', name: '第二章・彼岸終焉', icon: '🌟', metric: 'ch2', target: 8, desc: '攻略第二章 8 區，討伐彼岸終焉女帝。', reward: { essence: 20, shard: 40, ore: 12, coin: 3000 }, check: s => Boolean(s.stats.clearedZones?.['beyond-end']) }
+  // v1189 第二章主線擴成每區一項共8項（舊id ch2-wastes/ch2-abyss 對應第3/5區，已領不重複領）
+  { id: 'ch2-ferry', name: '第二章・渡口', icon: '⛵', metric: 'ch2', target: 1, zoneId: 'rift-ferry', desc: '攻略裂星渡口，踏入裂星彼岸。', reward: { essence: 4, shard: 8, coin: 300, wood: 40, stone: 40 }, check: s => Boolean(s.stats.clearedZones?.['rift-ferry']) },
+  { id: 'ch2-starshard', name: '第二章・星屑荒原', icon: '🌌', metric: 'ch2', target: 2, zoneId: 'starshard-wastes', desc: '攻略星屑荒原，擊退星屑暴君。', reward: { essence: 5, shard: 10, ore: 3, coin: 450 }, check: s => Boolean(s.stats.clearedZones?.['starshard-wastes']) },
+  { id: 'ch2-wastes', name: '第二章・逆流星河', icon: '🌌', metric: 'ch2', target: 3, zoneId: 'counterflow-river', desc: '攻略逆流星河，溯源星龍守著河源。', reward: { essence: 6, shard: 12, ore: 4, coin: 600 }, check: s => Boolean(s.stats.clearedZones?.['counterflow-river']) },
+  { id: 'ch2-flower', name: '第二章・彼岸花庭', icon: '🌸', metric: 'ch2', target: 4, zoneId: 'beyond-flower', desc: '攻略彼岸花庭，喚醒花后夢境。', reward: { essence: 7, shard: 14, ore: 5, coin: 800, food: 60 }, check: s => Boolean(s.stats.clearedZones?.['beyond-flower']) },
+  { id: 'ch2-abyss', name: '第二章・噬星深淵', icon: '🌸', metric: 'ch2', target: 5, zoneId: 'star-devour-abyss', desc: '攻略噬星深淵，面對噬星者。', reward: { essence: 8, shard: 16, ore: 6, coin: 1000 }, check: s => Boolean(s.stats.clearedZones?.['star-devour-abyss']) },
+  { id: 'ch2-corridor', name: '第二章・終焉迴廊', icon: '🕰️', metric: 'ch2', target: 6, zoneId: 'end-corridor', desc: '攻略終焉迴廊，穿過停滯的時間。', reward: { essence: 10, shard: 20, ore: 7, coin: 1400, iron: 40 }, check: s => Boolean(s.stats.clearedZones?.['end-corridor']) },
+  { id: 'ch2-throne', name: '第二章・王座', icon: '👑', metric: 'ch2', target: 7, zoneId: 'rift-throne', desc: '攻略裂星王座，討伐裂星之王。', reward: { essence: 12, shard: 24, ore: 8, coin: 1800 }, check: s => Boolean(s.stats.clearedZones?.['rift-throne']) },
+  { id: 'ch2-empress', name: '第二章・彼岸終焉', icon: '🌟', metric: 'ch2', target: 8, zoneId: 'beyond-end', desc: '攻略彼岸終焉，討伐終焉女帝。', reward: { essence: 20, shard: 40, ore: 12, coin: 3000 }, check: s => Boolean(s.stats.clearedZones?.['beyond-end']) },
+  { id: 'ch2-finale', name: '彼岸終章', icon: '🌟', metric: 'ch2finale', target: 1, zoneId: 'beyond-end', desc: '女帝討伐後，彼岸裂縫緩緩收攏，家園燈火照亮新航路。', reward: { essence: 10, shard: 20, coin: 2000, wood: 80, stone: 80 }, check: s => Boolean(s.stats.clearedZones?.['beyond-end']) },
+  { id: 'ch3-echo', name: '裂星殘響', icon: '🔭', metric: 'ch3echo', target: 1, zoneId: 'beyond-end', desc: '終章後殘響指向未知星域：先收集線索，第三章尚未開放新區。', reward: { essence: 6, shard: 12, ore: 6, coin: 1200 }, check: s => Boolean(s.worldQuests?.['ch2-finale']) }
 ];
 
 // 怪物資料表已拆至 data-monsters.js（v890 模組化第一段），index.html 先載入。

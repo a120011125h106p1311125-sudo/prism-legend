@@ -22,7 +22,7 @@ function renderResources() {
   document.getElementById('resources').innerHTML = parts.join('');
 }
 
-function buildingFunctionText(id){return {farm:'生產食物',lumbercamp:'生產木材',quarry:'生產石頭',mine:'生產鐵礦',workshop:'加工材料',wall:'阻擋怪物',tower:'遠程攻擊',barracks:'增加名額',warehouse:'提高上限',trap:'造成傷害'}[id]||'家園建築';}
+function buildingFunctionText(id){return {farm:'生產：產食物',lumbercamp:'生產：產木材',quarry:'生產：產石頭',mine:'生產：產鐵礦',workshop:'生產：加工材料',wall:'防禦：吸收攻城傷害',tower:'防禦：守城遠程攻擊',barracks:'輔助：上場名額＋治療＋戰力',warehouse:'倉儲：提高資源上限',trap:'防禦：開場傷害攻城怪'}[id]||'家園建築';}
 function renderBuildings() {
   const list = document.getElementById('buildingList');
   const trapUnlocked = isUnlocked('trap');
@@ -79,7 +79,7 @@ function renderBuildings() {
   PLOT_IDS.forEach(plotId => {
     const occupant = buildingAtPlot(plotId);
     if (!occupant) {
-      homeGrid += `<button class="home-plot empty" data-action="place-building" data-plot="${plotId}"><span>＋ ${plotLabel(plotId)}</span></button>`;
+      homeGrid += `<button class="home-plot empty" data-action="place-building" data-plot="${plotId}"><span>＋ ${plotLabel(plotId)}${isFrontlinePlot(plotId) ? '・前線' : ''}</span></button>`;
       return;
     }
     const b = homeBuildingState(occupant.id);
@@ -91,11 +91,13 @@ function renderBuildings() {
     else if (occupant.id === 'barracks') meta = `上場 ${fieldCap()} 人／名冊 ${rosterCap()} 格｜戰力 +${(b.level - 1) * 5}%`;
     else if (occupant.id === 'warehouse') meta = `資源上限 ${resourceCap()}`;
     else meta = `陷阱傷害 ${b.level * 8}${trapUnlocked ? '' : ' · 未解鎖'}`;
+    const adjBonus = buildingAdjacencyBonus(occupant.id);
+    const tags = [adjBonus ? `相鄰+${Math.round(adjBonus * 100)}%` : '', isFrontlinePlot(b.plot) && ['tower','trap','wall'].includes(occupant.id) ? '前線+30%' : '', buildingDamaged(occupant.id) ? '受損產量減半' : ''].filter(Boolean).join('｜');
     homeGrid += `<button class="home-plot occupied" data-action="building-detail" data-id="${occupant.id}" title="點開查看配置、升級與移動">
       <div class="plot-card">
         <div class="plot-icon">${buildingIconHtml(occupant.id)}</div>
         <strong>${occupant.name}</strong>
-        <span class="plot-meta building-goal">Lv.${b.level}｜${buildingFunctionText(occupant.id)}｜${meta}</span>
+        <span class="plot-meta building-goal">Lv.${b.level}｜${buildingFunctionText(occupant.id)}｜${meta}${tags ? `｜${tags}` : ''}</span>
       </div>
     </button>`;
   });
@@ -120,6 +122,7 @@ function renderBuildings() {
     </div>`;
   });
 
+  workshop += `<div class="building-card craft-style-card"><div class="building-head"><strong>鍛造詞條流派</strong><span class="building-meta">目前：${AFFIX_STYLES[state.ui?.craftStyle || 'assault'].name}</span></div><p class="building-goal">鍛造裝備時詞條照選的流派產出，同流派2件啟動流派加成。</p><div class="building-actions">${Object.entries(AFFIX_STYLES).map(([key, st]) => `<button data-action="craft-style" data-dir="${key}" class="${(state.ui?.craftStyle || 'assault') === key ? 'active' : ''}"><img class="style-icon" src="${st.icon}" alt="">${st.name}</button>`).join('')}</div></div>`;
   workshop += setCollectionHtml();
   EQUIP_CRAFT.forEach(recipe => {
     const recipeState = recipeCostState(recipe.cost);
@@ -158,7 +161,17 @@ function renderBuildings() {
     </div>`;
   });
 
+  const layout = homeLayoutInfo();
+  const layoutClaimed = (Number(state.home?.layoutClaimDay) || 0) === state.day;
+  const damagedNames = layout.damagedIds.map(id => HOME_BUILDING_DEFS.find(d => d.id === id)?.name || id);
+  const layoutPanel = `<section class="home-group home-layout-panel">
+      <h3>🏡 家園佈置評分 ${layout.score}/100｜遠征加成 +${Math.round(layout.expeditionBonus * 100)}%</h3>
+      <div class="panel-note building-goal">白天遠征拿材料→晚上守城保生產→建築升級→遠征更遠｜相鄰加成 ${layout.adjacencyCount} 處（生產靠倉庫+20%、塔/陷阱靠城牆+20%）｜前線防禦 ${layout.frontlineCount} 座（最下排前線+30%）</div>
+      <div class="panel-note building-goal">遠征隊 ${layout.expeditionCount}/5 人｜駐守隊 ${layout.defenseCount} 人${layout.defenseCount === 0 ? '｜⚠️ 守軍 0 人，今晚擋不住' : ''}${layout.borrowedCount ? `｜借遠征隊 ${layout.borrowedCount} 人駐守，遠征加成打折一半` : ''}${damagedNames.length ? `｜受損：${damagedNames.join('、')}（產量減半）` : ''}</div>
+      <div class="building-actions"><button data-action="claim-layout-reward" ${layoutClaimed || !layout.score ? 'disabled' : ''}>${layoutClaimed ? '佈置獎勵今日已領' : `領取佈置獎勵（金幣 ${layout.score}）`}</button>${layout.damagedIds.map(id => `<button data-action="repair-building" data-id="${id}">修復${HOME_BUILDING_DEFS.find(d => d.id === id)?.name || id}</button>`).join('')}</div>
+    </section>`;
   list.innerHTML = `
+    ${layoutPanel}
     <section class="home-group">
       <h3>🎯 下一步追蹤</h3>
       ${tracker}
@@ -251,10 +264,13 @@ function openBuildingModal(buildingId) {
   const workerSelect = def.kind === 'production'
     ? `${busyNote}<label class="muted">指派工作者（主角或同伴）<select data-action="assign-building" data-building="${def.id}">${options}</select></label>`
     : '';
+  const adjBonus = buildingAdjacencyBonus(def.id);
+  const layoutTags = [adjBonus ? `相鄰+${Math.round(adjBonus * 100)}%` : '', isFrontlinePlot(b.plot) && ['tower','trap','wall'].includes(def.id) ? '前線（進攻路線）+30%' : '', buildingDamaged(def.id) ? '受損：產量減半，修復少量木材/石頭或隔天自動修好' : ''].filter(Boolean).join('｜');
   openModal(`<h2>${buildingIconHtml(def.id)} ${def.name}</h2>
-    <p class="building-goal">${def.name}｜${buildingFunctionText(def.id)}｜${meta}｜升級｜${resourceEntriesText(upgrade.cost, { sep: ' / ' })}｜${upgrade.hint}</p><details class="building-desc"><summary>說明</summary><div class="muted">預覽：${preview.text}</div></details>
+    <p class="building-goal">${def.name}｜${buildingFunctionText(def.id)}｜${meta}${layoutTags ? `｜${layoutTags}` : ''}｜升級｜${resourceEntriesText(upgrade.cost, { sep: ' / ' })}｜${upgrade.hint}</p><details class="building-desc"><summary>說明</summary><div class="muted">預覽：${preview.text}</div></details>
     ${workerSelect}
     <div class="unit-actions">
+      ${buildingDamaged(def.id) ? `<button data-action="repair-building" data-id="${def.id}">修復建築</button>` : ''}
       <button data-action="${upgradeAction}" data-id="${def.id}" ${upgradeDisabled}>升級</button>
       <button data-action="move-building" data-id="${def.id}">移動位置</button>
       <button data-close>關閉</button>

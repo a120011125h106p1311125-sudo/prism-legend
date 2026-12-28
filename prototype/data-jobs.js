@@ -455,17 +455,18 @@ const BUILDINGS = {
 };
 
 const PLOT_IDS = Array.from({ length: 16 }, (_, i) => `plot-${i + 1}`);
+// v1189 家園分類不重複：生產產資源／倉儲拉上限／防禦守城／輔助名額治療遠征
 const HOME_BUILDING_DEFS = [
-  { id: 'farm', kind: 'production', name: BUILDINGS.farm.name, iconFile: BUILDINGS.farm.iconFile },
-  { id: 'lumbercamp', kind: 'production', name: BUILDINGS.lumbercamp.name, iconFile: BUILDINGS.lumbercamp.iconFile },
-  { id: 'quarry', kind: 'production', name: BUILDINGS.quarry.name, iconFile: BUILDINGS.quarry.iconFile },
-  { id: 'mine', kind: 'production', name: BUILDINGS.mine.name, iconFile: BUILDINGS.mine.iconFile },
-  { id: 'workshop', kind: 'production', name: BUILDINGS.workshop.name, iconFile: BUILDINGS.workshop.iconFile },
-  { id: 'wall', kind: 'defense', name: '城牆', iconFile: 'wall' },
-  { id: 'tower', kind: 'defense', name: '箭塔', iconFile: 'tower' },
-  { id: 'barracks', kind: 'defense', name: '兵營', iconFile: 'barracks' },
-  { id: 'warehouse', kind: 'facility', name: '倉庫', iconFile: 'workshop' },
-  { id: 'trap', kind: 'facility', name: '守備陷阱', iconFile: 'trap' }
+  { id: 'farm', kind: 'production', cat: '生產', name: BUILDINGS.farm.name, iconFile: BUILDINGS.farm.iconFile },
+  { id: 'lumbercamp', kind: 'production', cat: '生產', name: BUILDINGS.lumbercamp.name, iconFile: BUILDINGS.lumbercamp.iconFile },
+  { id: 'quarry', kind: 'production', cat: '生產', name: BUILDINGS.quarry.name, iconFile: BUILDINGS.quarry.iconFile },
+  { id: 'mine', kind: 'production', cat: '生產', name: BUILDINGS.mine.name, iconFile: BUILDINGS.mine.iconFile },
+  { id: 'workshop', kind: 'production', cat: '生產', name: BUILDINGS.workshop.name, iconFile: BUILDINGS.workshop.iconFile },
+  { id: 'wall', kind: 'defense', cat: '防禦', name: '城牆', iconFile: 'wall' },
+  { id: 'tower', kind: 'defense', cat: '防禦', name: '箭塔', iconFile: 'tower' },
+  { id: 'barracks', kind: 'defense', cat: '輔助', name: '兵營', iconFile: 'barracks' },
+  { id: 'warehouse', kind: 'facility', cat: '倉儲', name: '倉庫', iconFile: 'workshop' },
+  { id: 'trap', kind: 'facility', cat: '防禦', name: '守備陷阱', iconFile: 'trap' }
 ];
 
 const PLOT_BUILD_COSTS = {
