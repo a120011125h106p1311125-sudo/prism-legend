@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1187';
+const APP_VERSION = 'prototype-1188';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -7335,7 +7335,7 @@ let battleWatchdogSig=''; let battleWatchdogSince=0; let battleWatchdogReloaded=
 function battleWatchdogBanner(text){ try{ let el=document.getElementById('battleWatchdogBanner'); if(!text){ if(el) el.remove(); return; } if(!el){ el=document.createElement('div'); el.id='battleWatchdogBanner'; el.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2000;background:#7a2d12;color:#fff;padding:10px 14px;text-align:center;font-size:15px;'; document.body.appendChild(el); } el.textContent=text; }catch(e){} }
 function tickWorldCooldown(){ const w=state.world; if(!w) return;
  if(w.cooldown>0){ w.cooldown-=1; if(w.cooldown<=0){ w.cooldown=0; render(); } return; } // v1177 補回遺失的冷卻/自動續打 tick（先前只有呼叫沒有定義，每秒丟錯、冷卻不倒數）
- if(w.mode==='idle'&&state.phase==='day'&&autoHuntEnabled&&autoChainArmed&&!modalOpen()&&state.stamina>=15&&worldDefenders().length) startWorldSkirmish(true,false); }
+ if(w.mode==='idle'&&state.phase==='day'&&state.page==='world'&&autoHuntEnabled&&autoChainArmed&&!modalOpen()&&state.stamina>=15&&worldDefenders().length){ addLog(`自動續打下一場野外：體力 -15（剩 ${state.stamina-15}）。`); startWorldSkirmish(true,false); } } // v1188 只在世界頁續打且明示扣體力，非結算多扣
 function battleWatchdog(){ const w=state.world; if(modalOpen()){battleWatchdogSince=Date.now();battleWatchdogBanner('');return;} if(!(w.active&&w.mode==='combat')||w.lootPending||!(w.enemies||[]).some(e=>e.hp>0)){battleWatchdogSig='';battleWatchdogReloaded=false;battleWatchdogBanner('');return;} const now=Date.now(); if(now-(lastRoMessageAt||0)<10000){battleWatchdogSince=now;battleWatchdogBanner('');return;} // v1177 iframe 仍有訊息＝戰鬥在跑（未命中/治療/走位時敵 HP 不變），不誤報卡住
  const sig=w.enemies.map(e=>Math.round(e.hp)).join(','); if(sig!==battleWatchdogSig){battleWatchdogSig=sig;battleWatchdogSince=now;return;} if(now-battleWatchdogSince>=15000) battleWatchdogBanner(`⚠️ 戰鬥畫面疑似卡住（${Math.floor((now-battleWatchdogSince)/1000)} 秒無進展），30 秒自動重載、60 秒安全結束退還體力…`); if(now-battleWatchdogSince<30000) return; if(now-battleWatchdogSince>=60000) battleWatchdogReloaded=true; const iframe=document.getElementById('roBattleIframe'); if(!battleWatchdogReloaded){ battleWatchdogReloaded=true; battleWatchdogSince=now; addLog('⚠️ 戰鬥畫面疑似卡住，正在重新載入戰鬥框…'); try{ if(iframe) iframe.src=iframe.src.split('#')[0]; }catch(e){} render(); return; } const refund=Math.max(0,Math.min(25,Number(w.staminaPaid)||15)); autoChainArmed=false; w.active=false; // v1177 安全結束後不自動續打，退還體力不被下一場立刻扣掉
  w.mode='idle'; w.enemies=[]; w.targetEid=null; w.cooldown=2; w.staminaPaid=0; state.stamina=Math.min(160,(state.stamina||0)+refund); battleWatchdogSig=''; battleWatchdogReloaded=false; const squadUids=state.roster.filter(h=>h.assignment==='world').map(h=>h.uid); if(squadUids.length) w.lastSquadUids=squadUids; addLog(`⚠️ 戰鬥卡住已安全結束：遠征隊編制保留待命，體力已退還 ${refund}（目前 ${state.stamina}），可直接再探索或入夜。`); battleWatchdogBanner(''); saveState(); render(); visibleNotice('戰鬥卡住已安全結束',`遠征隊編制保留，體力退還 ${refund}（目前 ${state.stamina}）。可直接再探索，或入夜守城。`); }
@@ -7514,8 +7514,8 @@ function settleWorld(win) {
       : w.isBoss
         ? `首領討伐成功：擊退 ${bossName}（${zone.bossLevel ? `Lv.${zone.bossLevel}` : zone.level}）！收穫 ${lootText}${loot.bonuses.length ? `｜${loot.bonuses.join('、')}` : ''}`
         : `遠征小隊擊退${zone.name}的野外怪物，已帶回區域材料。`;
-    w.cooldown = 2;
-    w.report += ` 整頓中（${w.cooldown} 秒）後可再出發，遠征隊在野外待命。`;
+    w.cooldown = 5; // v1188 結算後整頓拉長，自動續打不在結算瞬間扣下一場體力
+    w.report += ` 整頓中（${w.cooldown} 秒）；之後自動續打下一場野外（體力 -15），不想續打按「撤退回城」或切頁。`;
     addLog(w.isBoss ? `區域首領討伐成功：${zone.name} ${bossName}（${zone.bossLevel ? `Lv.${zone.bossLevel}` : zone.level}），區域收穫 ${lootText}，小隊 EXP +${expGain}。` : `大世界遭遇戰勝利：${zoneName}，區域收穫 ${lootText}，小隊 EXP +${expGain}。`);
   } else {
     state.stats.worldDefeats += 1;
@@ -13680,9 +13680,9 @@ if (
     if (!swHadController) return;
     // 戰鬥進行中先不重載，等這一輪結束後玩家自己刷新，避免斷線感。
     if (battleInProgress()) return;
-    // v1187 已進入遊戲不重載（首次進入新版被彈回標題根因）；新版下次開啟生效
-    if (enteredGame) { try { addLog('新版本已就緒，下次開啟遊戲生效（本次不中斷）。'); render(); } catch(e){} return; }
-    window.location.reload();
+    // v1188 SW 更新永不 reload：標題階段重載一樣是首次進入彈回標題（v1187 只擋已進遊戲未全擋）；新版下次開啟生效
+    try { addLog('新版本已就緒，下次開啟遊戲生效（本次不中斷）。'); if (enteredGame) render(); } catch(e){}
+    return;
   });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
