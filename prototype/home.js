@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1174';
+const APP_VERSION = 'prototype-1175';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -584,6 +584,13 @@ function normalizeState(s) {
     const favor = Math.max(0, Number(record.favor) || 0);
     if (favor > 0) s.zoneReputation[zoneId] = { favor, level: reputationLevel(favor) };
   });
+  const sanitizeExpMap = m => { const o={}; if(m&&typeof m==='object') Object.entries(m).forEach(([k,v])=>{ const n=nonNegativeInt(v); if(n>0) o[k]=n; }); return o; };
+  s.world.killExpByUid = sanitizeExpMap(s.world.killExpByUid);
+  s.world.pickupExpByUid = sanitizeExpMap(s.world.pickupExpByUid);
+  s.world.pickupCoin = nonNegativeInt(s.world.pickupCoin);
+  s.world.pickupExp = nonNegativeInt(s.world.pickupExp);
+  s.world.lastSquadUids = Array.isArray(s.world.lastSquadUids) ? s.world.lastSquadUids.map(Number).filter(Number.isFinite).slice(0,8) : [];
+  if (s.world.lastLoot && typeof s.world.lastLoot === 'object') { const lz = WORLD_ZONES.find(z=>z.id===s.world.lastLoot.zoneId); if (lz) s.world.lastLoot.zoneLevel = lz.level; }
   s.world.lootPending = false;
   s.world.lootDrops = [];
   s.world.lootAt = 0;
@@ -595,7 +602,7 @@ function normalizeState(s) {
   const allowedWorldKeys = new Set([
     'active', 'mode', 'targetEid', 'defenders', 'enemies', 'cooldown', 'zoneId', 'zone', 'zoneLevel', 'zoneDesc',
     'report', 'power', 'enemyPower', 'lastDamage', 'lastDefenderDamage', 'lastLoot', 'eventBossId', 'eventBossName',
-    'homeSupport', 'combatReport', 'isBoss', 'approaching', 'lootPending', 'lootDrops', 'lootAt'
+    'homeSupport', 'combatReport', 'isBoss', 'approaching', 'lootPending', 'lootDrops', 'lootAt', 'killExpByUid', 'pickupExpByUid', 'pickupCoin', 'pickupExp', 'lastSquadUids'
   ]);
   Object.keys(s.world).forEach(key => { if (!allowedWorldKeys.has(key)) delete s.world[key]; });
   s.stats = s.stats && typeof s.stats === 'object' ? s.stats : {};
@@ -702,6 +709,7 @@ function normalizeState(s) {
           beforeLevel: nonNegativeInt(member.beforeLevel),
           exp: nonNegativeInt(member.exp),
           expGain: nonNegativeInt(member.expGain),
+          settleExp: nonNegativeInt(member.settleExp), killExp: nonNegativeInt(member.killExp), pickupExp: nonNegativeInt(member.pickupExp), isPlayer: Boolean(member.isPlayer),
           threshold: nonNegativeInt(member.threshold),
           leveledUp: Boolean(member.leveledUp),
           dead: Boolean(member.dead)
@@ -721,7 +729,7 @@ function normalizeState(s) {
       expGain: nonNegativeInt(saved.expGain),
       pickupCoin: nonNegativeInt(saved.pickupCoin),
       pickupExp: nonNegativeInt(saved.pickupExp),
-      totalCoin: nonNegativeInt(saved.totalCoin),
+      totalCoin: Math.max(nonNegativeInt(saved.totalCoin), nonNegativeInt(saved.resources?.coin) + nonNegativeInt(saved.pickupCoin)),
       members: cleanMembers,
       injured: nonNegativeInt(saved.injured),
       bossNote: typeof saved.bossNote === 'string' ? saved.bossNote.slice(0, 60) : '',
@@ -1097,7 +1105,7 @@ function settleOfflineProgress() {
     bonusMaterial ? resourceText(bonusMaterial, 1) : null
   ].filter(Boolean).join('、');
   state.offlineReport = { minutes: Math.floor(minutes), heroes: squad.length, expEach, coin, baseMaterial, productionTicks: preview.productionTicks, productionResources: preview.productionResources, equipment: equipmentDrop, card: cardDrop, bonusMaterial };
-  addLog(`離線狩獵 ${state.offlineReport.minutes} 分鐘：EXP +${expEach}、金幣 +${coin}`);
+  addLog(`離線狩獵 ${state.offlineReport.minutes} 分鐘：EXP +${expEach}、金幣 +${coin}（開局金幣增加是離線收益，不是存檔異常）。`);
 }
 
 function saveState() {
@@ -4361,6 +4369,9 @@ function nearestAliveEnemy() {
 function autoHuntActive() {
   return autoHuntEnabled;
 }
+// v1175：同伴彈窗逐個指派遠征時，自動續打在彈窗後開戰（隊伍未組滿就打、首敗）。
+// 任何 modal 開啟期間不自動開戰、不自動接戰；關閉後才續。
+function modalOpen() { try { const b=document.getElementById('modalBackdrop'); return Boolean(b && !b.classList.contains('hidden')); } catch(e){ return false; } }
 
 const PATHFIND_GRID_SIZE = 10;
 const BLOCKED_PATH_CELLS = new Set(['2,2', '7,2', '2,7', '7,7', '4,4', '5,5']);
@@ -4471,6 +4482,7 @@ function updateAutoHunt() {
   const w = state.world;
   if (!LEGACY_COMBAT_METHOD || !autoHuntActive()) return;
   if (w.mode === 'roam') {
+    if (modalOpen()) return; // v1175 指派中不自動接戰
     const roamingTarget = nearestAliveEnemy();
     if (roamingTarget) beginWorldCombat(roamingTarget.eid);
     return;
@@ -4804,14 +4816,10 @@ function nightSiegeForecast() {
   if (mainHeroForAdv && advInfo) {
     if (!advInfo.canPromote) {
       advNote = `｜⚔️ 主角已到原型最終階段（${advInfo.currentName || mainHeroForAdv.job}）`;
-    } else if (mainHeroForAdv.level >= advInfo.nextLevel && advCrystals >= 1 && (isFreshTraveler || Number(state.resources?.essence||0) >= (advInfo.next||1))) {
+    } else if (promotionState(mainHeroForAdv).ready) { // v1175 與晉升判定同一套（含金幣），不再誤報可轉
       advNote = `｜⚔️ 主角 Lv.${mainHeroForAdv.level} 已可轉職：同伴名單 → 主角 → 「晉升」${isFreshTraveler ? '選九條分支之一' : `升為 ${advInfo.nextName}`}（${advMaterialHint}）`;
     } else {
-      const gaps = [];
-      if (mainHeroForAdv.level < advInfo.nextLevel) gaps.push(`Lv.${advInfo.nextLevel}（目前 Lv.${mainHeroForAdv.level}）`);
-      if (advCrystals < 1) gaps.push(advMaterialHint);
-      if (!isFreshTraveler && Number(state.resources?.essence||0) < (advInfo.next||1)) gaps.push(`星界精華 ${advInfo.next||1}（目前 ${Number(state.resources?.essence||0)}）`);
-      advNote = `｜⚔️ 主角下一轉「${advInfo.nextName || '—'}」還差 ${gaps.join('＋')}`;
+      advNote = `｜⚔️ 主角下一轉「${advInfo.nextName || '—'}」還差 ${promotionState(mainHeroForAdv).hint.replace(/^條件：/,'')}`;
     }
   }
   // 實機第 36 天：名單 6 人，實際只有 4 人駐守，預估列只寫「7 隻怪對上 4 名守軍」，
@@ -5345,7 +5353,7 @@ function applyRoLoot(drop) {
   } else if (drop.type === 'exp') {
     const hero = worldDefenders()[0] || state.roster.find(h => h.isPlayer);
     if (hero) gainExp(hero, amount);
-    if (state.world) state.world.pickupExp = (Number(state.world.pickupExp) || 0) + amount; // v1174 戰鬥拾取 EXP 另計，結算對齊升級差額
+    if (state.world) { state.world.pickupExp = (Number(state.world.pickupExp) || 0) + amount; if (!state.world.pickupExpByUid) state.world.pickupExpByUid = {}; state.world.pickupExpByUid[hero.uid] = (Number(state.world.pickupExpByUid[hero.uid]) || 0) + amount; } // v1175 拾取 EXP 另計
   }
 }
 
@@ -5409,7 +5417,8 @@ function handleWorldRoMessage(data) {
       // 擊殺 EXP 原本只給隊列第一人，導致主力越練越強、同伴永遠停在原地（蜜柑 Lv.4 卡整場）。
       const exp = Math.max(2, Math.round(enemy.level * 1.6 + (enemy.boss ? 18 : enemy.elite ? 8 : 0)));
       const squad = worldDefenders().length ? worldDefenders() : [heroById(w.defenders[0]?.uid)].filter(Boolean);
-      squad.forEach((hero, index) => gainExp(hero, index === 0 ? exp : Math.max(1, Math.round(exp * 0.7))));
+      if (!state.world.killExpByUid) state.world.killExpByUid = {};
+      squad.forEach((hero, index) => { const g = index === 0 ? exp : Math.max(1, Math.round(exp * 0.7)); gainExp(hero, g); state.world.killExpByUid[hero.uid] = (Number(state.world.killExpByUid[hero.uid]) || 0) + g; }); // v1175 擊殺 EXP 明細
     }
     // 實玩：13 隻怪的野外戰要打兩分半，主戰報面板全程停在「小隊自動索敵接戰中」，
     // 玩家看不出還有幾隻、有沒有在推進（進度只寫在角落的 #worldFightProgress）。
@@ -5990,6 +5999,7 @@ function productionTick() {
   });
   // 實機第 37 晚：守城一結束，生產週期立刻跑一次把 state.homeReward 蓋成「本次生產收穫」，
   // 玩家永遠看不到該晚的傷害／承傷／治療戰報。生產改用獨立槽位，當天已有守城戰報就不覆蓋。
+  clampResources(); // v1175 生產入帳後夾上限，不再 128/120
   if (reward.members.length) {
     state.productionReward = reward;
     const keepDefense = state.homeReward && state.homeReward.source === 'defense' && state.homeReward.day === state.day;
@@ -6987,6 +6997,7 @@ function startWorldSkirmish(autoEngage = true, isBoss = false) {
   w.power = worldPower();
   w.enemyPower = enemies.reduce((sum, u) => sum + u.power, 0);
   w.combatReport = emptyCombatReport();
+  w.killExpByUid = {}; w.pickupExpByUid = {}; w.pickupCoin = 0; w.pickupExp = 0; // v1175 本場 EXP 明細歸零
   // 新一場遭遇：換 battleId，iframe 才會把血量重置成這次快照（不沿用上一場殘血）。
   w.battleId = state.uid++;
   w.lastDamage = 0;
@@ -7206,12 +7217,12 @@ function worldTick() {
 
 let battleWatchdogSig=''; let battleWatchdogSince=0; let battleWatchdogReloaded=false;
 function battleWatchdogBanner(text){ try{ let el=document.getElementById('battleWatchdogBanner'); if(!text){ if(el) el.remove(); return; } if(!el){ el=document.createElement('div'); el.id='battleWatchdogBanner'; el.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2000;background:#7a2d12;color:#fff;padding:10px 14px;text-align:center;font-size:15px;'; document.body.appendChild(el); } el.textContent=text; }catch(e){} }
-function battleWatchdog(){ const w=state.world; if(!(w.active&&w.mode==='combat')){battleWatchdogSig='';battleWatchdogReloaded=false;battleWatchdogBanner('');return;} const sig=w.enemies.map(e=>Math.round(e.hp)).join(','); const now=Date.now(); if(sig!==battleWatchdogSig){battleWatchdogSig=sig;battleWatchdogSince=now;return;} if(now-battleWatchdogSince>=15000) battleWatchdogBanner(`⚠️ 戰鬥畫面疑似卡住（${Math.floor((now-battleWatchdogSince)/1000)} 秒無進展），30 秒自動重載、60 秒安全結束退還體力…`); if(now-battleWatchdogSince<30000) return; if(now-battleWatchdogSince>=60000) battleWatchdogReloaded=true; const iframe=document.getElementById('roBattleIframe'); if(!battleWatchdogReloaded){ battleWatchdogReloaded=true; battleWatchdogSince=now; addLog('⚠️ 戰鬥畫面疑似卡住，正在重新載入戰鬥框…'); try{ if(iframe) iframe.src=iframe.src.split('#')[0]; }catch(e){} render(); return; } w.active=false; w.mode='idle'; w.enemies=[]; w.targetEid=null; w.cooldown=2; state.stamina=Math.min(160,(state.stamina||0)+15); battleWatchdogSig=''; battleWatchdogReloaded=false; state.roster.forEach(h=>{if(h.assignment==='world')h.assignment='idle';}); addLog('⚠️ 戰鬥卡住已安全結束：小隊撤回營地，體力已退還 15，可重新編隊探索或入夜。'); battleWatchdogBanner(''); saveState(); render(); visibleNotice('戰鬥卡住已安全結束','小隊已撤回營地，體力退還 15。可重新編隊探索，或直接入夜守城。'); }
+function battleWatchdog(){ const w=state.world; if(modalOpen()){battleWatchdogSince=Date.now();battleWatchdogBanner('');return;} if(!(w.active&&w.mode==='combat')){battleWatchdogSig='';battleWatchdogReloaded=false;battleWatchdogBanner('');return;} const sig=w.enemies.map(e=>Math.round(e.hp)).join(','); const now=Date.now(); if(sig!==battleWatchdogSig){battleWatchdogSig=sig;battleWatchdogSince=now;return;} if(now-battleWatchdogSince>=15000) battleWatchdogBanner(`⚠️ 戰鬥畫面疑似卡住（${Math.floor((now-battleWatchdogSince)/1000)} 秒無進展），30 秒自動重載、60 秒安全結束退還體力…`); if(now-battleWatchdogSince<30000) return; if(now-battleWatchdogSince>=60000) battleWatchdogReloaded=true; const iframe=document.getElementById('roBattleIframe'); if(!battleWatchdogReloaded){ battleWatchdogReloaded=true; battleWatchdogSince=now; addLog('⚠️ 戰鬥畫面疑似卡住，正在重新載入戰鬥框…'); try{ if(iframe) iframe.src=iframe.src.split('#')[0]; }catch(e){} render(); return; } w.active=false; w.mode='idle'; w.enemies=[]; w.targetEid=null; w.cooldown=2; state.stamina=Math.min(160,(state.stamina||0)+15); battleWatchdogSig=''; battleWatchdogReloaded=false; state.roster.forEach(h=>{if(h.assignment==='world')h.assignment='idle';}); addLog('⚠️ 戰鬥卡住已安全結束：小隊撤回營地，體力已退還 15，可重新編隊探索或入夜。'); battleWatchdogBanner(''); saveState(); render(); visibleNotice('戰鬥卡住已安全結束','小隊已撤回營地，體力退還 15。可重新編隊探索，或直接入夜守城。'); }
 function tickWorldCooldown() { battleWatchdog();
   // v1172：舊版每秒 afterChange 全量存檔＋重繪，戰鬥中頁面長時間讀不到。只在冷卻倒數時更新。
   if (state.world.mode === 'idle' && state.world.cooldown > 0) { state.world.cooldown -= 1; afterChange(); }
   // v1168 自動練功 ON：冷卻結束、體力足夠、遠征隊還在野外編制就自動續打下一場
-  if (autoChainArmed && autoHuntEnabled && state.phase === 'day' && !state.postNight && state.world.mode === 'idle'
+  if (autoChainArmed && autoHuntEnabled && !modalOpen() && state.phase === 'day' && !state.postNight && state.world.mode === 'idle'
     && state.world.cooldown <= 0 && state.stamina >= 15 && worldDefenders().length
     && state.world.lastLoot?.win) startWorldSkirmish(true, false);
 }
@@ -7286,24 +7297,27 @@ function settleWorld(win) {
     loot.pickupCoin = Number(w.pickupCoin) || 0; loot.pickupExp = Number(w.pickupExp) || 0;
     loot.totalCoin = (loot.resources.coin || 0) + loot.pickupCoin;
     // v1174 結算對齊餘額：結算獎勵＋戰鬥拾取＝本場金幣總額，EXP 同理（拾取 EXP 給隊長）
-    addLog(`本場明細：金幣 結算 +${loot.resources.coin||0}／戰鬥拾取 +${loot.pickupCoin}／合計 +${loot.totalCoin}；EXP 結算小隊各 +${worldExpGain(zone, w.isBoss)}／戰鬥拾取隊長 +${loot.pickupExp}。家園生產收入另計。`);
+    addLog(`本場明細：金幣 結算 +${loot.resources.coin||0}／戰鬥拾取 +${loot.pickupCoin}／合計 +${loot.totalCoin}；EXP 結算小隊各 +${worldExpGain(zone, w.isBoss)}／擊殺與拾取見成員明細。家園生產收入另計。`);
     w.pickupCoin = 0; w.pickupExp = 0;
     loot.report = w.combatReport || emptyCombatReport();
     const expGain = worldExpGain(zone, w.isBoss);
     squad.forEach(h => gainExp(h, expGain));
     loot.expGain = expGain;
-    loot.members = squad.map((h, memberIndex) => {
+    // v1175：明細對上總獲得（結算+擊殺+拾取），主角必列
+    const memberUids = new Set(squad.map(h => h.uid));
+    const hero = playerHero(); if (hero) memberUids.add(hero.uid);
+    Object.keys(w.killExpByUid || {}).forEach(u => memberUids.add(Number(u)));
+    Object.keys(w.pickupExpByUid || {}).forEach(u => memberUids.add(Number(u)));
+    loot.members = [...memberUids].map(uid => state.roster.find(h => h.uid === uid)).filter(Boolean).map(h => {
       const before = beforeMembers.find(m => m.uid === h.uid) || { level: h.level, exp: h.exp, threshold: expNextThreshold(h) };
-      return {
-        name: h.name,
-        level: h.level,
-        beforeLevel: before.level,
-        exp: h.exp,
-        expGain: expGain + (memberIndex === 0 ? (loot.pickupExp || 0) : 0),
-        threshold: expNextThreshold(h),
-        leveledUp: h.level > before.level
-      };
+      const settleExp = squad.some(x => x.uid === h.uid) ? expGain : 0;
+      const killExp = Number(w.killExpByUid?.[h.uid]) || 0;
+      const pickExp = Number(w.pickupExpByUid?.[h.uid]) || 0;
+      return { name: h.name, isPlayer: Boolean(h.isPlayer), level: h.level, beforeLevel: before.level, exp: h.exp,
+        settleExp, killExp, pickupExp: pickExp, expGain: settleExp + killExp + pickExp,
+        threshold: expNextThreshold(h), leveledUp: h.level > before.level };
     });
+    w.killExpByUid = {}; w.pickupExpByUid = {};
 
     const equipChance = Math.min(0.22 + zone.minLevel * 0.004, 0.35);
     const cardChance = Math.min(0.18 + zone.minLevel * 0.003, 0.3);
@@ -9958,6 +9972,7 @@ function claimMilestone(id) {
   if (milestone.requires && !state.milestones.claimed[milestone.requires]) return;
   Object.entries(milestone.reward).forEach(([k, v]) => state.resources[k] = (state.resources[k] || 0) + v);
   const granted = (milestone.grant || []).map(grantCompanion).filter(Boolean);
+  const grantNotes = (milestone.grant || []).map(jobId => { const job = JOBS.find(j => j.id === jobId); const got = granted.find(c => c.job === jobId); return got ? `同伴 ${got.icon} ${got.name} 加入` : `同伴 ${job ? job.name : jobId} 已在隊伍／候補（獎勵已記錄，不重複加入）`; }); // v1175 領獎紀錄必顯示
   if (milestone.grantAdvance) state.advancement[milestone.grantAdvance] = (state.advancement[milestone.grantAdvance] || 0) + 1;
   state.milestones.claimed[id] = true;
   const rewardText = resourceEntriesText(milestone.reward);
@@ -9972,12 +9987,12 @@ function claimMilestone(id) {
     equipment: [],
     cards: [],
     crystals: milestone.grantAdvance ? ['主角轉職結晶 ×1'] : [],
-    bonuses: granted.map(c => `同伴 ${c.icon} ${c.name}`),
+    bonuses: grantNotes,
     expGain: 0,
     members: [],
     detail: '任務獎勵已入包；結晶用於主角或職業晉升，同伴會加入家園 roster。'
   };
-  addLog(`任務「${milestone.name}」達成，獲得 ${[rewardText, grantText].filter(Boolean).join('、')}。`);
+  addLog(`任務「${milestone.name}」達成，獲得 ${[rewardText, grantNotes.join('、'), advanceText].filter(Boolean).join('、')}。`);
   afterChange();
 }
 
@@ -10090,7 +10105,10 @@ function claimWorldQuest(id) {
 
 function afterChange() { clampResources(); saveState(); render(); }
 
+let otherTabCleanupAt = 0;
 function render() {
+  // v1175：舊 other-tab 備份在任何頁面都清掉，不等進大世界才處理
+  if (Date.now() - otherTabCleanupAt > 5000) { otherTabCleanupAt = Date.now(); try { const raw = localStorage.getItem(SAVE_OTHER_TAB_KEY); if (raw) { const other = JSON.parse(raw); if ((Number(other?.day)||0) >= 2 && progressScore(other) <= progressScore(state)) localStorage.removeItem(SAVE_OTHER_TAB_KEY); } } catch(e){} }
   // 實玩卡死：夜晚打完但有時候 phase 停在 'night'、postNight 沒被寫上、敵人已清空，
   // 於是「迎接早晨」不顯示、「提早入夜」也點不動，玩家永遠停在同一天。
   // 這裡做執行期兜底：夜晚、沒有敵人、沒有進行中的戰鬥 → 視同已結算，直接給早晨按鈕。
@@ -10421,7 +10439,7 @@ function resourceChip(key, value, cap = 0) {
   const icon = RESOURCE_ICONS[key] || '物';
   const amount = Math.floor(value || 0);
   const hasCap = cap > 0 && key !== 'coin';
-  const capText = hasCap ? `/${cap}` : '';
+  const capText = hasCap ? `/${cap}${amount > cap ? '（超上限，生產暫停累積）' : ''}` : ''; // v1175 超上限明講
   // v840：12 顆資源 chip 只寫「520/520」，滿倉跟快空看起來一樣。
   // 在 pill 底部畫一條容量細條（2px），滿倉轉金邊＋金色數值。
   const pct = hasCap ? Math.min(1, amount / cap) : -1;
@@ -10674,7 +10692,9 @@ function renderBattle() {
       if (otherRaw) {
         const other = JSON.parse(otherRaw);
         const otherDay = Number(other?.day) || 0;
-        if (otherDay >= 2 && otherDay !== Number(state.day) && Math.abs(otherDay - Number(state.day)) >= 1) {
+        // v1175：舊備份比目前舊就自動清掉，不常駐誘點回滾；只有比目前新才提示
+        if (otherDay >= 2 && progressScore(other) <= progressScore(state)) { try{ localStorage.removeItem(SAVE_OTHER_TAB_KEY); }catch(e){} }
+        else if (otherDay >= 2 && progressScore(other) > progressScore(state)) {
           lines.push(`♻️ 另一個分頁的存檔（第 ${otherDay} 天、${Array.isArray(other.roster) ? other.roster.length : 0} 名同伴）被備份了`
             + ` <button class="ghost small" data-action="restore-other-tab">改用這份</button>`);
         }
@@ -11013,7 +11033,8 @@ function renderBattle() {
     const unboundGear = state.equipment.filter(e => e.boundHero == null).length;
     const gearTip = (unboundGear > 0 && state.world.mode === 'idle')
       ? ` <button class="ghost small" data-action="auto-gear">🧠 遠征隊換裝顧問（背包 ${unboundGear} 件）</button>` : '';
-    const worldHintHtml = worldActionHintText() + (needWorldParty
+    const restoreTip = ((state.world.lastSquadUids||[]).length && !worldDefenders().length && state.world.mode === 'idle') ? ' <button class="ghost small" data-action="restore-squad">↩ 依原編制再出發</button>' : '';
+    const worldHintHtml = worldActionHintText() + restoreTip + (needWorldParty
       ? ' <button class="ghost small" data-action="world-auto-party">🧭 出征名單（自己挑人）</button>' : '') + powerPartyTip + gearTip;
     if (worldHint._lastHtml !== worldHintHtml) { worldHint.innerHTML = worldHintHtml; worldHint._lastHtml = worldHintHtml; } // v1169 同上，顧問/撤退按鈕點擊不被每秒重建吃掉
     worldHint.classList.toggle('blocked', Boolean(worldStartBlocker()));
@@ -11500,7 +11521,8 @@ function renderHomeRewardPanel() {
   const memberChips = (reward.members || []).map(member => {
     const levelText = member.leveledUp ? `Lv.${member.beforeLevel}→${member.level} ⬆` : `Lv.${member.level}`;
     const expGain = member.expGain ?? reward.expGain ?? 0;
-    return `<span class="loot-chip">${member.name} ${levelText} · EXP ${member.exp}/${member.threshold} · +${expGain}</span>`;
+    const detail = (member.killExp || member.pickupExp || member.settleExp) ? `（結算+${member.settleExp||0}／擊殺+${member.killExp||0}／拾取+${member.pickupExp||0}）` : '';
+    return `<span class="loot-chip">${member.isPlayer ? '主角 ' : ''}${member.name} ${levelText} · EXP ${member.exp}/${member.threshold} · 合計 +${expGain}${detail}</span>`;
   }).join('') || '<span class="muted">無成員 EXP 紀錄</span>';
   const extras = [
     ...(reward.equipment || []).map(item => `⚔️ ${item}`),
@@ -11559,8 +11581,8 @@ function renderWorldLootPanel() {
     return `<span class="loot-chip">${member.name} ${levelText} · EXP ${member.exp}/${member.threshold} · +${expGain}</span>`;
   }).join('') || '<span class="muted">無小隊成員紀錄</span>';
   const expBlock = loot.win
-    ? `<div class="loot-row"><span>EXP</span><strong>結算小隊各 +${loot.expGain}${loot.pickupExp ? `／戰鬥拾取隊長 +${loot.pickupExp}` : ''}</strong></div>
-      <div class="loot-row"><span>金幣明細</span><strong>結算 +${loot.resources?.coin || 0}／戰鬥拾取 +${loot.pickupCoin || 0}／合計 +${loot.totalCoin ?? ((loot.resources?.coin || 0) + (loot.pickupCoin || 0))}</strong></div>
+    ? `<div class="loot-row"><span>EXP</span><strong>結算小隊各 +${loot.expGain}／擊殺與拾取見下方成員合計</strong></div>
+      <div class="loot-row"><span>金幣明細</span><strong>結算 +${loot.resources?.coin || 0}／戰鬥拾取 +${loot.pickupCoin || 0}／合計 +${Math.max(Number(loot.totalCoin)||0, (loot.resources?.coin || 0) + (loot.pickupCoin || 0))}</strong></div>
       <div class="loot-chips">${memberChips}</div>`
     : `<div class="loot-row"><span>撤退</span><strong>${loot.injured || 0} 名成員受傷，本次未取得戰利品</strong></div>
       <div class="loot-chips">${memberChips}</div>`;
@@ -11572,7 +11594,7 @@ function renderWorldLootPanel() {
   ];
   const reportBlock = reportHtml(loot.report || state.world?.combatReport || {});
   box.innerHTML = `<div class="loot-title">${loot.win ? '✦ 本次收穫紀錄' : '✧ 撤退紀錄'}</div>
-    <div class="loot-row"><span>區域</span><strong>${loot.zoneName} ${String(loot.zoneLevel).startsWith('Lv.') ? loot.zoneLevel : `Lv.${loot.zoneLevel}`}</strong></div>
+    <div class="loot-row"><span>區域</span><strong>${loot.zoneName} ${(WORLD_ZONES.find(z=>z.id===loot.zoneId)?.level) || loot.zoneLevel}</strong></div>
     <div class="loot-row"><span>目標</span><strong>${loot.target}</strong></div>
     <div class="loot-row"><span>消耗</span><strong>體力 ${loot.staminaCost || '—'}</strong></div>
     <div class="loot-row"><span>支援</span><strong>${supportText}</strong></div>
@@ -12225,13 +12247,22 @@ function bagHtml(opts = {}) {
     .filter(entry => entry.job && entry.count > 0)
     .sort((a, b) => b.count - a.count || String(a.job.name).localeCompare(String(b.job.name)));
   if (!codexEntries.length && state.roster?.length) codexEntries = state.roster.map(h => ({ job: h.jobBase, count: 1 }));
+  // v1175：主角卡置頂標「主角」，不讓最高 count 的同伴當頭像
+  const heroForCodex = playerHero();
+  if (heroForCodex) {
+    const heroJob = JOBS.find(j => j.id === heroForCodex.job) || heroForCodex.jobBase;
+    if (heroJob) {
+      codexEntries = codexEntries.filter(e => e.job.id !== heroJob.id);
+      codexEntries.unshift({ job: heroJob, count: Math.max(1, Number(state.codex?.[heroJob.id]) || 1), isPlayer: true });
+    }
+  }
   const codexHtml = `<section class="bag-section"><h3>角色圖鑑 <span class="codex-count">（${codexEntries.length}/${JOBS.length}）</span></h3>`
     + `<p class="codex-sub">圖鑑 ${codexEntries.length}/${JOBS.length}｜覺醒標籤保留</p><details class="codex-desc" ${state.ui?.codexOpen?'open':''} ontoggle="state.ui.codexOpen=this.open"><summary>說明</summary><p class="muted">收集記錄</p></details>`
     + `<div class="card-row codex-grid">${codexEntries.length
-      ? codexEntries.map(({ job, count }) => {
+      ? codexEntries.map(({ job, count, isPlayer }) => {
         const rarityId = job.tierRarity || job.rarity || 'common';
         const rarityName = RARITIES[rarityId]?.name || RARITIES.common.name;
-        return `<article class="unit-card codex-card rarity-${rarityId}"><div class="unit-head"><span>${job.icon || '✦'}</span><strong>${job.name}</strong><span class="pill">${rarityName}</span></div>`
+        return `<article class="unit-card codex-card rarity-${rarityId}"><div class="unit-head"><span>${job.icon || '✦'}</span><strong>${isPlayer ? '主角・' : ''}${job.name}</strong><span class="pill">${isPlayer ? '主角' : rarityName}</span></div>`
           + `<p class="muted codex-awaken">${count > 1 ? `覺醒：+${count - 1}` : '覺醒：初次獲得'}</p></article>`;
       }).join('')
       : '<p class="muted">尚無收集記錄</p>'}</div></section>`;
@@ -12377,8 +12408,9 @@ document.addEventListener('click', (ev) => {
   if (action === 'restore-other-tab') {
     const otherRaw = localStorage.getItem(SAVE_OTHER_TAB_KEY);
     if (!otherRaw) return;
-    localStorage.setItem(SAVE_KEY, otherRaw);
-    localStorage.removeItem(SAVE_OTHER_TAB_KEY);
+    try { const other=JSON.parse(otherRaw); if (progressScore(other) < progressScore(state) && typeof confirm==='function' && !confirm(`這份備份比目前舊（備份第 ${other.day} 天／目前第 ${state.day} 天），改用會倒退進度。確定要改用嗎？`)) return; } catch(e){}
+    try { localStorage.setItem(SAVE_OTHER_TAB_KEY, JSON.stringify(state)); } catch(e){} // 目前進度先備份，可回溯
+    localStorage.setItem(SAVE_KEY, otherRaw); // v1175 不刪備份：裡面是剛備份的目前進度
     if (typeof location !== 'undefined' && location.reload) location.reload();
     return;
   }
@@ -12534,12 +12566,13 @@ document.addEventListener('click', (ev) => {
   if (action === 'pick-zone') { selectWorldZone(btn.dataset.zone); closeModal(); return afterChange(); }
   if (action === 'world-retreat') {
     const w = state.world || {};
-    if (!w.active && w.mode === 'idle') { const recalled=state.roster.filter(h=>h.assignment==='world'); recalled.forEach(h=>{h.assignment='idle';}); addLog(recalled.length?`已召回遠征隊 ${recalled.length} 人回營地待命，今晚可入夜。`:'小隊還在營地待命，沒有需要撤退的戰鬥。'); openModal(`<h2>已召回遠征隊</h2><p class="muted">${recalled.length?`已召回遠征隊 ${recalled.length} 人回營地待命。`:'目前沒有遠征隊在野外，小隊都在營地。'}今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>`); setTimeout(()=>{ const b=document.getElementById('modalBackdrop'); if(b && !b.classList.contains('hidden') && /召回遠征隊|撤退回城/.test(b.innerText||'')) closeModal(); }, 2500); return afterChange(); }
+    if (!w.active && w.mode === 'idle') { const recalled=state.roster.filter(h=>h.assignment==='world'); if (recalled.length) w.lastSquadUids = recalled.map(h=>h.uid); recalled.forEach(h=>{h.assignment='idle';}); addLog(recalled.length?`已召回遠征隊 ${recalled.length} 人回營地待命，今晚可入夜。`:'小隊還在營地待命，沒有需要撤退的戰鬥。'); openModal(`<h2>已召回遠征隊</h2><p class="muted">${recalled.length?`已召回遠征隊 ${recalled.length} 人回營地待命。`:'目前沒有遠征隊在野外，小隊都在營地。'}今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>`); setTimeout(()=>{ const b=document.getElementById('modalBackdrop'); if(b && !b.classList.contains('hidden') && /召回遠征隊|撤退回城/.test(b.innerText||'')) closeModal(); }, 2500); return afterChange(); }
     // 實玩：野外巡邏（roam）會一直自動接戰，但畫面上沒有任何「結束遠征」的入口，
     // 玩家只能卡在「還不能入夜：野外巡邏中」——這條是硬卡死，補一個撤退回城。
     w.mode = 'idle';
     w.active = false;
     const recalledWorldCount = state.roster.filter(h => h.assignment === 'world').length;
+    if (recalledWorldCount) w.lastSquadUids = state.roster.filter(h => h.assignment === 'world').map(h => h.uid); // v1175 保留編制
     state.roster.forEach(h => { if (h.assignment === 'world') h.assignment = 'idle'; }); // v1172 撤退真的召回，入夜不再警告遠征在外
     w.enemies = [];
     w.defenders = w.defenders || [];
@@ -12553,6 +12586,7 @@ document.addEventListener('click', (ev) => {
     openModal(`<h2>已召回遠征隊</h2><p class="muted">已召回遠征隊 ${recalledCount} 人回營地待命，野外戰鬥已結束，戰利品與經驗保留。今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>`); setTimeout(()=>{ const b=document.getElementById('modalBackdrop'); if(b && !b.classList.contains('hidden') && /召回遠征隊/.test(b.innerText||'')) closeModal(); }, 2500);
     return;
   }
+  if (action === 'restore-squad') { const uids = state.world.lastSquadUids || []; let n=0; uids.forEach(uid => { const h = heroById(uid); if (h && !h.injured && h.assignment !== 'world') { assignHero(uid, 'world'); n++; } }); addLog(n ? `已依原編制恢復遠征隊 ${n} 人，可直接探索。` : '原編制成員目前無法出發（受傷或已在隊）。'); return afterChange(); }
   if (action === 'world-start') { autoChainArmed = true; return startWorldSkirmish(false); }
   if (action === 'world-boss') { autoChainArmed = false; if (!defenders().length) { addLog('首領戰需要家園掩護：先在名單派 1 人「駐守防守」，再回來挑戰首領。'); openRosterModal(); return; } return startWorldSkirmish(false, true); }
   if (action === 'occupy-outpost') return assignOutpost(currentZone().id, id);
