@@ -3070,6 +3070,7 @@ button[data-action="world-tab"].active {
 .market-card .item-actions button { font-size: 11px; padding: 6px 10px; }
 .market-card.is-sold { opacity: 0.6; }
 .market-card.is-sold .market-icon { filter: grayscale(0.6); }
+.market-drop-icon { width: 32px; height: 32px; object-fit: contain; } /* v1198 市集既有 RO 圖示 */
 
 /* --- 遠征準備：6 格數值表＋狀態旗標，長句收進折疊 --- */
 .world-readiness { display: block; }

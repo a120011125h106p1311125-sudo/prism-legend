@@ -162,11 +162,11 @@ const SOCKET_POOL = [
 
 const RECIPES = [
   { id: 'ore', name: '強化礦石', icon: '礦', cost: { iron: 5, scrap: 3 }, desc: '提煉 1 個強化礦石，用於裝備強化。' },
-  { id: 'socket-pack', name: '隨機鑲嵌卡', icon: '🃏', cost: { shard: 5 }, desc: '用卡片碎片合成一張隨機鑲嵌卡。' },
-  { id: 'repair-kit', name: '修理工具箱', icon: '🔧', cost: { wood: 5, stone: 3, scrap: 2 }, desc: '城牆立刻修復至滿耐久。' },
-  { id: 'potion', name: '治療藥水', icon: '🧪', cost: { food: 5, dust: 2 }, desc: '治療所有受傷角色。' },
-  { id: 'plank', name: '精製木材', icon: '🪵', result: { plank: 1 }, cost: { wood: 6, stone: 1 }, desc: '把大量木材加工成中期後建築升級需要的精製木材。' },
-  { id: 'stoneblock', name: '砌石', icon: '🧱', result: { stoneblock: 1 }, cost: { stone: 6, iron: 1 }, desc: '把大量石頭與鐵材加工成中期後防禦設施需要的砌石。' }
+  { id: 'socket-pack', name: '隨機鑲嵌卡', icon: '卡', cost: { shard: 5 }, desc: '用卡片碎片合成一張隨機鑲嵌卡。' },
+  { id: 'repair-kit', name: '修理工具箱', icon: '修', cost: { wood: 5, stone: 3, scrap: 2 }, desc: '城牆立刻修復至滿耐久。' },
+  { id: 'potion', name: '治療藥水', icon: '藥', cost: { food: 5, dust: 2 }, desc: '治療所有受傷角色。' },
+  { id: 'plank', name: '精製木材', icon: '板', result: { plank: 1 }, cost: { wood: 6, stone: 1 }, desc: '把大量木材加工成中期後建築升級需要的精製木材。' },
+  { id: 'stoneblock', name: '砌石', icon: '磚', result: { stoneblock: 1 }, cost: { stone: 6, iron: 1 }, desc: '把大量石頭與鐵材加工成中期後防禦設施需要的砌石。' }
 ];
 
 const MILESTONES = [
@@ -279,12 +279,12 @@ WORLD_ZONES.forEach(zone => {
 
 // 必須早於 loadState()／normalizeState() 執行，否則讀檔會踩 TDZ 而整份存檔被重置。
 const EQUIP_SLOTS = [
-  { id: 'weapon', name: '武器', icon: '⚔️' },
-  { id: 'shield', name: '盾牌', icon: '🛡️' },
-  { id: 'armor', name: '鎧甲', icon: '🧥' },
-  { id: 'headgear', name: '頭飾', icon: '🎩' },
-  { id: 'garment', name: '披風', icon: '🧣' },
-  { id: 'boots', name: '靴子', icon: '👢' },
-  { id: 'trinket', name: '飾品', icon: '💍' },
-  { id: 'accessory', name: '第二飾品', icon: '🔗' }
+  { id: 'weapon', name: '武器', icon: '武' },
+  { id: 'shield', name: '盾牌', icon: '盾' },
+  { id: 'armor', name: '鎧甲', icon: '鎧' },
+  { id: 'headgear', name: '頭飾', icon: '頭' },
+  { id: 'garment', name: '披風', icon: '披' },
+  { id: 'boots', name: '靴子', icon: '靴' },
+  { id: 'trinket', name: '飾品', icon: '飾' },
+  { id: 'accessory', name: '第二飾品', icon: '二' }
 ];

@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1197';
+const APP_VERSION = 'prototype-1198';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -7610,7 +7610,7 @@ function worldTick() {
       w.lootDrops = w.enemies.map((enemy, index) => ({
         x: 64 - index * 5,
         y: 50 + (index - (w.enemies.length - 1) / 2) * 12,
-        icon: enemy.icon || '🪙',
+        icon: '金', // v1198 掉落標籤改純文字，不再顯示怪物 emoji
         label: enemy.name || '戰利品'
       }));
       aliveDefenders.forEach((defender, index) => {
@@ -11944,12 +11944,12 @@ function listingText(listing) {
 }
 
 function marketListingIcon(listing) {
-  if (listing.kind === 'potion') return POTION_DEFS[listing.potion]?.icon || '🧪';
+  if (listing.kind === 'potion') return `<img class="market-drop-icon" src="../assets/icons/drops/drop-${listing.potion === 'sp' ? 'sp' : 'hp'}.webp" alt="">`; // v1198 市集用既有 RO 藥水圖示
   if (listing.kind === 'resource') return RESOURCE_ICONS[listing.resource] || '物';
-  if (listing.kind === 'equipment') return '⚒';
-  if (listing.kind === 'card') return '🃏';
-  if (listing.kind === 'exchange') return '🔁';
-  return '💠';
+  if (listing.kind === 'equipment') return '<img class="market-drop-icon" src="../assets/icons/drops/drop-equipment.webp" alt="">';
+  if (listing.kind === 'card') return '<img class="market-drop-icon" src="../assets/icons/drops/drop-card.webp" alt="">';
+  if (listing.kind === 'exchange') return '換';
+  return '<img class="market-drop-icon" src="../assets/icons/drops/drop-crystal.webp" alt="">';
 }
 
 function buyListing(listingId) {
@@ -12020,7 +12020,7 @@ function sellLooseCards(preview = true) {
   }
   state.socketCards = state.socketCards.filter(c => c.boundEquip || c.locked);
   state.resources.coin += total;
-  addLog(`💠 出售 ${loose.length} 張沒槽位的鑲嵌卡，獲得 ${total} 金幣。`);
+  addLog(`出售 ${loose.length} 張沒槽位的鑲嵌卡，獲得 ${total} 金幣。`);
   closeModal();
   afterChange();
 }
@@ -12087,10 +12087,10 @@ function renderHomeRewardPanel() {
     return `<span class="loot-chip">${member.isPlayer ? '主角 ' : ''}${member.name} ${levelText} · EXP ${member.exp}/${expNextThreshold(member.level)} · 合計 +${expGain}${detail}</span>`;
   }).join('') || '<span class="muted">無成員 EXP 紀錄</span>';
   const extras = [
-    ...(reward.equipment || []).map(item => `⚔️ ${item}`),
-    ...(reward.cards || []).map(item => `🃏 ${item}`),
-    ...(reward.crystals || []).map(item => `💎 ${item}`),
-    ...(reward.bonuses || []).map(item => `✨ ${item}`)
+    ...(reward.equipment || []).map(item => `裝備 ${item}`),
+    ...(reward.cards || []).map(item => `卡片 ${item}`),
+    ...(reward.crystals || []).map(item => `結晶 ${item}`),
+    ...(reward.bonuses || []).map(item => `獎勵 ${item}`)
   ];
   const sourceText = reward.source === 'production' ? '建築生產週期' : reward.source === 'milestone' ? '家園任務' : reward.win ? '守城成功' : '守城撤退';
   const expBlock = reward.win
@@ -12151,10 +12151,10 @@ function renderWorldLootPanel() {
     : `<div class="loot-row"><span>撤退</span><strong>${loot.injured || 0} 名成員受傷，本次未取得戰利品</strong></div>
       <div class="loot-chips">${memberChips}</div>`;
   const extras = [
-    ...(loot.equipment || []).map(item => `⚔️ ${item}`),
-    ...(loot.cards || []).map(item => `🃏 ${item}`),
-    ...(loot.crystals || []).map(item => `💎 ${item}`),
-    ...(loot.bonuses || []).map(item => `✨ ${item}`)
+    ...(loot.equipment || []).map(item => `裝備 ${item}`),
+    ...(loot.cards || []).map(item => `卡片 ${item}`),
+    ...(loot.crystals || []).map(item => `結晶 ${item}`),
+    ...(loot.bonuses || []).map(item => `獎勵 ${item}`)
   ];
   const reportBlock = reportHtml(loot.report || state.world?.combatReport || {});
   box.innerHTML = `<div class="loot-title">${loot.win ? '✦ 本次收穫紀錄' : '✧ 撤退紀錄'}${loot.day ? `（第 ${loot.day} 天${loot.at ? ' ' + new Date(loot.at).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}) : ''}）` : ''}</div>
@@ -12503,7 +12503,7 @@ function equipmentDetailHtml(e) {
     const card = uid ? cardById(uid) : null;
     const cls = card ? 'has-card' : 'empty';
     const label = card ? `${card.name} Lv.${card.level}` : '空鑲嵌孔';
-    const icon = card ? '🃏' : '◇';
+    const icon = card ? '卡' : '空';
     const small = card ? `Lv.${card.level}` : '空孔';
     return `<div class="ro-socket ${cls}" title="${label}"><span class="ro-socket-gem">${icon}</span><small>${small}</small></div>`;
   }).join('') : '<div class="ro-socket-empty">此裝備尚未打孔，也沒有鑲嵌槽。</div>';
@@ -12635,7 +12635,7 @@ function cardDetailHtml(c) {
   const eq = c.boundEquip ? equipById(c.boundEquip) : null;
   const role = cardRoleInfo(c);
   const roleClass = role === '攻擊卡' ? 'attack' : role === '防禦卡' ? 'defense' : role === '生產卡' ? 'production' : 'mixed';
-  const roleIcon = role === '攻擊卡' ? '⚔️' : role === '防禦卡' ? '🛡️' : role === '生產卡' ? '🌾' : '✨';
+  const roleIcon = role === '攻擊卡' ? '攻' : role === '防禦卡' ? '守' : role === '生產卡' ? '產' : '綜';
   const upgrade = cardUpgradeState(c);
   const removal = cardRemovalState(c);
   const sellPrice = 8 + c.level * 3;
@@ -12839,14 +12839,14 @@ function bagHtml(opts = {}) {
     + `<details class="codex-desc monster-codex"><summary>怪物圖鑑（${MONSTERS.length}）</summary>`
     + `<div class="card-row codex-grid">${MONSTERS.map(m => `<article class="unit-card codex-card monster-codex-card"><div class="unit-head">${m.spriteUrl ? `<span class="monster-sprite" style="background-image:url('${m.spriteUrl}')"></span>` : ''}<strong>${m.name}</strong><span class="pill">${m.race || ''}</span></div><p class="muted codex-awaken">弱點：${(m.weakness || []).join('、') || '無'}</p></article>`).join('')}</div></details></section>`;
   if (compact) {
-    const slotIcon = slotId => EQUIP_SLOTS.find(slot => slot.id === slotId)?.icon || '⚔️';
+    const slotIcon = slotId => EQUIP_SLOTS.find(slot => slot.id === slotId)?.icon || '裝';
     const equipRow = eq => `<div class="bag-compact-row">
       <span class="bc-icon">${slotIcon(eq.slot)}</span>
       <span class="bc-name">${eq.name}${eq.refine ? ` +${eq.refine}` : ''}</span>
       <span class="bc-tag${eq.boundHero ? ' is-bound' : eq.locked ? ' is-locked' : ''}">${eq.boundHero ? '已裝備' : eq.locked ? '已鎖定' : '未裝備'}</span>
     </div>`;
     const cardRow = card => `<div class="bag-compact-row">
-      <span class="bc-icon">🃏</span>
+      <span class="bc-icon">卡</span>
       <span class="bc-name">${card.name}${card.level > 1 ? ` Lv.${card.level}` : ''}</span>
       <span class="bc-tag${card.boundEquip ? ' is-bound' : ''}">${card.boundEquip ? '已鑲嵌' : '未鑲嵌'}</span>
     </div>`;
