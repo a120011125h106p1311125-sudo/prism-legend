@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1191';
+const APP_VERSION = 'prototype-1192';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -4005,7 +4005,7 @@ function adjustedRecipeCost(cost) {
 
 function emptyCombatReport() {
   // defenderStatused：我方被上狀態的次數（跟「我方施加狀態」的 statuses 分開，避免一晚被算成幾百次）。
-  return { attacks: 0, damage: 0, taken: 0, heal: 0, crits: 0, misses: 0, statuses: 0, taunted: 0, skills: 0, moves: 0, targetSwitches: 0, defenderStatused: 0, dotTaken: 0, setSkillProcs: 0 };
+  return { attacks: 0, damage: 0, taken: 0, heal: 0, crits: 0, misses: 0, statuses: 0, taunted: 0, skills: 0, moves: 0, targetSwitches: 0, defenderStatused: 0, dotTaken: 0, setSkillProcs: 0, mechanicProcs: 0 }; // v1192 首領機制觸發另計
 }
 
 // iframe 送來的是「本場累計」計數，這裡只累加增量；同一場用 report._setSkillSeen 記住上次的值。
@@ -4013,13 +4013,17 @@ function addSetSkillProcs(report, totals) {
   if (!report || !totals) return;
   const seen = report._setSkillSeen || (report._setSkillSeen = {});
   let delta = 0;
-  ['shield', 'bastion', 'echo', 'tempo'].forEach(key => {
+  ['shield', 'bastion', 'echo', 'tempo', 'regen', 'critheal'].forEach(key => { // v1192 豐饒回春/裂星星療一併計入
     const now = Math.max(0, Math.round(Number(totals[key]) || 0));
     const before = Math.max(0, Number(seen[key]) || 0);
     if (now > before) delta += now - before;
     seen[key] = now;
   });
   if (delta > 0) addReportStat(report, 'setSkillProcs', delta);
+  const mechNow = Math.max(0, Math.round(Number(totals.mechanic) || 0)); // v1192 首領機制觸發（護盾吸收/狂暴/反傷等）
+  const mechBefore = Math.max(0, Number(seen.mechanic) || 0);
+  if (mechNow > mechBefore) addReportStat(report, 'mechanicProcs', mechNow - mechBefore);
+  seen.mechanic = mechNow;
 }
 
 function addReportStat(report, key, amount = 1) {
@@ -4118,7 +4122,9 @@ function reportHtml(report) {
     ['技能施放', r.skills],
     ['走位/狀態切換', r.moves],
     ['目標切換', r.targetSwitches],
-    ['套裝技能觸發', r.setSkillProcs]
+    ['套裝技能觸發', r.setSkillProcs],
+    ['首領機制觸發', r.mechanicProcs],
+    ['首領機制觸發', r.mechanicProcs]
   ];
   return `<div class="loot-section"><span>戰鬥回報</span><div class="loot-chips">${rows.map(([label, value]) => `<span class="loot-chip">${label} ${Number(value) || 0}</span>`).join('')}</div><details class="report-desc" ${state.ui?.reportOpen?'open':''} ontoggle="state.ui.reportOpen=this.open"><summary>說明</summary><div class="stat-line muted">${analysis.text}</div>${reportAdviceHtml(r)}</details></div>`;
 }
@@ -5025,7 +5031,7 @@ function nightSiegeForecast() {
     .filter(Boolean)[Math.floor((wave - 1) / 5) % 3];
   const bossHpForecast = bossPick ? Math.round(bossPick.hp * 1.35 * (threat.hpScale || 1)) : 0;
   const bossNote = isBossWave
-    ? `｜⚠️ 首領波：本晚 ${bossPick ? `${bossPick.icon || ''}${bossPick.name}（HP 約 ${bossHpForecast}）` : '守城首領'}` +
+    ? `｜⚠️ 首領波：本晚 ${bossPick ? `${bossPick.name}（HP 約 ${bossHpForecast}）` : '守城首領'}` +
       ` 會帶 ${Math.max(0, (threat.actualCount || threat.enemyCount) - 1)} 隻小怪一起來（已算進預估），建議先補治療角色、城牆與嘲諷前排`
     : '';
   // 玩家看到「治療 0」卻不知道治療角從哪來：進階藥劑師是引導任務「裝備鍛造」的固定獎勵。
@@ -5467,7 +5473,7 @@ function syncRoBattleFrame(force = false) {
   lastRoActiveForScroll = Boolean(message.active);
   // v1184 快照去重：戰鬥中 iframe 是權威端，簽名（場次/啟動/存活敵數/編制/區域）未變就不重送，
   // 免每700ms structuredClone 檢查＋postMessage＋iframe 全量 syncSnapshot。敵人死亡/新場/切換都會改簽名。
-  const sig = [message.battleId, message.active ? 1 : 0, message.zone?.id, message.enemies.length,
+  const sig = [message.battleId, message.active ? 1 : 0, message.zone?.id, message.enemies.map(e => e.eid).join('.'), // v1192 簽名含敵人 eid：增援同隻數時舊簽名相同、快照被去重擋下永不送出
     message.party.map(m => m.uid).join('.'), message.player?.uid].join('|');
   if (!force && sig === lastRoSnapshotSig && message.active) return; // ro:ready（iframe 重載）強制重送
   lastRoSnapshotSig = sig;
@@ -5606,7 +5612,7 @@ function syncDefenseBattleFrame(force = false) {
   const iframe = document.getElementById('defenseBattleIframe');
   const message = roDefenseSnapshotMessage();
   if (frame) frame.classList.toggle('ro-active', message.active);
-  const sig = [message.battleId, message.active ? 1 : 0, message.enemies.length,
+  const sig = [message.battleId, message.active ? 1 : 0, message.enemies.map(e => e.eid).join('.'), // v1192 簽名含敵人 eid（增援同隻數不得被去重擋下，守城實測卡夜晚不結算）
     message.party.map(m => m.uid).join('.'), message.player?.uid].join('|'); // v1184 快照去重（同野外）
   if (!force && sig === lastDefenseSnapshotSig && message.active) return;
   lastDefenseSnapshotSig = sig;
@@ -5744,6 +5750,13 @@ function handleWorldRoMessage(data) {
     scheduleCombatSync();
     return;
   }
+  if (data.type === 'ro:enemyHeal') {
+    // v1192：首領花療/召喚星光的治療要同步回主程式，否則快照重送會把治療蓋掉、戰報血量也對不上。
+    const enemy = w.enemies.find(item => item.eid === Number(data.eid));
+    if (enemy && enemy.hp > 0) enemy.hp = Math.min(enemy.maxHp || enemy.hp, enemy.hp + Math.max(0, Number(data.amount) || 0));
+    scheduleCombatSync();
+    return;
+  }
   if (data.type === 'ro:lootDone') {
     if (w.enemies.length && w.enemies.every(item => item.hp <= 0)) settleWorld(true);
     afterChange();
@@ -5768,7 +5781,8 @@ function handleWorldRoMessage(data) {
   if (data.type === 'ro:playerDamage' || data.type === 'ro:playerStatus') {
     w.combatReport = w.combatReport || emptyCombatReport();
     if (data.type === 'ro:playerStatus') {
-      addReportStat(w.combatReport, 'statuses', Array.isArray(data.statuses) ? data.statuses.length : 1);
+      // v1192：HP 同步訊息不帶 statuses，原本每則都 +1 狀態觸發，戰報灌水（守城端早已修，野外漏修）。
+      if (Array.isArray(data.statuses) && data.statuses.length) addReportStat(w.combatReport, 'statuses', data.statuses.length);
       if (Number(data.heal) > 0) addReportStat(w.combatReport, 'heal', Number(data.heal));
     } else {
       addReportStat(w.combatReport, 'taken', Number(data.amount) || 0);
@@ -5949,6 +5963,12 @@ function handleDefenseRoMessage(data) {
   }
   if (data.type === 'ro:lootPickup') {
     applyRoLoot(data.drop);
+    scheduleCombatSync();
+    return;
+  }
+  if (data.type === 'ro:enemyHeal') {
+    const enemy = state.enemy.units.find(item => item.eid === Number(data.eid));
+    if (enemy && enemy.hp > 0) { enemy.hp = Math.min(enemy.maxHp || enemy.hp, enemy.hp + Math.max(0, Number(data.amount) || 0)); refreshDefenseEnemyTotals(); }
     scheduleCombatSync();
     return;
   }
@@ -6533,17 +6553,21 @@ function spawnNightReinforcement() {
   if (!state.enemy) return;
   const wave = state.day;
   const threat = siegeThreat(wave);
-  const available = MONSTERS.filter(m => !m.siegeBoss && !m.worldOnly && m.id !== 'boss');
+  // v1192：補兵原本不看 minWave、用另一套較軟的 reinforcementScale，
+  // Lv.107 實測補兵血量只有首波約 1/3、還可能抽到未解鎖模板。改與首波同一池、同一縮放。
+  const available = MONSTERS.filter(m => m.minWave <= wave && !m.siegeBoss && !m.worldOnly && m.id !== 'boss');
+  const byAtk = available.slice().sort((a, b) => (a.atk || 0) - (b.atk || 0));
+  const midPool = byAtk.slice(Math.floor(byAtk.length * 0.2), Math.max(Math.floor(byAtk.length * 0.2) + 1, Math.ceil(byAtk.length * 0.8)));
   // 實機 D1：8 人守軍兩三下清空 3 隻 → reinforcementCount 只有 1 →
   // 補 1 隻、又秒掉 → 戰報寫「全清：1 隻」，玩家以為預估 3 隻是假的。
   // 補兵至少要有原本一波的六成，才真的打得到 6 回合。
   const spawnedBefore = Math.max(1, Number(state.enemy.spawnedTotal) || state.enemy.units.length || 3);
   const count = Math.min(Math.max(threat.reinforcementCount, Math.ceil(spawnedBefore * 0.6)), available.length);
-  const scale = threat.reinforcementScale;
   const units = state.enemy.units.filter(u => u.hp > 0);
   for (let i = 0; i < count; i += 1) {
-    const template = available[Math.floor(Math.random() * available.length)];
-    const hp = Math.round(template.hp * 1.1 * scale);
+    const pool = midPool.length ? midPool : available;
+    const template = pool[Math.floor(Math.random() * pool.length)];
+    const hp = Math.round(template.hp * (threat.bodyHpMult || 1.3) * threat.hpScale * (threat.hpLengthPush || 1));
     units.push({
       id: template.id,
       name: template.name,
@@ -6552,8 +6576,8 @@ function spawnNightReinforcement() {
       weakness: [...template.weakness],
       hp,
       maxHp: hp,
-      atk: Math.round(template.atk * scale),
-      power: Math.round(template.power * scale),
+      atk: Math.max(1, Math.round(template.atk * threat.combatScale * (threat.atkMult || 1))),
+      power: Math.max(1, Math.round(template.power * threat.combatScale * (threat.atkMult || 1))),
       dodge: template.dodge ?? 5,
       crit: template.crit ?? 5,
       critDmg: template.critDmg ?? 150,
@@ -6819,6 +6843,7 @@ function settleNightInner(win) {
   const lowestAlive = (state.battle?.defenders || []).filter(d => Number(d.hp) > 0)
     .sort((a, b) => (a.hp / Math.max(1, a.maxHp)) - (b.hp / Math.max(1, b.maxHp)))[0];
   const beforeMembers = defenders().map(h => ({ uid: h.uid, name: h.name, level: h.level, exp: h.exp, threshold: expNextThreshold(h) }));
+  const resourcesBeforeNight = { ...state.resources }; // v1192 守住補給估值用發獎前快照
   // 首領波打完只寫「守城成功」，玩家不知道今晚那隻首領到底死了還是跑掉：
   // 預估列有「⚠️ 首領波」，戰報卻整段沒有首領，看起來像首領根本沒出現。
   const bossUnit = isBoss
@@ -6917,7 +6942,8 @@ function settleNightInner(win) {
     awardResource('scrap', 2);
     awardResource('coin', 22 + wave * 6);
     // v1189 守住獎勵約攻破損失1.5倍：以當日資源20%損失估值補金幣（有上限防通膨）
-    const lossValue = Object.entries(state.resources).reduce((s, [k, v]) => (k === 'coin' || k === 'dust') ? s : s + Math.floor((Number(v) || 0) * 0.2), 0);
+    // v1192：損失估值要用發獎前的倉庫算；原本在發獎後算，剛發的補給也被算進「會損失的量」灌水。
+    const lossValue = Object.entries(resourcesBeforeNight).reduce((s, [k, v]) => (k === 'coin' || k === 'dust') ? s : s + Math.floor((Number(v) || 0) * 0.2), 0);
     const awardValue = Object.values(reward.resources).reduce((s, v) => s + v, 0);
     const topUp = Math.max(0, Math.min(50 + wave * 10, Math.round(lossValue * 1.5) - awardValue));
     if (topUp > 0) { awardResource('coin', topUp); reward.bonuses.push(`守住獎勵約攻破損失1.5倍：補給金幣 ${topUp}`); }
@@ -6943,12 +6969,17 @@ function settleNightInner(win) {
     // 到 Lv36（四轉）要 60 晚以上，對原型來說太拖。提到 0.36，其餘公式不動。
     // 夜戰經驗跟著「第幾晚」小幅成長：後面幾晚怪物數量與血量都變厚，經驗卻固定，
     // 玩家會覺得「越晚越虧」。0.36 起跳，每 1 晚 +0.002，上限 0.52（約第 80 晚封頂）。
-    const waveNo = Number(state.wave) || 1;
+    // v1192：原本讀不存在的 state.wave，永遠是第 1 晚公式（門檻×0.362）；
+    // Lv.107 實測一晚 3687 EXP，v1178 設計的晚期公式應為 107×20×0.30=642。改讀本晚 wave。
+    const waveNo = wave;
     // v1178：第 8 晚以前照舊；之後夜戰 EXP 改用線性基準＋較低比率，
     // 不跟新門檻曲線一起放大（原本一晚約 0.4 級，後期升級太快的主因之一）。
     const nightExpRate = waveNo <= 8 ? 0.36 + Math.min(0.16, waveNo * 0.002) : 0.24 + Math.min(0.06, (waveNo - 8) * 0.002);
     const nightExp = h => Math.max(6, Math.round((waveNo <= 8 ? expNextThreshold(h) : h.level * 20) * nightExpRate));
-    defenders().forEach(h => gainExp(h, nightExp(h)));
+    // v1192：先把每人實際發放量定格再 gainExp；原本發完才重算 nightExp(h)，
+    // 升級後門檻/等級變了，戰報 expGain 會跟實際入帳對不上。
+    const nightExpByUid = new Map(defenders().map(h => [h.uid, nightExp(h)]));
+    defenders().forEach(h => gainExp(h, nightExpByUid.get(h.uid)));
     // 實玩缺口：主角被派去大世界（assignment='world'）就不在守軍裡，整晚 0 經驗，
     // D67 主角還卡在 Lv.15、二轉與後續四轉全部走不到。隊長出門打仗也算參戰，給七成。
     const pcHero = playerHero();
@@ -6957,7 +6988,7 @@ function settleNightInner(win) {
       gainExp(pcHero, travelExp);
       reward.bonuses.push(`${pcHero.name} 遠征在外：仍獲得 ${travelExp} EXP`);
     }
-    reward.expGain = defenders().length ? Math.max(...defenders().map(nightExp)) : 6;
+    reward.expGain = nightExpByUid.size ? Math.max(...nightExpByUid.values()) : 6;
     reward.members = defenders().map(h => {
       const before = beforeMembers.find(m => m.uid === h.uid) || { level: h.level, exp: h.exp, threshold: expNextThreshold(h) };
       return {
@@ -6965,7 +6996,7 @@ function settleNightInner(win) {
         level: h.level,
         beforeLevel: before.level,
         exp: h.exp,
-        expGain: nightExp(h),
+        expGain: nightExpByUid.get(h.uid) ?? 0,
         threshold: expNextThreshold(h),
         leveledUp: h.level > before.level
       };
@@ -7034,12 +7065,14 @@ function settleNightInner(win) {
       const hero = heroById(d.uid);
       if (hero) { hero.injured = true; hero.assignment = 'idle'; }
     });
-    reward.injured = injured.size;
+    // v1192：原本寫 injured.size（=全部守軍），實測倒 1 人戰報寫受傷 5 人。
+    // 改成結算後真的被標記受傷的人數，跟名冊狀態一致。
+    reward.injured = state.roster.filter(h => injured.has(h.uid) && h.injured).length;
     // 倒下名單要同時滿足「標記 dead」與「血量真的歸零」：只信其中一個會把活人寫成陣亡。
     const deadList = (state.battle?.defenders || []).filter(d => d.dead && Number(d.hp) <= 0);
     const wallBroke = wallBefore.hp <= 0;
     reward.wallLoss = { before: wallBefore.hp, max: wallBefore.max, broke: wallBroke };
-    reward.detail += ` 城防：城牆 ${wallBefore.hp}/${wallBefore.max}${wallBroke ? '（被打穿，守軍還沒全倒就先破牆）' : ''}；守軍倒下 ${deadList.length}/${(state.battle?.defenders || []).length} 人（其餘是撤退後一并休養）。`;
+    reward.detail += ` 城防：城牆 ${wallBefore.hp}/${wallBefore.max}${wallBroke ? '（被打穿，守軍還沒全倒就先破牆）' : ''}；守軍倒下 ${deadList.length}/${(state.battle?.defenders || []).length} 人，受傷休養 ${reward.injured} 人（倒下或殘血者才休養，其餘明晚可再上城）。`;
     state.homeReward = reward;
     addLog(`防守失敗！${wallBroke ? `城牆被打穿（${wallBefore.hp}/${wallBefore.max}）` : '守軍被打退'}，倉庫損失兩成資源，受傷角色需要食物治療。`);
   }
@@ -7157,11 +7190,11 @@ function worldSkirmishEstimate(isBoss = false, zone = currentZone()) {
 const CH2_BOSS_MECHANICS = {
   'rift-ferry': { id: 'shield', name: '星骸護盾', desc: '開場護盾吸收15%生命傷害，先打碎護盾' },
   'starshard-wastes': { id: 'enrage', name: '晶砂狂暴', desc: '生命低於40%攻擊+30%，留治療應對' },
-  'counterflow-river': { id: 'reflect', name: '逆流反傷', desc: '反彈10%所受傷害，坦克與治療更重要' },
+  'counterflow-river': { id: 'reflect', name: '逆流反傷', desc: '反彈10%所受傷害（不致死、保底1血），坦克與治療更重要' },
   'beyond-flower': { id: 'regen', name: '彼岸花療', desc: '每8秒回復2%生命，集中火力壓過回復' },
-  'star-devour-abyss': { id: 'splash', name: '噬星範圍', desc: '攻擊濺射其他隊員30%傷害，全隊血量要顧' },
+  'star-devour-abyss': { id: 'splash', name: '噬星範圍', desc: '攻擊濺射其他隊員30%傷害（不致死、保底1血），全隊血量要顧' },
   'end-corridor': { id: 'seal', name: '時間封印', desc: '攻擊使目標技能冷卻+2秒，靠普攻與多人輸出' },
-  'rift-throne': { id: 'transform', name: '王座變身', desc: '階段變身後減傷與攻擊再提升，速戰速決' },
+  'rift-throne': { id: 'transform', name: '王座變身', desc: '階段變身後攻擊再+15%（另有首領階段減傷），速戰速決' },
   'beyond-end': { id: 'summon', name: '召喚星光', desc: '每10秒召喚星光治療隨從10%，先清隨從' }
 };
 function bossMechanicForZone(zone) { const m = zone?.chapter === 2 ? (CH2_BOSS_MECHANICS[zone.id] || null) : null; return m ? { ...m, icon: `../assets/icons/styles/mech-${m.id}.webp` } : null; }
@@ -7612,7 +7645,13 @@ function trimLongRunState() {
     if (state.world?.enemies) state.world.enemies.forEach(e => { if (Array.isArray(e.statuses)) e.statuses = e.statuses.slice(0, 8); });
   } catch (e) {}
 }
+let settlingWorld = false;
 function settleWorld(win) {
+  if (settlingWorld) return; // v1192 結算防重入：lootDone/逾時結算/全滅訊息同 tick 撞在一起只結算一次
+  settlingWorld = true;
+  try { settleWorldInner(win); } finally { settlingWorld = false; }
+}
+function settleWorldInner(win) {
   const w = state.world;
   const squad = worldDefenders();
   const zone = zoneById(w.zoneId);
@@ -10648,7 +10687,7 @@ function openEventBossPreview(bossId) {
       <div class="preview-hero-card">
         <div class="preview-avatar">${monsterAvatarHtml(boss)}</div>
         <div>
-          <h2 class="rarity-eventEpic">${boss.icon} ${boss.name}</h2>
+          <h2 class="rarity-eventEpic">${boss.name}</h2>
           <p>定位：${boss.title}｜狀態：${statusText}</p>
           <p>技能：${boss.skills.join('、')}</p>
           <p class="muted">${combat}</p>
@@ -10670,7 +10709,7 @@ function openZoneBossPreview(bossId) {
       <div class="preview-hero-card">
         <div class="preview-avatar">${monsterAvatarHtml(boss)}</div>
         <div>
-          <h2 class="rarity-eventEpic">${boss.icon} ${boss.name}</h2>
+          <h2 class="rarity-eventEpic">${boss.name}</h2>
           <p>種族：${boss.race}｜定位：區域首領</p>
           <p class="muted">${boss.trait}</p>
           <p class="muted">${combat}</p>
@@ -10754,7 +10793,7 @@ function renderGacha() {
     return `<button type="button" class="gacha-job preview-job rarity-border-eventEpic" data-action="preview-event-boss" data-id="${boss.id}">
       <img class="preview-thumb" src="${boss.reference}" alt="${boss.name}完整參考圖" loading="lazy" decoding="async"/>
       <span class="job-copy">
-        <span class="item-top"><strong class="rarity-eventEpic">${boss.icon} ${boss.name}</strong><span class="muted">活動 BOSS｜${boss.unlock}</span></span>
+        <span class="item-top"><strong class="rarity-eventEpic">${boss.name}</strong><span class="muted">活動 BOSS｜${boss.unlock}</span></span>
         <span class="muted">${boss.title}｜${combat}</span>
         <span class="muted">技能：${boss.skills.join('、')}</span>
         <span class="preview-open">✦ 打開完整瀏覽圖</span>
@@ -11798,7 +11837,7 @@ function renderWorldMap() {
     const current = targetZone.id === zone.id;
     return `<div class="zone-progress-item ${clearedNow ? 'cleared' : unlockedNow ? 'open' : 'locked'}${current ? ' current' : ''}">
       <strong>${targetZone.name}${current ? ' · 目前' : ''}</strong>
-      <span class="muted">${targetZone.level}｜${tierText} ${targetZone.boss.icon} ${targetZone.boss.name}${eliteText}｜${status}</span>
+      <span class="muted">${targetZone.level}｜${tierText} ${targetZone.boss.name}${eliteText}｜${status}</span>
     </div>`;
   }).join('');
   // v849：這張卡原本是「標題＋220px 地圖＋13 行灰字」，玩家只看到前三行，其餘全埋在下面，
@@ -11833,7 +11872,7 @@ function renderWorldMap() {
     </details>
     <details class="zone-fold">
       <summary>首領情報</summary>
-      <div class="stat-line muted">${zone.boss.tier === 'apocalypse' ? '滅世級首領' : '區域首領'}：${zone.boss.icon} ${zone.boss.name} Lv.${zone.bossLevel}｜弱點：${bossWeaknessText}${counterText}${zone.boss.trait ? `｜特性：${zone.boss.trait}` : ''}｜建議留守軍。${zone.boss.reference && zone.boss.profile ? ` <button type="button" class="boss-ref-button" data-action="preview-zone-boss" data-id="${zone.boss.profile}">完整美術圖</button>` : ''}</div>
+      <div class="stat-line muted">${zone.boss.tier === 'apocalypse' ? '滅世級首領' : '區域首領'}：${zone.boss.name} Lv.${zone.bossLevel}｜弱點：${bossWeaknessText}${counterText}${zone.boss.trait ? `｜特性：${zone.boss.trait}` : ''}｜建議留守軍。${zone.boss.reference && zone.boss.profile ? ` <button type="button" class="boss-ref-button" data-action="preview-zone-boss" data-id="${zone.boss.profile}">完整美術圖</button>` : ''}</div>
       <div class="stat-line muted">${BOSS_PHASE_HINT}</div>
       ${zone.elite ? `<div class="stat-line muted">菁英小王：${zone.elite.icon} ${zone.elite.name} Lv.${zone.eliteLevel || zone.bossLevel - 1}｜弱點：${eliteWeaknessText}${zone.elite.trait ? `｜特性：${zone.elite.trait}` : ''}</div>` : ''}
       <div class="chips">${zone.nodes.map((node, index) => `<button type="button" class="chip map-node" data-action="inspect-map-node" data-zone="${zone.id}" data-index="${index}">${node}</button>`).join('')}</div>

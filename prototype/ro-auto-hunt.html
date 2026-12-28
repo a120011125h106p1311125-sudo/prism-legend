@@ -536,10 +536,10 @@
       source: battleSource,
       active: Boolean(active),
       setSkillStats,
-      player: { uid: player.uid, name: player.name, hp: player.hp, maxHp: player.maxHp, role: player.role, position: player.position, taunt: defenderTaunting(player), setSkills: player.setSkills || [], shieldHp: player.shieldHp || 0, bastionT: player.bastionT || 0, tempoT: player.tempoT || 0 },
-      party: party.map(member => ({ uid: member.uid, name: member.name, hp: member.hp, maxHp: member.maxHp, alive: member.alive, role: member.role, position: member.position, taunt: defenderTaunting(member), setSkills: member.setSkills || [], shieldHp: member.shieldHp || 0, bastionT: member.bastionT || 0, tempoT: member.tempoT || 0, profile: member.skillProfile || skillProfile(member.skill, member.attackType), sp: Math.round(member.sp), cd: Number((member.skillCooldown || 0).toFixed(2)), hasSkill: Boolean(member.skill), skillName: member.skill ? member.skill.name : null, state: member.state })),
+      player: { uid: player.uid, name: player.name, hp: player.hp, maxHp: player.maxHp, x: Math.round(player.x*10)/10, z: Math.round(player.z*10)/10, role: player.role, position: player.position, taunt: defenderTaunting(player), setSkills: player.setSkills || [], shieldHp: player.shieldHp || 0, bastionT: player.bastionT || 0, tempoT: player.tempoT || 0 },
+      party: party.map(member => ({ uid: member.uid, name: member.name, hp: member.hp, maxHp: member.maxHp, alive: member.alive, x: Math.round(member.x*10)/10, z: Math.round(member.z*10)/10, role: member.role, position: member.position, taunt: defenderTaunting(member), setSkills: member.setSkills || [], shieldHp: member.shieldHp || 0, bastionT: member.bastionT || 0, tempoT: member.tempoT || 0, profile: member.skillProfile || skillProfile(member.skill, member.attackType), sp: Math.round(member.sp), cd: Number((member.skillCooldown || 0).toFixed(2)), hasSkill: Boolean(member.skill), skillName: member.skill ? member.skill.name : null, state: member.state })),
       defenders: defenders.map(defender => defender.uid),
-      monsters: monsters.map(monster => ({ eid: monster.eid, name: monster.name, hp: monster.hp, alive: monster.alive, target: monster.target ? monster.target.uid : null, state: monster.state }))
+      monsters: monsters.map(monster => ({ eid: monster.eid, name: monster.name, hp: monster.hp, alive: monster.alive, target: monster.target ? monster.target.uid : null, state: monster.state, x: Math.round(monster.x*10)/10, z: Math.round(monster.z*10)/10 }))
     });
   }
 
@@ -765,7 +765,9 @@
       player.setSkills = Array.isArray(p.setSkills) ? p.setSkills.slice() : (player.setSkills || []);
       player.skill = p.skill || null;
       player.skillProfile = p.skillProfile || player.skillProfile || null;
-      player.skillCooldown = Math.max(0, num(p.skillCooldown, player.skillCooldown || 0));
+      // v1192：戰鬥中技能冷卻以 iframe 為準（同 HP/SP）；原本快照重送就蓋回舊值，
+      // 時間封印 +2 秒會被下一次快照（敵人死亡時重送）抹掉。
+      if (!inFight || playerIdentityChanged) player.skillCooldown = Math.max(0, num(p.skillCooldown, player.skillCooldown || 0));
       if (p.potions) player.potions = { hp: Math.max(0, num(p.potions.hp, 0)), sp: Math.max(0, num(p.potions.sp, 0)) };
       if (p.leveledUpAt) levelBeam = 1.2;
       refreshSkillBar();
@@ -1033,10 +1035,14 @@
         unit.regenCd = (unit.regenCd == null ? 10 : unit.regenCd) - dt;
         if (unit.regenCd <= 0) {
           unit.regenCd = 10;
-          const healed = Math.max(1, Math.round((unit.maxHp || 100) * 0.03));
-          unit.hp = Math.min(unit.maxHp, unit.hp + healed);
-          setSkillStats.regen += 1;
-          spawnDamageNumber(unit.x, unit.z, `回春 +${healed}`, 'hp', { y: (unit.y || 0) + 1.5 });
+          // v1192：滿血不算觸發、顯示與戰報只計實際回復量（原本滿血也 +1 並顯示全額）。
+          const healed = Math.min(Math.max(0, unit.maxHp - unit.hp), Math.max(1, Math.round((unit.maxHp || 100) * 0.03)));
+          if (healed > 0) {
+            unit.hp += healed;
+            setSkillStats.regen += 1;
+            spawnDamageNumber(unit.x, unit.z, `回春 +${healed}`, 'hp', { y: (unit.y || 0) + 1.5 });
+            postParent({ type: 'ro:playerStatus', uid: unit.uid, hp: unit.hp, maxHp: unit.maxHp, sp: unit.sp, maxSp: unit.maxSp, heal: healed });
+          }
         }
       }
     });
@@ -1045,50 +1051,73 @@
       m.mechCd = (m.mechCd == null ? 8 : m.mechCd) - dt;
       if (m.mechCd > 0) return;
       m.mechCd = m.mechanic.id === 'regen' ? 8 : 10;
-      setSkillStats.mechanic += 1;
+      // v1192：只計實際治療（滿血/無隨從不算觸發），並同步回主程式，
+      // 否則快照重送（敵人死亡時）會把治療蓋掉、主程式血量與 iframe 對不上。
       if (m.mechanic.id === 'regen') {
-        const healed = Math.max(1, Math.round(m.maxHp * 0.02));
-        m.hp = Math.min(m.maxHp, m.hp + healed);
-        spawnDamageNumber(m.x, m.z, `花療 +${healed}`, 'hp', { y: (m.y || 0) + 1.6 });
+        const healed = Math.min(Math.max(0, m.maxHp - m.hp), Math.max(1, Math.round(m.maxHp * 0.02)));
+        if (healed > 0) {
+          m.hp += healed;
+          setSkillStats.mechanic += 1;
+          spawnDamageNumber(m.x, m.z, `花療 +${healed}`, 'hp', { y: (m.y || 0) + 1.6 });
+          postParent({ type: 'ro:enemyHeal', eid: m.eid, amount: healed });
+        }
       } else {
-        monsters.filter(o => o.alive && o !== m).forEach(o => { o.hp = Math.min(o.maxHp, o.hp + Math.max(1, Math.round(o.maxHp * 0.10))); });
-        spawnDamageNumber(m.x, m.z, '召喚星光：隨從回復', 'magic', { y: (m.y || 0) + 1.6 });
+        let healedAny = 0;
+        monsters.filter(o => o.alive && o !== m).forEach(o => {
+          const healed = Math.min(Math.max(0, o.maxHp - o.hp), Math.max(1, Math.round(o.maxHp * 0.10)));
+          if (healed > 0) { o.hp += healed; healedAny += healed; postParent({ type: 'ro:enemyHeal', eid: o.eid, amount: healed }); }
+        });
+        if (healedAny > 0) {
+          setSkillStats.mechanic += 1;
+          spawnDamageNumber(m.x, m.z, `召喚星光：隨從回復 +${healedAny}`, 'magic', { y: (m.y || 0) + 1.6 });
+        }
       }
     });
   }
 
+  function procCritHeal(opts) { // v1192 裂星暴擊星療（護盾全吸收時也要觸發；滿血不算、只計實際回復並同步戰報）
+    if (!opts.crit || !hasSetSkill(opts.source, 'riftstar-critheal') || !(opts.source.hp > 0)) return;
+    const healed = Math.min(Math.max(0, opts.source.maxHp - opts.source.hp), Math.max(1, Math.round((opts.source.maxHp || 100) * 0.02)));
+    if (healed <= 0) return;
+    opts.source.hp += healed;
+    setSkillStats.critheal += 1;
+    spawnDamageNumber(opts.source.x, opts.source.z, `星療 +${healed}`, 'hp', { y: (opts.source.y || 0) + 1.5 });
+    postParent({ type: 'ro:playerStatus', uid: opts.source.uid, hp: opts.source.hp, maxHp: opts.source.maxHp, sp: opts.source.sp, maxSp: opts.source.maxSp, heal: healed });
+  }
   function dealDamage(monster, amount, opts = {}) {
     if (!monster.alive) return;
     const crit = Boolean(opts.crit);
     applyAttackStatus(opts.source, monster);
     let real = Math.max(1, Math.round(amount * statusDamageTakenMult(monster) * (1 - bossPhaseReduction(monster)) - monster.def * statusDefMult(monster)));
     // v1189 首領機制：星骸護盾先吸收
+    // v1192：護盾全吸收時原本直接 return，魔爆迴響/lastHitBy/戰報攻擊數全被吞掉；
+    // 改成 real 可為 0 繼續結算，迴響真傷與實際傷害一起回報主程式（原本迴響傷害沒同步，快照重送會還原）。
     if (monster.mechanic?.id === 'shield' && monster.mechShield > 0) {
       const absorbed = Math.min(monster.mechShield, real);
       monster.mechShield -= absorbed; real -= absorbed; setSkillStats.mechanic += 1;
       spawnDamageNumber(monster.x, monster.z, `護盾吸收 ${absorbed}`, 'hp', { y: (monster.y || 0) + 1.6 });
-      if (real <= 0) { monster.flash = 0.06; syncBossPhase(monster); return; }
     }
     monster.hp = Math.max(0, monster.hp - real);
-    // v1189 首領機制：逆流反傷10%
-    if (monster.mechanic?.id === 'reflect' && opts.source && opts.source.hp > 0 && monster.hp > 0) {
+    // v1189 首領機制：逆流反傷10%（v1192：致命一擊也反彈，文案沒寫例外；不致死保底1血，承傷進戰報）
+    if (monster.mechanic?.id === 'reflect' && opts.source && opts.source.hp > 0 && real > 0) {
       const reflected = Math.max(1, Math.round(real * 0.1));
+      const actualReflected = Math.min(Math.max(0, opts.source.hp - 1), reflected);
       opts.source.hp = Math.max(1, opts.source.hp - reflected);
       setSkillStats.mechanic += 1;
       spawnDamageNumber(opts.source.x, opts.source.z, `反傷 ${reflected}`, 'damage', { y: (opts.source.y || 0) + 1.4 });
+      if (actualReflected > 0) postDefenderDamage(opts.source, actualReflected);
     }
-    // v1189 裂星套裝特效：暴擊回血2%
-    if (crit && hasSetSkill(opts.source, 'riftstar-critheal') && opts.source.hp > 0) {
-      const healed = Math.max(1, Math.round((opts.source.maxHp || 100) * 0.02));
-      opts.source.hp = Math.min(opts.source.maxHp, opts.source.hp + healed);
-      setSkillStats.critheal += 1;
-      spawnDamageNumber(opts.source.x, opts.source.z, `星療 +${healed}`, 'hp', { y: (opts.source.y || 0) + 1.5 });
+    procCritHeal(opts); // v1189 裂星套裝特效：暴擊回血2%
+    if (monster.mechanic?.id === 'enrage' && monster.hp > 0 && monster.hp / monster.maxHp < 0.4 && !monster.mechShown) {
+      monster.mechShown = true; setSkillStats.mechanic += 1; // v1192 血量跨門檻即觸發（原本要首領打到人才計）
+      spawnDamageNumber(monster.x, monster.z, '晶砂狂暴：攻擊+30%', 'crit', { y: (monster.y || 0) + 1.8 });
     }
     monster.lastHitBy = opts.source || null;
     // 秘術・魔爆迴響：暴擊時追加 30% 攻擊力真傷（不看防禦，所以是「真傷」）
     if (crit && hasSetSkill(opts.source, 'arcane-echo')) {
       const echo = Math.max(1, Math.round(num(opts.source.atk, 8) * 0.3));
       monster.hp = Math.max(0, monster.hp - echo);
+      real += echo; // v1192 迴響傷害同步回主程式（戰報/貢獻/血量一致）
       setSkillStats.echo += 1;
       spawnDamageNumber(monster.x, monster.z, `迴響 ${echo}`, 'magic', { y: (monster.y || 0) + 1.6 });
     }
@@ -1671,18 +1700,20 @@
       setSkillStats.mechanic += 1;
       [player, ...party].filter(u => u && u !== target && u.hp > 0).forEach(u => {
         const splash = Math.max(1, Math.round(amount * 0.3));
+        const actualSplash = Math.min(Math.max(0, u.hp - 1), splash);
         u.hp = Math.max(1, u.hp - splash);
         spawnDamageNumber(u.x, u.z, `濺射 -${splash}`, 'damage', { y: (u.y || 0) + 1.2 });
+        if (actualSplash > 0) postDefenderDamage(u, actualSplash); // v1192 濺射承傷進戰報
       });
     } else if (monster.mechanic.id === 'seal') {
       setSkillStats.mechanic += 1;
       target.skillCooldown = Math.min(12, (target.skillCooldown || 0) + 2);
       spawnDamageNumber(target.x, target.z, '封印：技能冷卻+2秒', 'magic', { y: (target.y || 0) + 1.5 });
     } else if (monster.mechanic.id === 'enrage' && monster.hp / monster.maxHp < 0.4 && !monster.mechShown) {
-      monster.mechShown = true;
+      monster.mechShown = true; setSkillStats.mechanic += 1; // v1192 狂暴觸發計入機制次數
       spawnDamageNumber(monster.x, monster.z, '晶砂狂暴：攻擊+30%', 'crit', { y: (monster.y || 0) + 1.8 });
     } else if (monster.mechanic.id === 'transform' && (monster.phase || 1) >= 2 && !monster.mechShown) {
-      monster.mechShown = true;
+      monster.mechShown = true; setSkillStats.mechanic += 1; // v1192 變身觸發計入機制次數
       spawnDamageNumber(monster.x, monster.z, '王座變身！', 'crit', { y: (monster.y || 0) + 1.8 });
     }
   }
@@ -1825,7 +1856,7 @@
       uid: player.uid,
       state: player.state,
       targetEid: player.target?.eid ?? null,
-      setSkills: { shield: setSkillStats.shield, bastion: setSkillStats.bastion, echo: setSkillStats.echo, tempo: setSkillStats.tempo },
+      setSkills: { shield: setSkillStats.shield, bastion: setSkillStats.bastion, echo: setSkillStats.echo, tempo: setSkillStats.tempo, regen: setSkillStats.regen, critheal: setSkillStats.critheal, mechanic: setSkillStats.mechanic }, // v1192 新套裝/首領機制觸發也要送回戰報（原本只送舊四套）
       defenders: defenders.map(defender => ({
         uid: defender.uid,
         state: defender.state,
@@ -1862,10 +1893,14 @@
   // v1179 單位分離：交戰時所有人往同一目標收斂、精靈完全重疊看不清。
   // 存活單位間距小於 2.7 單位就輕推分開（首領佔位大一點），只推位置不改傷害/射程判定。
   function applySeparation(dt) {
+    // v1192 分離只推同陣營：原本敵我一起推、minDist 4.2~5.6 遠大於近戰射程 2.15，
+    // 推力贏過移動速度，近戰單位永遠貼不到怪（守城實測 150 秒 0 攻擊、首領卡邊界）。
     const units = [...defenders, ...monsters].filter(u => u && u.hp > 0 && u.alive !== false);
+    const isMonster = u => u.eid !== undefined;
     for (let i = 0; i < units.length; i += 1) {
       for (let j = i + 1; j < units.length; j += 1) {
         const a = units[i]; const b = units[j];
+        if (isMonster(a) !== isMonster(b)) continue; // 敵我不互推，近戰要能貼身
         const minDist = (a.boss || b.boss) ? 5.6 : (a.elite || b.elite) ? 4.6 : 4.2; // v1182 首領變大分離加大、菁英次之
         let dx = b.x - a.x; let dz = b.z - a.z;
         let dist = Math.hypot(dx, dz);
@@ -2698,7 +2733,7 @@
   function drawShadow(x, z, rx = 18) {
     const p = project3DTo2D(x, 0, z);
     ctx.fillStyle = 'rgba(35,30,65,.35)';
-    ctx.beginPath(); ctx.ellipse(p.x, p.y, rx * p.scale, rx * p.scale * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, Math.max(0.1, rx * p.scale), Math.max(0.1, rx * p.scale * 0.34), 0, 0, Math.PI * 2); ctx.fill(); // v1192 半徑保底防 IndexSizeError
   }
   function drawStatusBadges(unit, yOffset = 76) {
     const badges = statusList(unit);
@@ -3000,7 +3035,7 @@
         ctx.beginPath(); ctx.roundRect(s.x - 18 * p.scale, y - 34 * p.scale, 36 * p.scale, 36 * p.scale, 10); ctx.fill();
       } else if (pt.shape === 'ripple') {
         const t = 1 - pt.life / (pt.maxLife || pt.life || 1);
-        const radius = pt.size * p.scale * (0.35 + t);
+        const radius = Math.max(0.1, pt.size * p.scale * (0.35 + t)); // v1192 半徑保底
         ctx.globalAlpha = Math.max(0, pt.life / (pt.maxLife || 1)) * 0.8;
         ctx.beginPath(); ctx.ellipse(s.x, y, radius, radius * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
       } else if (pt.shape === 'footprint') {
@@ -3008,7 +3043,7 @@
         ctx.fillRect(s.x - pt.size / 2, y - 1, 2, 1);
         ctx.fillRect(s.x + pt.size / 2 - 1, y, 2, 1);
       } else if (pt.shape === 'magic_circle') {
-        const rx = pt.size * 26 * p.scale * (0.86 + age * 0.14);
+        const rx = Math.max(0.1, pt.size * 26 * p.scale * (0.86 + age * 0.14)); // v1192 半徑保底
         ctx.globalAlpha = Math.max(0, pt.life / (pt.maxLife || 1)) * 0.78;
         ctx.beginPath(); ctx.ellipse(s.x, s.y, rx, rx * GROUND_SCALE_Y, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = pt.secondary || '#FFFFFF';
@@ -3058,7 +3093,7 @@
         ctx.fillStyle = grad;
         ctx.fillRect(s.x - bw / 2, y - height, bw, height);
       } else if (pt.shape === 'zone') {
-        const rx = pt.size * 24 * p.scale * (0.82 + age * 0.22);
+        const rx = Math.max(0.1, pt.size * 24 * p.scale * (0.82 + age * 0.22)); // v1192 半徑保底
         ctx.globalAlpha = Math.max(0, pt.life / (pt.maxLife || 1)) * 0.7;
         ctx.beginPath(); ctx.ellipse(s.x, s.y, rx, rx * GROUND_SCALE_Y, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = pt.secondary || '#FFFFFF';
@@ -3069,7 +3104,7 @@
         ctx.strokeStyle = pt.secondary || '#FFFFFF';
         ctx.beginPath(); ctx.ellipse(s.x, y - 15 * p.scale, 10 * p.scale, 14 * p.scale, 0, -age * Math.PI, Math.PI - age * Math.PI); ctx.stroke();
       } else if (pt.shape === 'burst_ring') {
-        const radius = pt.size * p.scale * (0.35 + age);
+        const radius = Math.max(0.1, pt.size * p.scale * (0.35 + age)); // v1192 半徑保底
         ctx.globalAlpha = Math.max(0, pt.life / (pt.maxLife || 1)) * 0.8;
         ctx.beginPath(); ctx.ellipse(s.x, s.y, radius, radius * GROUND_SCALE_Y, 0, 0, Math.PI * 2); ctx.stroke();
       } else if (pt.shape === 'shard') {
