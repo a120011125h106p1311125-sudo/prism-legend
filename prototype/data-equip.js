@@ -124,7 +124,7 @@ const EQUIP_CRAFT = EQUIPMENT_POOL.map(e => {
     icon: '🔨',
     cost,
     desc: e.set && EQUIP_SETS[e.set]
-      ? `定向製作${setName}的${slotName(e.slot)}（共鳴 ${Object.keys(EQUIP_SETS[e.set].bonus).join('/')} 件）。`
+      ? `定向製作${setName}的${slotName(e.slot)}（${setName}共 ${EQUIP_SETS[e.set].pieces.length} 件，共鳴 ${Object.keys(EQUIP_SETS[e.set].bonus).join('/')} 件逐階啟動）。`
       : `製作一般裝備：${slotName(e.slot)}。`
   };
 });

@@ -4766,3 +4766,7 @@ main.hidden{display:none!important}
 .style-icon{width:22px;height:22px;object-fit:cover;border-radius:5px;vertical-align:middle;margin-right:3px}
 .quest-claimed{margin:6px 0}
 .quest-claimed summary{cursor:pointer;color:#ffd98a;font-size:13px;padding:4px 0}
+
+/* v1190 首領機制清單圖示（RO美術圖） */
+.mech-icon{width:28px;height:28px;object-fit:contain;vertical-align:-8px;border-radius:6px}
+.combo-board,.mech-board{margin:8px 0}

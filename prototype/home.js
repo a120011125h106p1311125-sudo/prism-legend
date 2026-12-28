@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1189';
+const APP_VERSION = 'prototype-1190';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -2385,24 +2385,42 @@ function heroAffixStyleInfo(hero) {
   return { style, count, bonus: active ? AFFIX_STYLES[style].bonus : null,
     text: `流派：${AFFIX_STYLES[style].name} ${count}件${active ? `（加成啟動：${AFFIX_STYLES[style].bonusText}）` : '（再1件啟動加成）'}` };
 }
-function squadComboInfo(heroes) {
+// v1190 技能搭配清單單一來源：5 組全列（已啟動/未啟動都看得到條件），
+// 判定與顯示共用同一份，避免只見已啟動或提示只列部分。
+const SKILL_COMBOS = [
+  { id: 'trinity', name: '經典鐵三角', cond: '坦（嘲諷）1＋治療技1＋輸出（攻擊/範圍技）1', desc: '全隊血量+8%、防禦+8%', hpPct: 0.08, defPct: 0.08, test: c => c.taunt >= 1 && c.heal >= 1 && (c.attack + c.aoe) >= 1 },
+  { id: 'dual-mage', name: '雙法爆發', cond: '範圍技2名', desc: '全隊攻擊+10%、暴擊+5%', atkPct: 0.10, crit: 5, test: c => c.aoe >= 2 },
+  { id: 'aegis', name: '守護結界', cond: '護盾技1＋治療技1', desc: '全隊防禦+10%、治療+15%', defPct: 0.10, healPct: 0.15, test: c => c.shield >= 1 && c.heal >= 1 },
+  { id: 'legion', name: '召喚軍團', cond: '召喚技1＋範圍技1', desc: '全隊攻擊+6%、血量+6%', atkPct: 0.06, hpPct: 0.06, test: c => c.summon >= 1 && c.aoe >= 1 },
+  { id: 'gale-combo', name: '疾風連擊', cond: '攻擊技3名', desc: '全隊攻擊+5%、暴擊+8%', atkPct: 0.05, crit: 8, test: c => c.attack >= 3 }
+];
+function squadComboCounts(heroes) {
   const list = (heroes || []).filter(Boolean);
   const profiles = list.map(h => heroSkillProfile(h));
-  const taunt = list.filter(h => defenderTaunting({ ...h, assignment: 'defense' })).length;
-  const heal = profiles.filter(p => p === 'heal').length;
-  const shield = profiles.filter(p => p === 'shield').length;
-  const aoe = profiles.filter(p => p === 'aoe').length;
-  const attack = profiles.filter(p => p === 'attack').length;
-  const summon = profiles.filter(p => p === 'summon').length;
-  const combos = [];
-  if (taunt >= 1 && heal >= 1 && (attack + aoe) >= 1) combos.push({ id: 'trinity', name: '經典鐵三角', desc: '坦+補+輸出：全隊血量+8%、防禦+8%', hpPct: 0.08, defPct: 0.08 });
-  if (aoe >= 2) combos.push({ id: 'dual-mage', name: '雙法爆發', desc: '雙範圍技能：全隊攻擊+10%、暴擊+5%', atkPct: 0.10, crit: 5 });
-  if (shield >= 1 && heal >= 1) combos.push({ id: 'aegis', name: '守護結界', desc: '護盾+治療：全隊防禦+10%、治療+15%', defPct: 0.10, healPct: 0.15 });
-  if (summon >= 1 && aoe >= 1) combos.push({ id: 'legion', name: '召喚軍團', desc: '召喚+範圍：全隊攻擊+6%、血量+6%', atkPct: 0.06, hpPct: 0.06 });
-  if (attack >= 3) combos.push({ id: 'gale-combo', name: '疾風連擊', desc: '三輸出：全隊攻擊+5%、暴擊+8%', atkPct: 0.05, crit: 8 });
+  return {
+    taunt: list.filter(h => defenderTaunting({ ...h, assignment: 'defense' })).length,
+    heal: profiles.filter(p => p === 'heal').length,
+    shield: profiles.filter(p => p === 'shield').length,
+    aoe: profiles.filter(p => p === 'aoe').length,
+    attack: profiles.filter(p => p === 'attack').length,
+    summon: profiles.filter(p => p === 'summon').length
+  };
+}
+function squadComboInfo(heroes) {
+  const counts = squadComboCounts(heroes);
+  const combos = SKILL_COMBOS.filter(c => c.test(counts));
   const total = { atkPct: 0, hpPct: 0, defPct: 0, healPct: 0, crit: 0 };
   combos.forEach(c => Object.keys(total).forEach(k => { total[k] += c[k] || 0; }));
-  return { combos, total, text: combos.length ? `技能搭配：${combos.map(c => `${c.name}（${c.desc.split('：')[1]}）`).join('；')}` : '技能搭配：未啟動（坦+補+輸出／雙範圍／護盾+治療可啟動）' };
+  return { combos, total, counts, text: combos.length ? `技能搭配：${combos.map(c => `${c.name}（${c.desc}）`).join('；')}` : '技能搭配：未啟動（5 組條件見技能搭配清單）' };
+}
+function comboCatalogHtml(heroes) {
+  const info = squadComboInfo(heroes);
+  const activeIds = new Set(info.combos.map(c => c.id));
+  const rows = SKILL_COMBOS.map(c => {
+    const on = activeIds.has(c.id);
+    return `<div class="set-row${on ? ' is-live' : ''}" data-combo-id="${c.id}"><span class="set-name">${on ? '✅' : '⬜'} ${c.name}<em>${on ? '已啟動' : '未啟動'}｜條件：${c.cond}</em></span><span class="set-tier${on ? ' is-active' : ''}">${c.desc}</span></div>`;
+  }).join('');
+  return `<div class="set-board combo-board"><div class="set-head">🤝 技能搭配清單（5 組）<span class="set-sub">遠征隊目前啟動 ${info.combos.length}/5 組｜可疊加</span></div>${rows}</div>`;
 }
 function applySquadCombo(snaps, heroes) {
   const info = squadComboInfo(heroes);
@@ -2434,13 +2452,15 @@ function activeSetBonuses(hero) {
 
 // v715：4／5 件套不只是一堆屬性，給一個被動技能（在 RO 戰鬥 iframe 內執行）。
 // 只加「效果」，不動命中／閃避／暴擊／傷害公式本體。
+// v1190 need 為套裝技能啟動件數單一來源：判定/面板/圖鑑/裝備卡共用，
+// 修裂星面板寫死 4 件、實際判定 5 件的標示不一致。
 const SET_SKILLS = {
-  'verdant-aegis': { setId: 'verdant', name: '森語・溢療成盾', desc: '治療溢出轉成護盾（上限 25% 最大生命）' },
-  'iron-bastion': { setId: 'ironguard', name: '鐵衛・不動壁壘', desc: '每 6 秒獲得 3 秒 6% 減傷' },
-  'arcane-echo': { setId: 'arcane', name: '秘術・魔爆迴響', desc: '暴擊時追加 30% 攻擊力真傷' },
-  'gale-tempo': { setId: 'gale', name: '疾風・追風節奏', desc: '擊殺後 4 秒攻速 +20%' },
-  'harvest-regen': { setId: 'harvest', name: '豐饒・大地回春', desc: '戰鬥中每 10 秒回復 3% 最大生命' },
-  'riftstar-critheal': { setId: 'riftstar', name: '裂星・暴擊星療', desc: '暴擊時回復 2% 最大生命' }
+  'verdant-aegis': { setId: 'verdant', need: 4, name: '森語・溢療成盾', desc: '治療溢出轉成護盾（上限 25% 最大生命）' },
+  'iron-bastion': { setId: 'ironguard', need: 5, name: '鐵衛・不動壁壘', desc: '每 6 秒獲得 3 秒 6% 減傷' },
+  'arcane-echo': { setId: 'arcane', need: 5, name: '秘術・魔爆迴響', desc: '暴擊時追加 30% 攻擊力真傷' },
+  'gale-tempo': { setId: 'gale', need: 4, name: '疾風・追風節奏', desc: '擊殺後 4 秒攻速 +20%' },
+  'harvest-regen': { setId: 'harvest', need: 4, name: '豐饒・大地回春', desc: '戰鬥中每 10 秒回復 3% 最大生命' },
+  'riftstar-critheal': { setId: 'riftstar', need: 5, name: '裂星・暴擊星療', desc: '暴擊時回復 2% 最大生命' }
 };
 
 function setSkillOf(hero) {
@@ -2449,14 +2469,9 @@ function setSkillOf(hero) {
   activeSetBonuses(hero).forEach(bonus => {
     tiers[bonus.setId] = Math.max(tiers[bonus.setId] || 0, bonus.tier);
   });
-  const out = [];
-  if ((tiers.verdant || 0) >= 4) out.push('verdant-aegis');
-  if ((tiers.ironguard || 0) >= 5) out.push('iron-bastion');
-  if ((tiers.arcane || 0) >= 5) out.push('arcane-echo');
-  if ((tiers.gale || 0) >= 4) out.push('gale-tempo');
-  if ((tiers.harvest || 0) >= 4) out.push('harvest-regen');
-  if ((tiers.riftstar || 0) >= 5) out.push('riftstar-critheal');
-  return out;
+  return Object.entries(SET_SKILLS)
+    .filter(([, skill]) => (tiers[skill.setId] || 0) >= skill.need)
+    .map(([id]) => id);
 }
 
 function setSkillText(hero) {
@@ -2464,7 +2479,7 @@ function setSkillText(hero) {
 }
 function setEffectTextForSet(setId) {
   const skill = Object.values(SET_SKILLS).find(s => s.setId === setId);
-  return skill ? `套裝特效「${skill.name}」：${skill.desc}` : '';
+  return skill ? `套裝特效「${skill.name}」（${EQUIP_SETS[setId].name} ${skill.need} 件啟動）：${skill.desc}` : '';
 }
 
 function equippedSetSummary(hero) {
@@ -2504,7 +2519,7 @@ function heroSetPanelHtml(hero) {
       return `<span class="set-piece${worn ? ' is-worn' : owned ? ' is-owned' : ''}">${template ? template.name : templateId}・${stateText}</span>`;
     }).join('');
     const skillId = Object.keys(SET_SKILLS).find(id => SET_SKILLS[id].setId === setId);
-    const skillNeed = skillId ? (setId === 'ironguard' || setId === 'arcane' ? 5 : 4) : 0;
+    const skillNeed = skillId ? SET_SKILLS[skillId].need : 0;
     const skillLine = skillId
       ? `<p class="set-skill-line">${count >= skillNeed ? '✅' : '⬜'} 套裝技能 ${skillNeed} 件｜${SET_SKILLS[skillId].name}｜${SET_SKILLS[skillId].desc}</p>`
       : '';
@@ -7136,6 +7151,15 @@ const CH2_BOSS_MECHANICS = {
   'beyond-end': { id: 'summon', name: '召喚星光', desc: '每10秒召喚星光治療隨從10%，先清隨從' }
 };
 function bossMechanicForZone(zone) { const m = zone?.chapter === 2 ? (CH2_BOSS_MECHANICS[zone.id] || null) : null; return m ? { ...m, icon: `../assets/icons/styles/mech-${m.id}.webp` } : null; }
+// v1190 首領機制清單面板：8 首領各一機制，遊戲內隨時可查（原本只有戰鬥文案）。
+function bossMechanicsHtml() {
+  const rows = WORLD_ZONES.filter(z => z.chapter === 2 && CH2_BOSS_MECHANICS[z.id]).map(z => {
+    const m = bossMechanicForZone(z);
+    const cleared = Boolean(state.stats.clearedZones?.[z.id]);
+    return `<div class="set-row${cleared ? ' is-live' : ''}" data-mech-zone="${z.id}"><span class="set-name"><img class="mech-icon" src="${m.icon}" alt="${m.name}" loading="lazy" decoding="async"/> ${z.name}・${z.boss?.name || '區域首領'}<em>${cleared ? '已攻略' : '未攻略'}｜首領機制「${m.name}」</em></span><span class="set-tier">${m.desc}</span></div>`;
+  }).join('');
+  return `<div class="set-board mech-board"><div class="set-head">👑 第二章首領機制清單（8 首領）<span class="set-sub">每區首領各一機制，挑戰前先看應對</span></div>${rows}</div>`;
+}
 
 function startWorldSkirmish(autoEngage = true, isBoss = false) {
   const w = state.world;
@@ -10958,7 +10982,7 @@ function setCollectionHtml() {
     )), 0);
     const skillId = Object.keys(SET_SKILLS).find(id => SET_SKILLS[id].setId === setId);
     const skill = skillId ? SET_SKILLS[skillId] : null;
-    const skillNeed = skillId ? (setId === 'ironguard' || setId === 'arcane' ? 5 : 4) : 0;
+    const skillNeed = skillId ? SET_SKILLS[skillId].need : 0;
     const skillLine = skill
       ? `<span class="set-skill">套裝技能 ${skillNeed} 件｜${skill.name}｜${skill.desc}</span>`
       : '';
@@ -12079,7 +12103,7 @@ function renderWorldSidebar() {
   } else if (tab === 'map') {
     box.innerHTML = renderWorldMap();
   } else {
-    box.innerHTML = `${statusLegendHtml()}${squadToolsHtml()}<div class="card-row squad-row">${state.roster.map(hero => heroCard(hero, { collapse: true })).join('')}</div>`;
+    box.innerHTML = `${statusLegendHtml()}${comboCatalogHtml(worldDefenders())}${bossMechanicsHtml()}${squadToolsHtml()}<div class="card-row squad-row">${state.roster.map(hero => heroCard(hero, { collapse: true })).join('')}</div>`;
   }
   document.querySelectorAll('[data-action="world-tab"]').forEach(btn => btn.classList?.toggle('active', btn.dataset.wtab === tab));
 }
@@ -13957,6 +13981,10 @@ if (
     setHomePlot,
     homeLayoutInfo,
     squadComboInfo,
+    SKILL_COMBOS,
+    comboCatalogHtml,
+    bossMechanicsHtml,
+    SET_SKILLS,
     heroAffixStyleInfo,
     bossMechanicForZone,
     repairBuilding,
