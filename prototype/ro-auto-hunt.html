@@ -363,6 +363,7 @@
     pixel.imageSmoothingEnabled = false;
     bgKey = '';
     ambient = [];
+    if (!active && typeof draw === 'function') draw(0); // v1182 翻轉/resize 清空畫布後閒置站場重畫，不空場
   }
   new ResizeObserver(resize).observe(document.documentElement);
   new ResizeObserver(resize).observe(document.getElementById('frame'));
@@ -379,21 +380,22 @@
     // 約 87px、精靈卻約 100px 寬，必然全擠在一起。手機改 sx=W/29、sy 上限 18，
     // zoom 1.45→1.62 角色等比放大，中心上移 0.58→0.54 露出更多縱深；桌面不變。
     const mobileView = W < 560;
+    const landscapeView = !mobileView && H < 500; // v1182 手機橫式短邊：地圖更大角色可小、全隊入鏡
     // v1179 桌面也放大拉開（毛毛複檢：桌面角色偏小集中中央名牌重疊）：
     // zoom 1.45→1.65、sx 上限 22→26、sy 上限 15→18，中心 0.58→0.56。
-    const zoom = mobileView ? 1.38 : 1.45; // v1181 楊城市：角色可以小一點、地圖看起來更大一點（縮角色換間距）
+    const zoom = mobileView ? 1.18 : landscapeView ? 1.12 : 1.28; // v1182 鏡頭再拉遠（楊城市：地圖還是有點小、不要破壞角色質感）
     const perspective = Math.max(0.72, Math.min(1.18, 1 + dz * 0.035)) * zoom;
-    const sx = mobileView ? Math.min(W / 19, 20) : Math.min(W / 30, 30); // v1181 地圖橫向再拉開
-    const sy = mobileView ? Math.min(H / 18, 34) : Math.min(H / 20, 22); // v1181 縱深再拉開用滿框高
+    const sx = mobileView ? Math.min(W / 17, 22) : landscapeView ? Math.min(W / 23, 32) : Math.min(W / 27, 32); // v1182 鏡頭拉遠站位橫向再拉開
+    const sy = mobileView ? Math.min(H / 16, 36) : landscapeView ? Math.min(H / 14, 22) : Math.min(H / 18, 24); // v1182 縱深用滿框高
     const heightScale = mobileView ? Math.min(H / 16, 12) : Math.min(H / 16, 12);
     const rawX = W / 2 + dx * sx * perspective;
     // v1179 手機橫向軟夾：中央間距照放大、邊緣單位壓回畫面內不切邊（tanh 壓縮）
-    const softK = mobileView ? 0.48 : 0.46; // v1181 軟夾再放寬少壓縮間距
+    const softK = mobileView ? 0.5 : 0.48; // v1182 軟夾再放寬少壓縮間距
     const viewX = W / 2 + Math.tanh((rawX - W / 2) / (W * softK)) * W * softK;
-    const rawY = H * (mobileView ? 0.5 : 0.56) + dz * sy * perspective - y * heightScale * perspective;
+    const rawY = H * (mobileView ? 0.5 : landscapeView ? 0.52 : 0.56) + dz * sy * perspective - y * heightScale * perspective;
     // v1180 縱向也軟夾：毛毛複檢中途只有 2 人擠下緣、其他人不在畫面。
     // 腳底永遠壓回框內（手機 10%–90% 高），全隊入鏡分散不擠下緣。
-    const viewY = mobileView ? H / 2 + Math.tanh((rawY - H / 2) / (H * 0.4)) * H * 0.4 : rawY;
+    const viewY = (mobileView || landscapeView) ? H / 2 + Math.tanh((rawY - H / 2) / (H * 0.4)) * H * 0.4 : rawY; // v1182 橫式縱向軟夾全隊入鏡
     return { x: viewX, y: viewY, scale: perspective };
   }
   function screen(x, z) {
@@ -433,9 +435,9 @@
   // 守城站位：戰鬥單位在鎮外野地攔截，生產工人留守城鎮內。
   // v1179 站位拉開：原橫向僅 -3.5..3.5，手機投影後全擠中央；改 -4.4..4.4、縱深拉開。
   // v1180 站位橫縱再拉開（楊城市：還是很擠）
-  const PARTY_SLOTS = [ // v1181 站位再拉開（角色縮小換間距）
-    { x: -4.6, z: 1.2 }, { x: 4.6, z: 1.2 }, { x: 0, z: 3.0 },
-    { x: -6.4, z: 5.0 }, { x: 6.4, z: 5.0 }, { x: 0, z: 6.8 }
+  const PARTY_SLOTS = [ // v1182 鏡頭拉遠站位再拉開（角色縮小換間距、全隊入鏡）
+    { x: -5.2, z: 1.0 }, { x: 5.2, z: 1.0 }, { x: 0, z: 3.2 },
+    { x: -7.2, z: 5.4 }, { x: 7.2, z: 5.4 }, { x: 0, z: 7.4 }
   ];
   const COMBAT_SLOTS = [
     { x: -3.0, z: 0.8 }, { x: 3.0, z: 0.8 }, { x: 0, z: 2.4 },
@@ -850,7 +852,7 @@
     rebuildDefenders();
     refreshInventory();
     setActive(active);
-    if (!active) draw(0); // v1181 閒置戰場畫待命隊伍站場預覽，不再空無一人（只畫一幀不跑迴圈）
+    if (!active) { draw(0); [350, 1000].forEach(ms => setTimeout(() => { if (!active) draw(0); }, ms)); } // v1182 閒置站場：精靈圖載入後補畫，不跑迴圈
   }
 
   function sceneRemove(monster) {
@@ -1777,7 +1779,7 @@
     for (let i = 0; i < units.length; i += 1) {
       for (let j = i + 1; j < units.length; j += 1) {
         const a = units[i]; const b = units[j];
-        const minDist = (a.boss || b.boss) ? 5.0 : 4.2; // v1181 分離再加大不擠
+        const minDist = (a.boss || b.boss) ? 5.6 : (a.elite || b.elite) ? 4.6 : 4.2; // v1182 首領變大分離加大、菁英次之
         let dx = b.x - a.x; let dz = b.z - a.z;
         let dist = Math.hypot(dx, dz);
         if (dist >= minDist) continue;
@@ -2643,7 +2645,8 @@
   function drawMonster(monster) {
     const p = project3DTo2D(monster.x, monster.y || 0, monster.z);
     const s = { x: p.x, y: p.y };
-    drawShadow(monster.x, monster.z, monster.boss ? 26 : 17);
+    const sizeK = monster.boss ? 1.45 : monster.elite ? 1.15 : 1; // v1182 比例定案：一般怪=角色、菁英大一點、首領明顯更大
+    drawShadow(monster.x, monster.z, monster.boss ? 34 : monster.elite ? 21 : 17);
     const bounce = Math.abs(Math.sin(performance.now() / 320 + monster.eid)) * 2;
     const hitT = monster.hitAge > 0 ? monster.hitAge / 0.16 : 0;
     const air = Math.sin(Math.PI * (1 - hitT));
@@ -2658,7 +2661,7 @@
     if (img) {
       const cw = img.naturalWidth / 4;
       const ch = img.naturalHeight / 6;
-      const frame = Math.floor(performance.now() / 180 + (monster.eid || 0)) % 4; ctx.drawImage(img, frame * cw, spriteRow(img, monster.spriteUrl) * ch, cw, ch, -48, -76, 96, 96); // v918 多幀
+      const frame = Math.floor(performance.now() / 180 + (monster.eid || 0)) % 4; const ms = 88 * sizeK; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, frame * cw, spriteRow(img, monster.spriteUrl) * ch, cw, ch, -ms / 2, -ms * 0.792, ms, ms); // v1182 一般怪88=角色、菁英101、首領128；平滑縮放保質感不糊
     } else {
       ctx.font = '28px serif';
       ctx.textAlign = 'center';
@@ -2689,15 +2692,15 @@
       ctx.fillText('!', s.x, s.y - 82);
     }
 
-    const barW = monster.boss ? 76 : 56;
+    const barW = monster.boss ? 92 : monster.elite ? 64 : 56;
     const labelK = p.scale / 1.45; // v1179 名牌/血條隨角色放大等比上移，不壓在精靈上
-    drawBar(s.x - barW / 2, s.y - 58 * labelK + labelStagger(monster), barW, Math.max(0, monster.hp / monster.maxHp), '#55d86a');
+    drawBar(s.x - barW / 2, s.y - 58 * labelK * sizeK + labelStagger(monster), barW, Math.max(0, monster.hp / monster.maxHp), '#55d86a');
     ctx.font = '11px Microsoft JhengHei'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
     const phaseLabel = monster.boss && (monster.phase || 1) > 1 ? ` · P${monster.phase}` : '';
     const monLabel = `${monster.name}${phaseLabel}`;
     ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 3;
-    ctx.strokeText(monLabel, s.x, s.y - 64 * labelK + labelStagger(monster));
-    ctx.fillText(monLabel, s.x, s.y - 64 * labelK + labelStagger(monster));
+    ctx.strokeText(monLabel, s.x, s.y - 64 * labelK * sizeK + labelStagger(monster));
+    ctx.fillText(monLabel, s.x, s.y - 64 * labelK * sizeK + labelStagger(monster));
     if (monster.boss && monster.enraged) {
       ctx.strokeStyle = monster.phase === 3 ? 'rgba(255,91,74,.85)' : 'rgba(255,179,71,.8)';
       ctx.lineWidth = 2;
@@ -2727,7 +2730,7 @@
     if (playerSprite) {
       const cw = playerSprite.naturalWidth / 4;
       const ch = playerSprite.naturalHeight / 6;
-      const pframe = Math.floor(performance.now() / 180) % 4; ctx.drawImage(playerSprite, pframe * cw, spriteRow(playerSprite, player.spriteUrl) * ch, cw, ch, -48, -76, 96, 96);
+      const pframe = Math.floor(performance.now() / 180) % 4; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(playerSprite, pframe * cw, spriteRow(playerSprite, player.spriteUrl) * ch, cw, ch, -44, -70, 88, 88); // v1182 角色88與一般怪同大、平滑縮放保質感
     } else {
       const robeColors = { knight: '#4f6fd8', archer: '#3f9d68', mage: '#7a5fd8', priest: '#e8e0f8', rogue: '#3a3548', smith: '#9a6b3f', traveler: '#3f6fd8' };
       ctx.fillStyle = robeColors[player.job] || '#3f6fd8';
@@ -2768,15 +2771,15 @@
     const p = project3DTo2D(member.x, member.y || 0, member.z);
     const s = { x: p.x, y: p.y };
     const bounce = Math.abs(Math.sin(performance.now() / 460 + member.uid)) * 1.6;
-    drawShadow(member.x, member.z, 15);
+    drawShadow(member.x, member.z, 17);
     ctx.save();
     ctx.translate(s.x, s.y - bounce);
-    ctx.scale(member.facing * p.scale * 0.86, p.scale * 0.86);
+    ctx.scale(member.facing * p.scale, p.scale); // v1182 同伴與主角/一般怪同大
     const companionSprite = loadImage(member.spriteUrl);
     if (companionSprite) {
       const cw = companionSprite.naturalWidth / 4;
       const ch = companionSprite.naturalHeight / 6;
-      const cframe = Math.floor(performance.now() / 200) % 4; ctx.drawImage(companionSprite, cframe * cw, spriteRow(companionSprite, member.spriteUrl) * ch, cw, ch, -40, -64, 80, 80);
+      const cframe = Math.floor(performance.now() / 200) % 4; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(companionSprite, cframe * cw, spriteRow(companionSprite, member.spriteUrl) * ch, cw, ch, -44, -70, 88, 88); // v1182 同伴88同大
     } else {
       const robeColors = { knight: '#4f6fd8', archer: '#3f9d68', mage: '#7a5fd8', priest: '#e8e0f8', rogue: '#3a3548', smith: '#9a6b3f', farmer: '#5f9e57', lumberjack: '#7a4f31', miner: '#5c6f7a', traveler: '#3f6fd8' };
       ctx.fillStyle = robeColors[member.job] || '#5872a8';
@@ -2789,14 +2792,14 @@
     ctx.restore();
 
     const labelK = p.scale / 1.45; // v1179 名牌/血條隨角色放大等比上移
-    drawBar(s.x - 23, s.y - 52 * labelK + labelStagger(member), 46, Math.max(0, member.hp / member.maxHp), '#55d86a');
-    drawBar(s.x - 23, s.y - 45 * labelK + labelStagger(member), 46, Math.max(0, member.sp / member.maxSp), '#54a8ff');
-    drawSetSkillOverlay(member, s.x - 23, s.y - 37 * labelK, 46);
+    drawBar(s.x - 28, s.y - 58 * labelK + labelStagger(member), 56, Math.max(0, member.hp / member.maxHp), '#55d86a');
+    drawBar(s.x - 28, s.y - 50 * labelK + labelStagger(member), 56, Math.max(0, member.sp / member.maxSp), '#54a8ff');
+    drawSetSkillOverlay(member, s.x - 28, s.y - 42 * labelK, 56);
     ctx.font = '10px Microsoft JhengHei'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
     const memberLabel = `${member.name} Lv.${member.level}`;
     ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 3;
-    ctx.strokeText(memberLabel, s.x, s.y - 58 * labelK + labelStagger(member));
-    ctx.fillText(memberLabel, s.x, s.y - 58 * labelK + labelStagger(member));
+    ctx.strokeText(memberLabel, s.x, s.y - 64 * labelK + labelStagger(member));
+    ctx.fillText(memberLabel, s.x, s.y - 64 * labelK + labelStagger(member));
     drawStatusBadges(member, 70);
   }
 

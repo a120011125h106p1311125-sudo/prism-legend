@@ -4469,7 +4469,7 @@ body.home-layout .log.records-open,body.home-layout .loot-report.records-open{di
 
 /* v1082 手機直式響應式 */
 @media (max-width:720px){
- html,body{max-width:100vw;overflow-x:hidden}
+ html,body{max-width:100vw;overflow-x:clip} /* v1182 clip 不破壞 sticky（hidden 會讓子分頁/篩選列不置頂、遮卡） */
  body.home-layout .layout,body.home-layout .world-layout,.world-layout,.layout{grid-template-columns:1fr!important;display:block!important;width:100%!important;max-width:100vw!important}
  body.home-layout .sidebar,body.home-layout .right-panel,.right-panel,.world-sidebar,.world-main,.panel,aside,main{position:static!important;width:100%!important;max-width:100vw!important;min-width:0!important;box-sizing:border-box!important}
  .topbar,.resource-bar,.resources,.hud,.toolbar,header,nav{flex-wrap:wrap!important;width:100%!important;max-width:100vw!important;box-sizing:border-box!important;overflow-x:auto}
@@ -4646,3 +4646,81 @@ main.hidden{display:none!important}
 .pool-filters{position:sticky;top:52px;z-index:35;background:rgba(16,12,30,.94);padding:6px 0}
 .bag-subtabs{position:sticky;top:0;z-index:35;background:rgba(16,12,30,.96);padding:8px 0}
 @media (max-width:720px){.pool-filters{top:60px}}
+
+/* v1182 閒置戰場待命隊站場真的顯示（v1181 快照有 party 但框被 display:none 藏住） */
+.ro-battle-frame.ro-idle-preview{display:block}
+.world-stage:has(.ro-idle-preview) .world-idle{display:none!important}
+.world-stage:has(.ro-idle-preview){min-height:min(72vh,660px)}
+@media(max-width:720px){.world-stage:has(.ro-idle-preview){min-height:min(68dvh,600px)}}
+/* v1182 卡池收合兜底＋篩選列不遮卡（sticky 偏移讓開快捷+子分頁列） */
+.gj-pj.pf-off{display:none!important}
+.gacha-pool .gj-pj{scroll-margin-top:150px}
+@media(max-width:720px){.pool-filters{top:112px}}
+/* v1182 EXP 文字不裁切：窄卡不換行被 overflow hidden 切掉，改單行縮字 */
+.exp-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;box-sizing:border-box;font-size:clamp(9px,2.8vw,12px)}
+.loot-chip{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+
+/* v1182 手機橫式（楊城市：「可以直式也可以橫式？可以隨時翻轉過來嗎」
+   「但不要為了做橫式把直式搞壞了」）：只在橫式短邊生效，與直式
+   max-width:720px 規則完全分開、互不覆蓋；直式版面/戰場/導覽不動。 */
+@media (orientation:landscape) and (max-height:500px){
+ html,body{max-width:100vw;overflow-x:clip} /* v1182 clip 不破壞 sticky（hidden 會讓子分頁/篩選列不置頂、遮卡） */
+ body{padding-bottom:52px}
+ body.home-layout .layout,body.home-layout .world-layout,.world-layout,.layout{grid-template-columns:1fr!important;display:block!important;width:100%!important;max-width:100vw!important;padding:8px 10px!important;box-sizing:border-box!important}
+ body.home-layout .sidebar,body.home-layout .right-panel,.right-panel,.world-sidebar,.world-main,.panel,aside,main{position:static!important;width:100%!important;max-width:100vw!important;min-width:0!important;box-sizing:border-box!important}
+ .topbar,.resource-bar,.resources,.hud,.toolbar,header,nav{flex-wrap:wrap!important;width:100%!important;max-width:100vw!important;box-sizing:border-box!important}
+ .res-group,.res-group-row,.page-tabs{flex-wrap:wrap!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important}
+ .resource{flex:0 1 auto!important}
+ .page-tabs button{min-width:0!important;flex:1}
+ button,.btn{white-space:normal!important;word-break:break-word;max-width:100%}
+ *{min-width:0}
+ .hint-panel,.hint-more,.modal,.modal-card{width:100%!important;max-width:100vw!important;box-sizing:border-box!important;left:0!important;right:0!important}
+ /* 快捷＋子分頁啟用（壓頁高，不再 13 屏） */
+ .quick-shortcuts{display:flex;position:sticky;top:0;z-index:998;gap:6px;padding:5px;background:#111827}
+ .quick-shortcuts button{flex:1;min-height:36px}
+ .mobile-subtabs{gap:6px;padding:6px 10px;position:sticky;top:46px;z-index:40;background:rgba(16,12,30,.94)}
+ body[data-page="home"] .mobile-subtabs[data-subtab-group="home"],
+ body[data-page="world"] .mobile-subtabs[data-subtab-group="world"],
+ body[data-page="gacha"] .mobile-subtabs[data-subtab-group="gacha"]{display:flex}
+ body.title-open .mobile-subtabs{display:none!important}
+ .mobile-subtabs button{flex:1;min-height:38px;border-radius:12px;font-size:14px;font-weight:700;background:rgba(24,18,42,.85);color:#cfd6ff;border:1px solid rgba(196,205,255,.35)}
+ .mobile-subtabs button.active{background:#4f6fd8;color:#fff;border-color:#8fb0ff}
+ #homePage[data-home-tab="build"] .battlefield,#homePage[data-home-tab="build"] #rosterPanel{display:none}
+ #homePage[data-home-tab="battle"] .buildings,#homePage[data-home-tab="battle"] #rosterPanel{display:none}
+ #homePage[data-home-tab="roster"] .buildings,#homePage[data-home-tab="roster"] .battlefield{display:none}
+ #worldPage[data-world-tab="field"] #worldStage{display:none}
+ #worldPage[data-world-tab="field"] .world-sidebar h2,#worldPage[data-world-tab="field"] .world-sidebar .tabs,#worldPage[data-world-tab="field"] #worldTabContent{display:none}
+ #worldPage[data-world-tab="bag"] #worldStage,#worldPage[data-world-tab="bag"] .world-field-card{display:none}
+ #worldPage[data-world-tab="stage"] .world-sidebar{display:none}
+ #gachaPage[data-gacha-tab="summon"] .gacha-columns,#gachaPage[data-gacha-tab="summon"] .gacha-preview{display:none}
+ #gachaPage[data-gacha-tab="pool"] .gacha-hero,#gachaPage[data-gacha-tab="pool"] .gacha-preview{display:none}
+ #gachaPage[data-gacha-tab="preview"] .gacha-hero,#gachaPage[data-gacha-tab="preview"] .gacha-columns{display:none}
+ .pool-filters{top:92px}
+ .gacha-pool .card-row{grid-template-columns:repeat(3,1fr);gap:8px}
+ .gacha-preview .preview-grid{grid-template-columns:repeat(3,1fr);gap:8px}
+ .buildings .group-grid,.home-group .group-grid{grid-template-columns:repeat(3,1fr);gap:8px}
+ .bag-sections .card-row{grid-template-columns:repeat(3,1fr);gap:8px}
+ /* 底部導覽壓薄 */
+ .bottom-nav{padding:4px 6px}
+ .bottom-nav button{min-height:40px;font-size:13px}
+ /* 戰場拉滿：戰鬥中近全屏、閒置站場也大框，地圖更大角色可小 */
+ .world-stage:has(#roBattleFrame.ro-active){min-height:calc(100dvh - 52px)}
+ .world-stage:has(.ro-idle-preview){min-height:calc(100dvh - 118px)}
+ #roBattleFrame.ro-battle-frame.ro-active:not(.defense-ro-frame),
+ #roBattleFrame.ro-battle-frame.ro-idle-preview:not(.defense-ro-frame){left:2px;right:2px;top:36px;bottom:4px;max-height:none}
+ .world-stage:has(#roBattleFrame.ro-active) .log{display:none}
+ .world-stage:has(#roBattleFrame.ro-active) .hud-sub{display:none}
+ .world-stage:has(#roBattleFrame.ro-active) .world-hud h2{font-size:15px;margin:0}
+ body:has(#roBattleFrame.ro-active) .mobile-subtabs,body:has(#roBattleFrame.ro-active) .quick-shortcuts{display:none!important}
+ .defense-ro-frame{height:min(72dvh,340px);max-height:76dvh}
+ /* 選角橫式壓縮不破版 */
+ .select-roster{left:3%;right:3%;width:94%;top:9%;height:50%}
+ .select-sprite{width:72px;height:108px}
+ .select-detail{left:3%;right:3%;width:auto;top:auto;bottom:74px;height:auto;max-height:26%;overflow:auto;padding:8px 12px}
+ .select-actions{left:3%;right:3%;bottom:8px;flex-wrap:wrap;justify-content:center}
+ .select-actions button{flex:1 1 22%;padding:9px 8px}
+ .select-heading{top:1%;font-size:22px}
+ .game-logo{top:44px;font-size:clamp(32px,7vw,48px)}
+}
+/* v1182 子分頁列 sticky 讓開快捷列（兩列同 top:0 會互相遮） */
+@media(max-width:720px){.mobile-subtabs{top:52px}}

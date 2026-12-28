@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1181';
+const APP_VERSION = 'prototype-1182';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -5094,8 +5094,17 @@ function roEnemyDrops(enemy) {
 function roWorldSnapshotMessage() {
   const w = state.world;
   const zone = zoneById(w.zoneId) || currentZone();
-  const defender = w.defenders.find(d => !d.dead) || w.defenders[0] || null;
-  const hero = defender ? heroById(defender.uid) : (worldDefenders()[0] || state.roster.find(h => h.isPlayer) || state.roster[0]); // v1181 閒置預覽主角入鏡
+  // v1182 閒置站場根因：戰後 w.defenders 殘留死者編制（mode 已 idle），
+  // v1181 只在 defenders 空時才用待命隊預覽，真檔因此 player 血量 0、party 全死、空場。
+  // 改：閒置且沒有活著的戰鬥編制就用待命遠征隊（或上次編制/名冊前5）站場。
+  const aliveDefenders = w.defenders.filter(d => !d.dead && d.hp > 0);
+  const previewHeroes = (w.mode === 'idle' && !aliveDefenders.length)
+    ? ((worldDefenders().length ? worldDefenders() : (w.lastSquadUids || []).map(uid => heroById(uid)).filter(Boolean)).slice(0, 5).length
+        ? (worldDefenders().length ? worldDefenders() : (w.lastSquadUids || []).map(uid => heroById(uid)).filter(Boolean)).slice(0, 5)
+        : state.roster.slice(0, 5))
+    : null;
+  const defender = aliveDefenders[0] || (w.mode !== 'idle' ? w.defenders[0] || null : null);
+  const hero = previewHeroes ? previewHeroes[0] : defender ? heroById(defender.uid) : (worldDefenders()[0] || state.roster.find(h => h.isPlayer) || state.roster[0]); // v1181 閒置預覽主角入鏡
   const oldLevel = w.roPlayerLevel || hero?.level || 1;
   const playerBase = defender || (hero ? (() => { const st = heroStats(hero); return { uid: hero.uid, name: hero.name, icon: hero.icon, job: hero.job, hp: st.hp, maxHp: st.hp, sp: 100, maxSp: 100, atk: st.atk, def: st.def, heal: st.heal }; })() : { hp: 100, maxHp: 100, sp: 100, maxSp: 100, atk: 10, def: 0 }); // v1181
   const player = {
@@ -5118,12 +5127,6 @@ function roWorldSnapshotMessage() {
   player.leveledUpAt = hero && hero.level > oldLevel ? Date.now() : null;
   w.roPlayerLevel = hero?.level || oldLevel;
 
-  // v1181 閒置戰場站場預覽：沒有戰鬥編制時用待命遠征隊（或上次編制/名冊前5）站場，不空場
-  const previewHeroes = (!w.defenders.length && w.mode === 'idle')
-    ? ((worldDefenders().length ? worldDefenders() : (w.lastSquadUids || []).map(uid => heroById(uid)).filter(Boolean)).slice(0, 5).length
-        ? (worldDefenders().length ? worldDefenders() : (w.lastSquadUids || []).map(uid => heroById(uid)).filter(Boolean)).slice(0, 5)
-        : state.roster.slice(0, 5))
-    : null;
   const partySource = previewHeroes ? previewHeroes.slice(1).map(h => { const st = heroStats(h); return { uid: h.uid, name: h.name, icon: h.icon, job: h.job, hp: st.hp, maxHp: st.hp, sp: 100, maxSp: 100, atk: st.atk, def: st.def, heal: st.heal, position: h.position, skill: null, skillProfile: heroSkillProfile(h), skillCooldown: 0, dead: false }; }) : w.defenders.slice(1);
   const party = partySource.map((defender, index) => {
     const partyHero = heroById(defender.uid);
@@ -5210,11 +5213,21 @@ function postRoMessage(iframe, message) {
   iframe.contentWindow.postMessage(payload, '*');
 }
 
+let lastRoActiveForScroll = false;
 function syncRoBattleFrame() {
   const frame = document.getElementById('roBattleFrame');
   const iframe = document.getElementById('roBattleIframe');
   const message = roWorldSnapshotMessage();
   if (frame) frame.classList.toggle('ro-active', message.active);
+  // v1182 閒置戰場真的顯示待命隊站場：v1181 快照有 party 但 frame 只有 ro-active 才 display，
+  // 閒置時整個框被藏起來、只剩待命提示，所以真檔看起來空無一人。
+  if (frame) frame.classList.toggle('ro-idle-preview', !message.active && state.page === 'world' && state.world.mode === 'idle' && state.roster.length > 0);
+  // v1182 開戰自動捲到戰場：手機/橫式戰場在頁首資訊下方摺線外，不捲玩家看不到全隊入鏡
+  if (message.active && !lastRoActiveForScroll && typeof window !== 'undefined' && window.innerWidth <= 900) {
+    const stage = document.getElementById('worldStage');
+    if (stage?.scrollIntoView) requestAnimationFrame(() => stage.scrollIntoView({ block: 'start' }));
+  }
+  lastRoActiveForScroll = Boolean(message.active);
   postRoMessage(iframe, message);
 }
 
@@ -5704,6 +5717,7 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
   setInterval(() => { try { battleWatchdog(); } catch (e) {} }, 500); // v1173 看門狗獨立計時，不被其他 tick 拖住
+if (typeof window !== 'undefined' && window.addEventListener) { let roResizeTimer = 0; window.addEventListener('resize', () => { clearTimeout(roResizeTimer); roResizeTimer = setTimeout(() => { const f = document.getElementById('roBattleFrame'); if (f?.classList.contains('ro-active') && window.innerWidth <= 900) document.getElementById('worldStage')?.scrollIntoView({ block: 'start' }); }, 250); }); } // v1182 翻轉後戰場捲回視野
 if (typeof document!=='undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       syncRoBattleFrame();
@@ -8714,7 +8728,7 @@ function renderSelectStatus() {
   detail.innerHTML = `
     <div class="select-detail-title">✦ 冒險者手札</div>
     <div class="select-detail-main">
-      <span class="select-detail-icon">${hero.icon}</span>
+      <span class="select-detail-icon">${hero.icon && !/[<>/]/.test(String(hero.icon)) ? hero.icon : '✧'}</span>
       <div>
         <strong>${hero.name}</strong>
         <span>${jobName}｜${stageLabel}｜Lv.${hero.level}</span>
@@ -8751,7 +8765,7 @@ function renderSelectStatus() {
     return `<div class="select-slot occupied ${selected ? 'selected' : ''}">
       <button type="button" class="slot-avatar" data-action="select-slot" data-slot="${slot}" aria-label="Slot ${slot}：${sum.name}">
         <span class="rune-circle"></span>
-        <span class="select-sprite"><img src="../assets/sprites/traveler-sprite-sheet.webp" alt="${sum.name}" decoding="async"></span>
+        <span class="select-sprite"><img src="../assets/sprites/traveler-sprite-sheet.webp" alt="${sum.name}" decoding="async" onerror="this.onerror=null;this.style.display='none';this.parentElement.insertAdjacentHTML('beforeend','<em class=&quot;paper-icon&quot;>✧</em>')"></span>
         <span class="slot-slot-label">Slot ${slot}${slot === SAVE_SLOT ? '｜目前' : ''}</span>
         <strong class="slot-name">${sum.name}</strong>
         <span class="slot-meta">Lv.${sum.level}｜第 ${sum.day} 天｜同伴 ${sum.roster} 人</span>
@@ -10326,6 +10340,7 @@ function applyPoolFilter() { // v1181 預設收合長清單：未按顯示全部
     const over = hit && !poolShowAll && shown >= 12; // v1181 預設前12張
     if (hit && !over) shown += 1;
     card.classList.toggle('pf-off', !hit || over);
+    card.style.display = (!hit || over) ? 'none' : ''; // v1182 inline 兜底：真檔卡池 54 全展開，CSS 快取/特異性蓋不過時也收合
   });
   const moreBtn = box.querySelector ? box.querySelector('[data-action="pool-show-all"]') : null;
   if (moreBtn) moreBtn.textContent = poolShowAll ? '收合卡池（只看前 12 張）' : '顯示全部卡池';
@@ -11161,7 +11176,9 @@ function renderBattle() {
     const gearTip = (unboundGear > 0 && state.world.mode === 'idle')
       ? ` <button class="ghost small" data-action="auto-gear">🧠 遠征隊換裝顧問（背包 ${unboundGear} 件）</button>` : '';
     const restoreTip = ((state.world.lastSquadUids||[]).length && !worldDefenders().length && state.world.mode === 'idle') ? ' <button class="ghost small" data-action="restore-squad">↩ 依原編制再出發</button>' : '';
-    const worldHintHtml = worldActionHintText() + restoreTip + (needWorldParty
+    const staminaTip = (state.stamina < 15 && state.world.mode === 'idle' && state.phase === 'day')
+      ? (() => { const sp = staminaPurchaseInfo(); return ` <button class="ghost small" data-action="buy-stamina" ${sp.canBuy ? '' : 'disabled'}>${sp.used >= STAMINA_PURCHASE.dailyLimit ? '今天換體力已用完，明天重置' : sp.poor ? `金幣不足換體力（要 ${STAMINA_PURCHASE.coin} 金）` : `用 ${STAMINA_PURCHASE.coin} 金換 ${STAMINA_PURCHASE.stamina} 體力（今天 ${sp.used}/${STAMINA_PURCHASE.dailyLimit}）`}</button>`; })() : '';
+    const worldHintHtml = worldActionHintText() + staminaTip + restoreTip + (needWorldParty
       ? ' <button class="ghost small" data-action="world-auto-party">🧭 出征名單（自己挑人）</button>' : '') + powerPartyTip + gearTip;
     if (worldHint._lastHtml !== worldHintHtml) { worldHint.innerHTML = worldHintHtml; worldHint._lastHtml = worldHintHtml; } // v1169 同上，顧問/撤退按鈕點擊不被每秒重建吃掉
     worldHint.classList.toggle('blocked', Boolean(worldStartBlocker()));
@@ -12694,7 +12711,7 @@ document.addEventListener('click', (ev) => {
     }
     return afterChange();
   }
-  if (action === 'switch-page') { state.page = ['home', 'world', 'gacha'].includes(btn.dataset.page) ? btn.dataset.page : 'home'; state.worldMode = state.page === 'gacha' ? state.worldMode : state.page; afterChange(); scrollPageTop(); return; } // v1180 切頁回頂部
+  if (action === 'switch-page') { if (btn.dataset.page === 'gacha') poolShowAll = false; /* v1182 每次進召喚卡池預設收合前12 */ state.page = ['home', 'world', 'gacha'].includes(btn.dataset.page) ? btn.dataset.page : 'home'; state.worldMode = state.page === 'gacha' ? state.worldMode : state.page; afterChange(); scrollPageTop(); return; } // v1180 切頁回頂部
   if (action === 'world-tab') { state.selectedWorldTab = btn.dataset.wtab; renderWorldSidebar(); afterChange(); scrollPageTop(); return; } // v1181 隊伍等切頁一律回頂
   if (action === 'mobile-subtab') { state.ui = state.ui || {}; state.ui[btn.dataset.group + 'Tab'] = btn.dataset.tab; applyMobileSubtabs(); scrollPageTop(); return; } // v1180 切子分頁回頂部（scroll anchoring 會拉回，延遲再捲一次）
   if (action === 'bag-show-all') { state.ui = state.ui || {}; state.ui.bagShowAll = !state.ui.bagShowAll; refreshRelatedModal(); const mb = document.getElementById('modalBody'); if (mb && !state.ui.bagShowAll) mb.scrollTop = 0; return; } // v1181
