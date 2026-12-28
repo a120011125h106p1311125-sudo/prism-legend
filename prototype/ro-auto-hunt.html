@@ -47,7 +47,7 @@
       <button id="speedButton" type="button">速度 1x</button>
       <button id="muteButton" type="button" aria-label="切換音效">音效開</button>
       <div id="skillBar">
-        <div class="slot" title="主技能自動施放，不用點"><span class="icon">✦</span><span class="label">普攻・自動</span><span class="cooldown" data-skill="skill1"></span></div>
+        <div class="slot" title="主技能自動施放，不用點"><span class="icon">技</span><span class="label">普攻・自動</span><span class="cooldown" data-skill="skill1"></span></div>
         <div class="slot" style="display:none"><span class="icon">❄️</span><span class="label">暴風雪</span><span class="cooldown" data-skill="skill2"></span></div>
         <div class="slot" style="display:none" title="血量低於一半自動喝，不用點"> <!-- v1183 紅水藍水排拿掉，自動喝水不變 --><span class="icon">❤️</span><span class="label">紅水・自動</span><span class="count" id="hpPotionCount">3</span></div>
         <div class="slot" style="display:none" title="魔力低於三成自動喝，不用點"><span class="icon">🔵</span><span class="label">藍水・自動</span><span class="count" id="spPotionCount">2</span></div>
@@ -220,11 +220,11 @@
   function clampZ(value) { return Math.max(-BOUND_Z, Math.min(BOUND_Z, value)); }
 
   const STATUS_DEFS = {
-    poison: { label: '中毒', icon: '☠', kind: 'dot', dotPct: 0.025, powerScale: 0.12, damageTakenMult: 1, defMult: 1, spRegenMult: 1 },
-    burn: { label: '灼燒', icon: '🔥', kind: 'dot', dotPct: 0.035, powerScale: 0.12, damageTakenMult: 1, defMult: 1, spRegenMult: 1 },
-    weaken: { label: '弱化', icon: '🗡', kind: 'debuff', damageTakenMult: 1.15, defMult: 0.85, spRegenMult: 1 },
-    slow: { label: '緩速', icon: '💧', kind: 'debuff', damageTakenMult: 1, defMult: 1, spRegenMult: 0.55 },
-    stun: { label: '暈眩', icon: '💫', kind: 'control', damageTakenMult: 1, defMult: 1, spRegenMult: 1, skipTurn: true }
+    poison: { label: '中毒', icon: '毒', kind: 'dot', dotPct: 0.025, powerScale: 0.12, damageTakenMult: 1, defMult: 1, spRegenMult: 1 },
+    burn: { label: '灼燒', icon: '燃', kind: 'dot', dotPct: 0.035, powerScale: 0.12, damageTakenMult: 1, defMult: 1, spRegenMult: 1 },
+    weaken: { label: '弱化', icon: '弱', kind: 'debuff', damageTakenMult: 1.15, defMult: 0.85, spRegenMult: 1 },
+    slow: { label: '緩速', icon: '緩', kind: 'debuff', damageTakenMult: 1, defMult: 1, spRegenMult: 0.55 },
+    stun: { label: '暈眩', icon: '暈', kind: 'control', damageTakenMult: 1, defMult: 1, spRegenMult: 1, skipTurn: true }
   };
 
   function normalizeStatuses(unit) {
@@ -1455,7 +1455,7 @@
     const slots = document.querySelectorAll('#skillBar .slot');
     if (!slots.length) return;
     const skill = player.skill;
-    slots[0].querySelector('.icon').textContent = skill ? (player.icon || '✦') : '✦';
+    slots[0].querySelector('.icon').textContent = skill ? '技' : '技';
     slots[0].querySelector('.label').textContent = skill ? `${skill.name}・自動` : '普攻・自動'; // v1183 全自動不用點，標明
     slots[1].style.display = 'none'; // v1183 假第二技能格（暴風雪從未接線）不再顯示
     const cooldown = Math.max(0, Math.min(1, (player.skillCooldown || 0) / 4));

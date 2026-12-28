@@ -154,7 +154,7 @@ function renderBuildings() {
     const progressText = milestoneProgressText(milestone);
     const status = claimed ? '已完成' : !unlocked ? `未解鎖：先完成「${prev?.name || ''}」` : done ? '可領取' : '進行中';
     quest += `<div class="building-card quest-card${unlocked ? '' : ' locked'}${guideStep ? ' guide-quest' : ''}">
-      <div class="building-head"><strong>${milestone.icon} ${milestone.name}</strong><span class="building-meta">${status}${progressText ? `｜${progressText}` : ''}</span></div>
+      <div class="building-head"><strong>${milestone.name}</strong><span class="building-meta">${status}${progressText ? `｜${progressText}` : ''}</span></div>
       <details class="building-desc" ${state.ui?.buildingOpen?.[milestone.id]?'open':''} ontoggle="state.ui.buildingOpen=state.ui.buildingOpen||{};state.ui.buildingOpen['${milestone.id}']=this.open"><summary>說明</summary><div class="muted">${milestone.desc}</div><div class="quest-hint">${milestone.hint || ''}</div>${guideStep ? `<div class="guide-step">${guideStep}</div>` : ''}</details>
       <div class="muted">獎勵：${[rewardText, grantText].filter(Boolean).join('、')}</div>
       <div class="building-actions"><button data-action="claim-milestone" data-id="${milestone.id}" ${claimed || !done ? 'disabled' : ''}>${claimed ? '已領取' : !unlocked ? '等待前一任務' : done ? '領取獎勵' : '未達成'}</button></div>
@@ -165,15 +165,15 @@ function renderBuildings() {
   const layoutClaimed = (Number(state.home?.layoutClaimDay) || 0) === state.day;
   const damagedNames = layout.damagedIds.map(id => HOME_BUILDING_DEFS.find(d => d.id === id)?.name || id);
   const layoutPanel = `<section class="home-group home-layout-panel">
-      <h3>🏡 家園佈置評分 ${layout.score}/100｜遠征加成 +${Math.round(layout.expeditionBonus * 100)}%</h3>
+      <h3>家園佈置評分 ${layout.score}/100｜遠征加成 +${Math.round(layout.expeditionBonus * 100)}%</h3>
       <div class="panel-note building-goal">白天遠征拿材料→晚上守城保生產→建築升級→遠征更遠｜相鄰加成 ${layout.adjacencyCount} 處（生產靠倉庫+20%、塔/陷阱靠城牆+20%）｜前線防禦 ${layout.frontlineCount} 座（最下排前線+30%）</div>
-      <div class="panel-note building-goal">遠征隊 ${layout.expeditionCount}/5 人｜駐守隊 ${layout.defenseCount} 人${layout.defenseCount === 0 ? '｜⚠️ 守軍 0 人，今晚擋不住' : ''}${layout.borrowedCount ? `｜借遠征隊 ${layout.borrowedCount} 人駐守，遠征加成打折一半` : ''}${damagedNames.length ? `｜受損：${damagedNames.join('、')}（產量減半）` : ''}</div>
+      <div class="panel-note building-goal">遠征隊 ${layout.expeditionCount}/5 人｜駐守隊 ${layout.defenseCount} 人${layout.defenseCount === 0 ? '｜注意：守軍 0 人，今晚擋不住' : ''}${layout.borrowedCount ? `｜借遠征隊 ${layout.borrowedCount} 人駐守，遠征加成打折一半` : ''}${damagedNames.length ? `｜受損：${damagedNames.join('、')}（產量減半）` : ''}</div>
       <div class="building-actions"><button data-action="claim-layout-reward" ${layoutClaimed || !layout.score ? 'disabled' : ''}>${layoutClaimed ? '佈置獎勵今日已領' : `領取佈置獎勵（金幣 ${layout.score}）`}</button>${layout.damagedIds.map(id => `<button data-action="repair-building" data-id="${id}">修復${HOME_BUILDING_DEFS.find(d => d.id === id)?.name || id}</button>`).join('')}</div>
     </section>`;
   list.innerHTML = `
     ${layoutPanel}
     <section class="home-group">
-      <h3>🎯 下一步追蹤</h3>
+      <h3>下一步追蹤</h3>
       ${tracker}
     </section>
     <section class="home-group">
@@ -186,7 +186,7 @@ function renderBuildings() {
       <div class="group-grid">${workshop}</div>
     </details>
     <details class="home-group home-quest" ${state.ui.homeQuestOpen ? 'open' : ''}>
-      <summary>📜 引導任務${guideId ? '（引導中）' : ''}${claimable ? `（${claimable} 可領取）` : ''}</summary>
+      <summary>引導任務${guideId ? '（引導中）' : ''}${claimable ? `（${claimable} 可領取）` : ''}</summary>
       <div class="group-grid">${quest}</div>
     </details>`;
 
