@@ -1107,7 +1107,8 @@ a:focus-visible {
 .building-head strong { font-size: 15px; }
 .building-meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
 select { width: 100%; margin: 4px 0; background: #101a16; color: #eaf6ff; }
-select option { background: #16241c; color: #eaf6ff; } /* v1172 區域下拉選項深底淺字，不再空白深色列 */
+select { color-scheme: light; } select option { background: #f4f8f2; color: #14201a; } /* v1173 原生下拉改淺底深字，選項不再看不見 */
+.zone-picker{display:grid;gap:6px;max-height:55vh;overflow:auto}.zone-picker-item{text-align:left;padding:10px 12px;border-radius:10px;background:#16241c;color:#eaf6ff;border:1px solid rgba(125,227,255,.34)}.zone-picker-item:disabled{opacity:.45}
 .building-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 #buildingList { display: flex; flex-direction: column; gap: 14px; }
 .home-group { margin: 0; }

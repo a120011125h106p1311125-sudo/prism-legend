@@ -20,14 +20,18 @@ const TAB_ID = Math.random().toString(36).slice(2,10);
 const TAB_HEARTBEAT_KEY = 'prism-home-tab-heartbeat-v1' + slotSuffix(SAVE_SLOT);
 function writeTabHeartbeat(){ try{ localStorage.setItem(TAB_HEARTBEAT_KEY+'-'+TAB_ID, JSON.stringify({tab:TAB_ID, at:Date.now()})); }catch(e){} }
 // v1172 心跳改每分頁一把 key：舊版單 key 每秒被自己覆蓋，otherTabAlive 永遠判死/誤判，stale 解除與假警告都源於此。
-function otherTabAlive(){ try{ const now=Date.now(); for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(!k||!k.startsWith(TAB_HEARTBEAT_KEY+'-')||k===TAB_HEARTBEAT_KEY+'-'+TAB_ID) continue; const h=JSON.parse(localStorage.getItem(k)||'null'); const age=now-Number(h?.at||0); if(age>120000){ try{localStorage.removeItem(k);}catch(e){} continue; } if(h && age<8000) return true; } return false; }catch(e){ return false; } }
+function otherTabAlive(){ try{ const now=Date.now(); for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(!k||!k.startsWith(TAB_HEARTBEAT_KEY+'-')||k===TAB_HEARTBEAT_KEY+'-'+TAB_ID) continue; if(k.slice(TAB_HEARTBEAT_KEY.length+1).includes('-')) continue; const h=JSON.parse(localStorage.getItem(k)||'null'); const age=now-Number(h?.at||0); if(age>120000){ try{localStorage.removeItem(k);}catch(e){} continue; } if(h && age<8000) return true; } return false; }catch(e){ return false; } }
 let saveFailNoticeShown=false;
 function adoptCurrentSaveForRestore(){ try{ lastWrittenStamp = parseSaveRaw(localStorage.getItem(SAVE_KEY))?.saveStamp || null; }catch(e){} staleTabBlocked=false; otherTabNoticeShown=false; }
 function persistRestoredSave(label){ adoptCurrentSaveForRestore(); allowSaveDayRegression=true; const wrote=saveState(); allowSaveDayRegression=false; const back=parseSaveRaw(localStorage.getItem(SAVE_KEY)); const hero=(state.roster||[]).find(h=>h.isPlayer); const backHero=(back?.roster||[]).find(h=>h.isPlayer); const ok=Boolean(wrote&&back&&Number(back.day)===Number(state.day)&&Number(back.resources?.coin)===Number(state.resources?.coin)&&Number(backHero?.advanceStage||0)===Number(hero?.advanceStage||0)&&Number(backHero?.level||0)===Number(hero?.level||0)); addLog(ok?`${label}已寫入 Slot ${SAVE_SLOT}（第 ${state.day} 天），重新整理也會保留。`:`⚠️ ${label}寫入失敗，請再試一次或匯出檔案備份。`); if(typeof visibleNotice==='function') visibleNotice(ok?`${label}成功`:`${label}失敗`, ok?`已還原並落盤：第 ${state.day} 天、金幣 ${state.resources?.coin||0}、主角 Lv.${hero?.level||'?'}。重新整理也會保留。`:'存檔未能寫入本機，請匯出檔案備份後再試。'); return ok; }
 let allowSaveDayRegression = false; // v1164：玩家主動還原/匯入/重開才允許天數倒退落盤
 let pendingRegressionAckMax = 0; // fresh=1 二次確認後，本次開局允許低於此最高天數
 function parseSaveRaw(raw) { try { const v = JSON.parse(raw); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch (e) { return null; } }
+let saveCandidatesCache = null; let saveCandidatesCacheAt = 0;
 function saveCandidates() {
+  // v1173：每次存檔都解析主檔/備份/快照並 decode 每日備份（大字串），戰鬥高頻存檔時拖垮主執行緒。
+  // 候選清單 5 秒內快取；寫入主檔後由 saveState 更新快取天數。
+  if (saveCandidatesCache && Date.now() - saveCandidatesCacheAt < 5000) return saveCandidatesCache;
   const out = [];
   const pushRaw = (source, raw) => { const parsed = raw ? parseSaveRaw(raw) : null; if (parsed && Number(parsed.day) > 0) out.push({ source, raw, parsed, day: Number(parsed.day) }); };
   try {
@@ -37,6 +41,7 @@ function saveCandidates() {
     const list = JSON.parse(localStorage.getItem(DAILY_ARCHIVE_KEY) || '[]');
     if (Array.isArray(list)) list.forEach(e => { if (e && e.code) { try { const parsed = decodeSave(e.code); if (Number(parsed.day) > 0) out.push({ source: '每日備份', raw: JSON.stringify(parsed), parsed, day: Number(parsed.day) }); } catch (err) {} } });
   } catch (e) {}
+  saveCandidatesCache = out; saveCandidatesCacheAt = Date.now();
   return out;
 }
 function knownMaxSaveDay() { return saveCandidates().reduce((m, c) => Math.max(m, c.day), 0); }
@@ -52,7 +57,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1172';
+const APP_VERSION = 'prototype-1173';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -231,6 +236,7 @@ function bootState() {
   }
 
   state = loadState();
+  try { const pz = localStorage.getItem('prism-selected-zone' + slotSuffix(SAVE_SLOT)); if (pz && state.world && state.world.mode === 'idle') { const z = WORLD_ZONES.find(x => x.id === pz); if (z && zoneUnlocked(z)) { state.world.zoneId = z.id; state.world.zone = z.name; state.world.zoneLevel = z.level; state.world.zoneDesc = z.desc; } } } catch (e) {} // v1173 選區獨立還原
   if (pendingRegressionAckMax > 0) state.regressionAckMax = Math.max(Number(state.regressionAckMax) || 0, pendingRegressionAckMax);
   // 瀏覽器把整個 localStorage 清掉時（換 profile、清網站資料、無痕分頁），玩家會直接看到一份全新存檔，
   // 卻完全沒有說明，只覺得「進度不見了」。真的全新開局時補一條提示，指向每日自動下載的備份檔。
@@ -1312,7 +1318,7 @@ async function cloudHashCode(code) {
 }
 async function cloudUpload(force) {
   const code = document.getElementById('cloudCode')?.value?.trim() || localStorage.getItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT))) || '';
-  if (!code || code.length < 4) { addLog('雲端存檔碼至少 4 個字。'); render(); return; }
+  if (!code || code.length < 4) { addLog('雲端存檔碼至少 4 個字。'); toastNotice('⚠️ 雲端上傳失敗：存檔碼至少 4 個字'); render(); return; }
   try {
     localStorage.setItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT)), code);
     const hashed = await cloudHashCode(code);
@@ -1336,8 +1342,8 @@ async function cloudUpload(force) {
     }
     if (!res.ok) throw new Error('http ' + res.status);
     localStorage.setItem(('prism-cloud-base' + slotSuffix(SAVE_SLOT)), String(Date.now()));
-    addLog('已上傳雲端存檔。');
-  } catch (e) { addLog('雲端連不上，本機存檔仍保留，可稍後再試。'); }
+    addLog('已上傳雲端存檔。'); toastNotice(`✅ 雲端上傳成功：第 ${state.day} 天（金幣 ${state.resources?.coin||0}）`);
+  } catch (e) { addLog('雲端連不上，本機存檔仍保留，可稍後再試。'); toastNotice('⚠️ 雲端上傳失敗：雲端連不上，本機存檔仍保留'); }
   render();
 }
 async function cloudDownload() {
@@ -4175,6 +4181,7 @@ function zoneThreatEstimate(zone = currentZone()) {
 
 function selectWorldZone(zoneId) {
   const z = zoneById(zoneId);
+  try { localStorage.setItem('prism-selected-zone' + slotSuffix(SAVE_SLOT), z.id); } catch (e) {} // v1173 選區獨立持久化，stale 擋存檔時重整也不被吃掉
   state.world.zoneId = z.id;
   state.world.zone = z.name;
   state.world.zoneLevel = z.level;
@@ -5305,6 +5312,7 @@ function applyRoLoot(drop) {
   const amount = Math.max(1, Number(drop.amount) || 1);
   if (drop.type === 'coin') {
     state.resources.coin = (state.resources.coin || 0) + amount;
+    if (state.world) state.world.pickupCoin = (Number(state.world.pickupCoin) || 0) + amount; // v1173 戰鬥拾取金幣另計，結算說明差額
   } else if (RESOURCE_LABELS[drop.type]) {
     state.resources[drop.type] = (state.resources[drop.type] || 0) + amount;
   } else if (drop.type === 'hp') {
@@ -5327,9 +5335,15 @@ function applyRoLoot(drop) {
   }
 }
 
+let lastRoMessageAt = 0; let combatSyncTimer = 0;
+// v1173 戰鬥卡頁根因：iframe 每一下傷害都 postMessage，主頁面每則都 afterChange
+// （全量 stringify 存檔＋整頁 render），主執行緒被洗版、頁面數分鐘讀不到、看門狗 interval 也被餓死。
+// 改高頻戰鬥訊息合併同步：狀態即時更新，存檔＋render 最多每 700ms 一次；結算類訊息仍即時。
+function scheduleCombatSync(){ if(combatSyncTimer) return; combatSyncTimer=setTimeout(()=>{ combatSyncTimer=0; afterChange(); },700); }
 function handleRoBridgeMessage(event) {
   const data = event.data;
   if (!data || typeof data !== 'object' || typeof data.type !== 'string' || !data.type.startsWith('ro:')) return;
+  lastRoMessageAt = Date.now();
   const defenseIframe = document.getElementById('defenseBattleIframe');
   const battle = data.battle || (event.source === defenseIframe?.contentWindow ? 'defense' : 'world');
   if (battle === 'defense') return handleDefenseRoMessage(data);
@@ -5350,7 +5364,7 @@ function handleWorldRoMessage(data) {
       enemy.phase = Number(data.phase) || bossPhaseIndex(enemy);
       enemy.lastPhaseChange = Date.now();
     }
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:enemyDamage') {
@@ -5370,7 +5384,7 @@ function handleWorldRoMessage(data) {
       enemy.lastCrit = Boolean(data.crit);
       if (Array.isArray(data.statuses)) enemy.statuses = normalizeStatuses({ statuses: data.statuses });
     }
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:enemyDead') {
@@ -5397,11 +5411,11 @@ function handleWorldRoMessage(data) {
       window.setTimeout(() => {
         if (state.world === w && w.mode !== 'idle' && w.enemies.length && w.enemies.every(item => item.hp <= 0)) {
           settleWorld(true);
-          afterChange();
+          scheduleCombatSync();
         }
       }, 2500);
     }
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:lootDone') {
@@ -5412,7 +5426,7 @@ function handleWorldRoMessage(data) {
   if (data.type === 'ro:playerSkill') {
     w.combatReport = w.combatReport || emptyCombatReport();
     addReportStat(w.combatReport, 'skills', 1);
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:combatState') {
@@ -5422,7 +5436,7 @@ function handleWorldRoMessage(data) {
     if (data.targetEid != null && data.targetEid !== w.lastCombatTarget) addReportStat(w.combatReport, 'targetSwitches', 1);
     w.lastCombatState = data.state || null;
     w.lastCombatTarget = data.targetEid ?? null;
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:playerDamage' || data.type === 'ro:playerStatus') {
@@ -5463,12 +5477,12 @@ function handleWorldRoMessage(data) {
       defender.hp = Math.max(0, Number(data.hp ?? defender.hp) || 0);
       defender.sp = Math.max(0, Number(data.sp ?? defender.sp) || 0);
     }
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:lootPickup') {
     applyRoLoot(data.drop);
-    afterChange();
+    scheduleCombatSync();
   }
 }
 
@@ -5481,7 +5495,7 @@ function handleDefenseRoMessage(data) {
     state.battle = state.battle || {};
     state.battle.combatReport = state.battle.combatReport || emptyCombatReport();
     addReportStat(state.battle.combatReport, 'skills', 1);
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:combatState') {
@@ -5494,7 +5508,7 @@ function handleDefenseRoMessage(data) {
     if (data.targetEid != null && data.targetEid !== battle.lastCombatTarget) addReportStat(battle.combatReport, 'targetSwitches', 1);
     battle.lastCombatState = data.state || null;
     battle.lastCombatTarget = data.targetEid ?? null;
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type !== 'ro:playerDamage' && data.type !== 'ro:playerStatus' && !state.enemy) return;
@@ -5508,7 +5522,7 @@ function handleDefenseRoMessage(data) {
       enemy.lastPhaseChange = Date.now();
       refreshDefenseEnemyTotals();
     }
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:enemyDamage') {
@@ -5530,7 +5544,7 @@ function handleDefenseRoMessage(data) {
       if (Array.isArray(data.statuses)) enemy.statuses = normalizeStatuses({ statuses: data.statuses });
       refreshDefenseEnemyTotals();
     }
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:enemyDead') {
@@ -5540,7 +5554,7 @@ function handleDefenseRoMessage(data) {
       enemy.lastDamage = 0;
       refreshDefenseEnemyTotals();
     }
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:playerDamage' || data.type === 'ro:playerStatus') {
@@ -5588,7 +5602,7 @@ function handleDefenseRoMessage(data) {
       if (Array.isArray(data.statuses)) defender.statuses = normalizeStatuses({ statuses: data.statuses });
     }
     if (defenderList.length && defenderList.every(d => d.dead)) settleNight(false);
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:potion') {
@@ -5602,12 +5616,12 @@ function handleDefenseRoMessage(data) {
       defender.hp = Math.max(0, Number(data.hp ?? defender.hp) || 0);
       defender.sp = Math.max(0, Number(data.sp ?? defender.sp) || 0);
     }
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:lootPickup') {
     applyRoLoot(data.drop);
-    afterChange();
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:lootDone') {
@@ -5619,7 +5633,7 @@ function handleDefenseRoMessage(data) {
       if ((state.battle?.roRound || 0) < NIGHT_MIN_ROUNDS && waveNo > 8) spawnNightReinforcement();
       else settleNight(true);
     }
-    afterChange();
+    scheduleCombatSync();
   }
 }
 
@@ -5627,7 +5641,8 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   window.addEventListener('message', handleRoBridgeMessage);
 }
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-  if (typeof document!=='undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => {
+  setInterval(() => { try { battleWatchdog(); } catch (e) {} }, 500); // v1173 看門狗獨立計時，不被其他 tick 拖住
+if (typeof document!=='undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       syncRoBattleFrame();
       syncDefenseBattleFrame();
@@ -7176,7 +7191,8 @@ function worldTick() {
 }
 
 let battleWatchdogSig=''; let battleWatchdogSince=0; let battleWatchdogReloaded=false;
-function battleWatchdog(){ const w=state.world; if(!(w.active&&w.mode==='combat')){battleWatchdogSig='';battleWatchdogReloaded=false;return;} const sig=w.enemies.map(e=>Math.round(e.hp)).join(','); const now=Date.now(); if(sig!==battleWatchdogSig){battleWatchdogSig=sig;battleWatchdogSince=now;return;} if(now-battleWatchdogSince<30000) return; if(now-battleWatchdogSince>=60000) battleWatchdogReloaded=true; const iframe=document.getElementById('roBattleIframe'); if(!battleWatchdogReloaded){ battleWatchdogReloaded=true; battleWatchdogSince=now; addLog('⚠️ 戰鬥畫面疑似卡住，正在重新載入戰鬥框…'); try{ if(iframe) iframe.src=iframe.src.split('#')[0]; }catch(e){} render(); return; } w.active=false; w.mode='idle'; w.enemies=[]; w.targetEid=null; w.cooldown=2; state.stamina=Math.min(160,(state.stamina||0)+15); battleWatchdogSig=''; battleWatchdogReloaded=false; state.roster.forEach(h=>{if(h.assignment==='world')h.assignment='idle';}); addLog('⚠️ 戰鬥卡住已安全結束：小隊撤回營地，體力已退還 15，可重新編隊探索或入夜。'); saveState(); render(); visibleNotice('戰鬥卡住已安全結束','小隊已撤回營地，體力退還 15。可重新編隊探索，或直接入夜守城。'); }
+function battleWatchdogBanner(text){ try{ let el=document.getElementById('battleWatchdogBanner'); if(!text){ if(el) el.remove(); return; } if(!el){ el=document.createElement('div'); el.id='battleWatchdogBanner'; el.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2000;background:#7a2d12;color:#fff;padding:10px 14px;text-align:center;font-size:15px;'; document.body.appendChild(el); } el.textContent=text; }catch(e){} }
+function battleWatchdog(){ const w=state.world; if(!(w.active&&w.mode==='combat')){battleWatchdogSig='';battleWatchdogReloaded=false;battleWatchdogBanner('');return;} const sig=w.enemies.map(e=>Math.round(e.hp)).join(','); const now=Date.now(); if(sig!==battleWatchdogSig){battleWatchdogSig=sig;battleWatchdogSince=now;return;} if(now-battleWatchdogSince>=15000) battleWatchdogBanner(`⚠️ 戰鬥畫面疑似卡住（${Math.floor((now-battleWatchdogSince)/1000)} 秒無進展），30 秒自動重載、60 秒安全結束退還體力…`); if(now-battleWatchdogSince<30000) return; if(now-battleWatchdogSince>=60000) battleWatchdogReloaded=true; const iframe=document.getElementById('roBattleIframe'); if(!battleWatchdogReloaded){ battleWatchdogReloaded=true; battleWatchdogSince=now; addLog('⚠️ 戰鬥畫面疑似卡住，正在重新載入戰鬥框…'); try{ if(iframe) iframe.src=iframe.src.split('#')[0]; }catch(e){} render(); return; } w.active=false; w.mode='idle'; w.enemies=[]; w.targetEid=null; w.cooldown=2; state.stamina=Math.min(160,(state.stamina||0)+15); battleWatchdogSig=''; battleWatchdogReloaded=false; state.roster.forEach(h=>{if(h.assignment==='world')h.assignment='idle';}); addLog('⚠️ 戰鬥卡住已安全結束：小隊撤回營地，體力已退還 15，可重新編隊探索或入夜。'); battleWatchdogBanner(''); saveState(); render(); visibleNotice('戰鬥卡住已安全結束','小隊已撤回營地，體力退還 15。可重新編隊探索，或直接入夜守城。'); }
 function tickWorldCooldown() { battleWatchdog();
   // v1172：舊版每秒 afterChange 全量存檔＋重繪，戰鬥中頁面長時間讀不到。只在冷卻倒數時更新。
   if (state.world.mode === 'idle' && state.world.cooldown > 0) { state.world.cooldown -= 1; afterChange(); }
@@ -7244,10 +7260,12 @@ function settleWorld(win) {
     awardResource('stone', Math.round((4 + Math.floor(state.day / 2)) * materialMult));
     awardResource('leather', Math.round((2 + Math.floor(state.day / 3)) * materialMult));
     awardResource('dust', Math.round((1 + Math.floor(state.day / 3)) * materialMult));
-    awardResource('coin', 12 + state.day * 2);
+    awardResource('coin', 12 + state.day * 2); const settleCoinBase = loot.resources.coin || 0;
     Object.entries(zone.loot).forEach(([k, v]) => awardResource(k, Math.round(v * materialMult)));
     loot.reputation = { favor: repResult.favor, level: repResult.level, name: zoneRepBonus.name, lootMult: zoneRepBonus.lootMult, craftDiscount: globalRepBonus.craftDiscount };
     loot.bonuses.push(`區域聲望 ${zoneRepBonus.name} Lv.${repResult.level}：本區素材掉落 ×${zoneRepBonus.lootMult}；配方折扣 ${Math.round(globalRepBonus.craftDiscount * 100)}%（全域最高聲望）`);
+    // v1173 金幣差額說明：結算獎勵、戰鬥拾取、家園生產是三筆，畫面只看到總額會對不起來
+    addLog(`本場金幣明細：結算獎勵 +${loot.resources.coin||0}（含區域掉落與聲望補給）、戰鬥拾取 +${Number(w.pickupCoin)||0}；家園生產收入另計。`); w.pickupCoin = 0;
     if (repResult.leveledUp) {
       const repMilestoneReward = REPUTATION_LEVEL_REWARDS[repResult.level] || {};
       Object.entries(repMilestoneReward).forEach(([key, value]) => state.resources[key] = (state.resources[key] || 0) + value);
@@ -7401,6 +7419,7 @@ function addLog(text) {
   state.log.unshift(text);
   state.log = state.log.slice(0, 30);
 }
+function toastNotice(text){ try{ let el=document.getElementById('toastNotice'); if(!el){ el=document.createElement('div'); el.id='toastNotice'; el.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2100;background:#17351f;color:#eaf6ff;border:1px solid #7de3ff;padding:10px 16px;border-radius:12px;font-size:15px;max-width:92vw;text-align:center;'; document.body.appendChild(el); } el.textContent=text; el.style.display='block'; clearTimeout(el._t); el._t=setTimeout(()=>{ el.style.display='none'; },6000); }catch(e){} } // v1173 非 modal 提示，不蓋掉系統選單
 function visibleNotice(title, body, actionHtml = '') {
   addLog(body);
   openModal(`<h2>${title}</h2><p>${body}</p><div class="unit-actions">${actionHtml}<button class="primary" data-close>知道了</button></div>`);
@@ -10581,7 +10600,7 @@ function renderBattle() {
       return `<option value="${z.id}" ${z.id === zone.id ? 'selected' : ''} ${unlocked ? '' : 'disabled'}>${z.name} · ${z.level}${lockReason}</option>`;
     }).join('');
   }
-  const zoneInfo = document.getElementById('worldZoneInfo');
+  const zonePickerBtn = document.getElementById('worldZonePickerBtn'); if (zonePickerBtn) zonePickerBtn.textContent = `${zone.name} · ${zone.level}（點我換區）`; const zoneInfo = document.getElementById('worldZoneInfo');
   if (zoneInfo) {
     const lockText = zoneUnlocked(zone) ? '' : `｜${zoneLockReasonText(zone)}`;
     zoneInfo.textContent = `${zone.biome}${lockText}｜${String(zone.desc||'').split('。')[0]}`;
@@ -10627,7 +10646,7 @@ function renderBattle() {
     const forecast = blocker ? null : nightSiegeForecast();
     const lines = [];
     // 每日補給放在最上面：玩家一開頁就要看到今天能領，不然永遠不會去點。
-    if (staleTabBlocked) {
+    if (staleTabBlocked && localOpsWhileStale > 0) { // v1173 首次進入/尚未操作不跳假 banner
       lines.push('⚠️ <strong>這個分頁的進度比較舊</strong>：另一個分頁已經寫入更新的存檔，為了不覆蓋新進度，這個分頁已停止自動儲存'
         + ' <button class="ghost small" data-action="reload-page">重新整理載入最新</button>');
     }
@@ -12492,9 +12511,11 @@ document.addEventListener('click', (ev) => {
   if (action === 'world-tab') { state.selectedWorldTab = btn.dataset.wtab; renderWorldSidebar(); return afterChange(); }
   if (action === 'reset-expedition') { resetWorldExpedition('手動重置'); return afterChange(); }
   if (action === 'claim-world-quest') return claimWorldQuest(id);
+  if (action === 'open-zone-picker') { const cur=currentZone(); openModal(`<h2>選擇探索區域</h2><div class="zone-picker">${WORLD_ZONES.map(z=>{const un=zoneUnlocked(z);return `<button class="zone-picker-item" data-action="pick-zone" data-zone="${z.id}" ${un?'':'disabled'}>${z.id===cur.id?'▶ ':''}${z.name} · ${z.level}${un?` · EXP 一般 +${worldExpGain(z,false)}／首領 +${worldExpGain(z,true)}`:` · ${zoneLockReasonText(z)}`}</button>`;}).join('')}</div><div class="unit-actions"><button data-close>關閉</button></div>`); return; }
+  if (action === 'pick-zone') { selectWorldZone(btn.dataset.zone); closeModal(); return afterChange(); }
   if (action === 'world-retreat') {
     const w = state.world || {};
-    if (!w.active && w.mode === 'idle') { const recalled=state.roster.filter(h=>h.assignment==='world'); recalled.forEach(h=>{h.assignment='idle';}); addLog(recalled.length?`已召回遠征隊 ${recalled.length} 人回營地待命，今晚可入夜。`:'小隊還在營地待命，沒有需要撤退的戰鬥。'); openModal('<h2>撤退回城</h2><p class="muted">小隊目前在營地待命，沒有進行中的野外戰鬥，不需要撤退。今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>'); setTimeout(()=>{ const b=document.getElementById('modalBackdrop'); if(b && !b.classList.contains('hidden') && /撤退回城/.test(b.innerText||'')) closeModal(); }, 2500); return afterChange(); }
+    if (!w.active && w.mode === 'idle') { const recalled=state.roster.filter(h=>h.assignment==='world'); recalled.forEach(h=>{h.assignment='idle';}); addLog(recalled.length?`已召回遠征隊 ${recalled.length} 人回營地待命，今晚可入夜。`:'小隊還在營地待命，沒有需要撤退的戰鬥。'); openModal(`<h2>已召回遠征隊</h2><p class="muted">${recalled.length?`遠征隊 ${recalled.length} 人已回到營地待命。`:'目前沒有遠征隊在野外，小隊都在營地。'}今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>`); setTimeout(()=>{ const b=document.getElementById('modalBackdrop'); if(b && !b.classList.contains('hidden') && /召回遠征隊|撤退回城/.test(b.innerText||'')) closeModal(); }, 2500); return afterChange(); }
     // 實玩：野外巡邏（roam）會一直自動接戰，但畫面上沒有任何「結束遠征」的入口，
     // 玩家只能卡在「還不能入夜：野外巡邏中」——這條是硬卡死，補一個撤退回城。
     w.mode = 'idle';
