@@ -1463,11 +1463,16 @@
   const muteButton = document.getElementById('muteButton');
   let battleSpeed = [1,2,3].includes(Number(localStorage.getItem('prism-battle-speed'))) ? Number(localStorage.getItem('prism-battle-speed')) : 1; // v1168 記住倍速
   const speedButton = document.getElementById('speedButton');
+  const syncBattleSpeed = () => { const v = Number(localStorage.getItem('prism-battle-speed')); if ([1,2,3].includes(v)) battleSpeed = v; if (speedButton) speedButton.textContent = `⏩ ${battleSpeed}x`; };
   if (speedButton) { speedButton.textContent = `⏩ ${battleSpeed}x`; speedButton.addEventListener('click', () => {
     battleSpeed = battleSpeed >= 3 ? 1 : battleSpeed + 1;
     try { localStorage.setItem('prism-battle-speed', String(battleSpeed)); } catch (e) {}
     speedButton.textContent = `⏩ ${battleSpeed}x`;
   }); }
+  // v1169：野外/夜戰兩個 iframe 共用同一倍速，另一邊改了這邊即時同步。
+  window.addEventListener('storage', (e) => { if (e.key === 'prism-battle-speed') syncBattleSpeed(); });
+  window.addEventListener('focus', syncBattleSpeed);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncBattleSpeed(); });
   autoButton.addEventListener('click', () => {
     autoHunt = !autoHunt;
     autoButton.textContent = `自動掛機：${autoHunt ? 'ON' : 'OFF'}`;

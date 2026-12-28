@@ -41,7 +41,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1168';
+const APP_VERSION = 'prototype-1169';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -1337,9 +1337,28 @@ async function cloudDownload() {
 function exportSave() {
   const encoded = encodeSave();
   markExported();
-  openModal(`<h2>匯出存檔</h2><p class="muted">複製存檔碼，換裝置匯入續玩。</p><textarea id="saveExport" readonly style="width:100%;height:120px;box-sizing:border-box">${encoded}</textarea><p class="muted">存檔碼至少 4 字。</p><input id="cloudCode" placeholder="自設存檔碼" value="${(localStorage.getItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT))) || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box" /><div class="unit-actions"><button data-action="cloud-upload">上傳雲端</button><button data-action="cloud-download">載入雲端</button></div><div class="unit-actions"><button data-action="copy-save">複製存檔碼</button><button data-close>關閉</button></div>`);
+  openModal(`<h2>匯出存檔</h2><p class="muted">複製存檔碼，換裝置匯入續玩。</p><textarea id="saveExport" readonly style="width:100%;height:120px;box-sizing:border-box">${encoded}</textarea><p class="muted">存檔碼至少 4 字。</p><input id="cloudCode" placeholder="自設存檔碼" value="${(localStorage.getItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT))) || '').replace(/"/g, '&quot;')}" style="width:100%;box-sizing:border-box" /><div class="unit-actions"><button data-action="cloud-upload">上傳雲端</button><button data-action="cloud-download">載入雲端</button></div><div class="unit-actions"><button data-action="download-save-file">下載檔案</button><button data-action="copy-save">複製存檔碼</button><button data-close>關閉</button></div>`);
 }
 
+function downloadSaveFile() {
+  // v1169：存檔碼數萬字貼不上，給檔案匯出（與每日備份同格式，匯入選檔可直接讀）。
+  const code = encodeSave();
+  markExported();
+  try {
+    const blob = new Blob([JSON.stringify({ day: Number(state.day), at: Date.now(), version: APP_VERSION, code }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `prism-save-day${state.day}.json`;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    addLog(`存檔檔案已下載（第 ${state.day} 天），匯入時選這個檔案即可。`);
+  } catch { addLog('下載存檔檔案失敗，請改複製存檔碼。'); }
+  render();
+}
 function openImportSave() {
   // 每日自動下載存下來的是 .json 檔（{day, at, version, code}），玩家在瀏覽器資料被清掉後
   // 只會拿到那個檔案，不該還要求他開檔複製裡面那一長串存檔碼。
@@ -2612,6 +2631,13 @@ function productionOf(hero, resource) {
 
 // 派班要看「這個人生產的東西對不對口」：鍛造師站農田只有基礎值，
 // 實測一鍵派班把鍛造師派去種田，產量和戰鬥型差不多。2=對口生產職、1=生產職但不同資源、0=非生產職。
+// v1169：生產加成全遊戲同一口徑（召喚池/召喚結果/同伴卡/詳情/指派預估都用 productionOf）。
+function productionBonusText(hero) {
+  if (!hero) return '無生產加成';
+  const keys = [...new Set([...Object.keys(hero.jobBase?.production || {}), ...Object.keys(heroStats(hero).production || {})])];
+  const parts = keys.map(k => resourceText(k, productionOf(hero, k), '+'));
+  return parts.length ? parts.join('、') : '無生產加成';
+}
 function productionFitScore(hero, buildingId) {
   const def = BUILDINGS[buildingId];
   if (!hero) return -1;
@@ -2638,7 +2664,7 @@ function workerTickEstimate(buildingId, hero) {
     prod,
     amount,
     text: hero
-      ? `${productionDisplay(hero, bd.resource)}；預估 ${resourceText(bd.resource, amount)}/tick`
+      ? `生產加成 ${productionBonusText(hero)}；預估 ${resourceText(bd.resource, amount)}/tick`
       : '空閒：本輪不生產'
   };
 }
@@ -9115,7 +9141,7 @@ function recruit(count = 1) {
         state.roster.push(hero);
       }
       reserved = reserved || goesReserve;
-      prodText = Object.keys(job.production || {}).map(k => resourceText(k, productionOf(hero, k), '+')).join('、') || '無生產加成'; // v1168 與卡面同一計算
+      prodText = productionBonusText(hero); // v1169 與卡面同一計算
       if (goesReserve) prodText += `（名額已滿 → 候補名單，目前 ${state.reserveRoster.length} 人）`;
     }
     // 圖鑑／收集度：每次抽到都累加（重複也算「覺醒 +1」），抽卡才有長期累積感。
@@ -9399,8 +9425,11 @@ function openGearAdvisor(scope = 'world') {
   gearAdvisorScope = scope;
   const { targets, rows } = gearAdvisorRows(scope);
   if (!targets.length) {
-    addLog(scope === 'defense' ? '城牆上沒有守軍：先派人「駐守防守」再談換裝。' : '🌍 目前沒有遠征隊：先派人到大世界探索。');
-    return afterChange();
+    const msg = scope === 'defense' ? '城牆上沒有守軍：先派人「駐守防守」再談換裝。' : '目前沒有遠征隊成員：先派人到大世界探索，再回來用換裝顧問。';
+    addLog(msg);
+    afterChange();
+    openModal(`<h2>🧠 換裝顧問</h2><p class="muted">${msg}</p><div class="unit-actions"><button data-close>知道了</button></div>`);
+    return;
   }
   const before = targets.reduce((a, h) => a + combatPower(h), 0);
   // 好的建議排前面；會虧的也要露出來（這才是顧問的破口），但最多 3 條免得洗版。
@@ -9934,7 +9963,7 @@ function nextStepsTrackerHtml() {
     `<div class="panel-note">${squadLoadout.text}${squadLoadout.recommendations.length ? `｜${squadLoadout.recommendations.join('、')}` : ''}</div>`,
     `<div class="panel-note">${coverage.text}${coverage.recommendations.length ? `｜${coverage.recommendations.join('、')}` : ''}</div>`,
     `<div class="panel-note">${recovery.text}${recovery.recommendations.length ? `｜${recovery.recommendations.join('、')}` : ''}</div>`,
-    `<div class="panel-note">${assignment.text}${assignment.recommendations.length ? `｜${assignment.recommendations.join('、')}` : ''}${assignment.conflictCount ? ' <button class="ghost small" data-action="repair-assignment">一鍵修復指派</button>' : ''}</div>`,
+    `<div class="panel-note">${assignment.text}${assignment.recommendations.length ? `｜${assignment.recommendations.join('、')}` : ''}${assignment.conflictCount ? ' <button class="ghost small" data-action="repair-assignment">一鍵修復指派</button>' : ' <button class="ghost small" data-action="repair-assignment" title="目前指派一致，點了會再檢查一次">指派一致（一鍵修復指派）</button>'}</div>`,
     `<div class="panel-note">${material.text}${material.recommendations.length ? `｜${material.recommendations.join('、')}` : ''}</div>`,
     `<div class="panel-note">${stock.text}${stock.recommendations.length ? `｜${stock.recommendations.join('、')}` : ''}</div>`,
     `<div class="panel-note">${zoneRec.text}${zoneRec.recommendations.length ? `｜${zoneRec.recommendations.join('、')}` : ''}</div>`,
@@ -10201,7 +10230,7 @@ function renderGacha() {
     const weight = recruitJobWeight(job);
     const chance = locked ? 0 : weight / poolTotal * 100;
     const typeLabel = jobTypeLabel(job);
-    const prod = Object.entries(job.production || {}).map(([k, v]) => resourceText(k, Math.max(1, Math.round(v * 1.25)), '+')).join('、') || '無生產加成';
+    const prod = productionBonusText({ uid: -1, job: job.id, type: job.type, level: 1, stars: 0, rarity: rarityId, rarityMult: RARITIES[rarityId]?.mult || 1, jobBase: job }); // v1169 與卡面同一計算（該稀有度 Lv.1）
     const attackLabel = attackTypeLabel(job.attackType);
     const combat = job.combat ? `屬性：${attackLabel}｜血 ${job.combat.hp}｜攻 ${job.combat.atk}｜防 ${job.combat.def}${job.combat.heal ? `｜治療 ${job.combat.heal}` : ''}` : `屬性：${attackLabel}｜無戰鬥定位`;
     const guardianText = job.type === 'final' && !job.draft ? '<div class="muted">守城特化：駐守時獲生命與防禦強化；大世界不保留額外加成。</div>' : job.draft ? '<div class="muted">草稿規劃：前置轉職鏈與守城定位待後續規劃。</div>' : '';
@@ -10874,13 +10903,14 @@ function renderBattle() {
     const headCount = 1; // v919 首屏只展開1條 // v898：夜晚首屏以守城為主，白天提醒收合
     const head = lines.slice(0, headCount).map(hintRow).join('');
     const rest = lines.slice(headCount);
-    earlyNightHint.innerHTML = rest.length
+    const hintHtml = rest.length
       ? `<p class="hint-sub">提醒 ${lines.length} 條｜第 ${state.day} 天</p>${head}<details class="hint-more" ${state.ui?.hintMoreOpen?'open':''} ontoggle="state.ui.hintMoreOpen=this.open"><summary>還有 ${rest.length} 條｜共 ${lines.length} 條</summary>${rest.map(hintRow).join('')}</details>`
       : `<p class="hint-sub">提醒 ${lines.length} 條｜第 ${state.day} 天</p>${head}`;
+    if (earlyNightHint._lastHtml !== hintHtml) { earlyNightHint.innerHTML = hintHtml; earlyNightHint._lastHtml = hintHtml; } // v1169 每秒 render 不重建，否則 hint 內按鈕點擊被吃掉
     earlyNightHint.classList.toggle('hidden', !lines.length);
     earlyNightHint.classList.toggle('blocked', Boolean(blocker));
     earlyNightHint.classList.toggle('partial', !blocker && Boolean(warning || (forecast && forecast.ratio < 0.8)));
-    if (earlyNight) earlyNight.title = blocker ? blocker.text : (warning || (forecast ? forecast.text : '進入夜晚守城'));
+    if (earlyNight) earlyNight.title = String(blocker ? blocker.text : (warning || (forecast ? forecast.text : '進入夜晚守城'))).replace(/<[^>]*>/g, ''); // v1169 title 不可含 img/button 原始 HTML
   }
   const morningBtn = document.getElementById('morningBtn');
   if (morningBtn) morningBtn.classList.toggle('hidden', !state.postNight);
@@ -10915,8 +10945,9 @@ function renderBattle() {
     const unboundGear = state.equipment.filter(e => e.boundHero == null).length;
     const gearTip = (unboundGear > 0 && state.world.mode === 'idle')
       ? ` <button class="ghost small" data-action="auto-gear">🧠 遠征隊換裝顧問（背包 ${unboundGear} 件）</button>` : '';
-    worldHint.innerHTML = worldActionHintText() + (needWorldParty
+    const worldHintHtml = worldActionHintText() + (needWorldParty
       ? ' <button class="ghost small" data-action="world-auto-party">🧭 出征名單（自己挑人）</button>' : '') + powerPartyTip + gearTip;
+    if (worldHint._lastHtml !== worldHintHtml) { worldHint.innerHTML = worldHintHtml; worldHint._lastHtml = worldHintHtml; } // v1169 同上，顧問/撤退按鈕點擊不被每秒重建吃掉
     worldHint.classList.toggle('blocked', Boolean(worldStartBlocker()));
     worldHint.classList.toggle('partial', !worldStartBlocker() && Boolean(worldBossBlocker()));
     // 實玩第 49 天：野外打完 13 隻要一分半，畫面上看不到「還剩幾隻」，
@@ -11684,6 +11715,7 @@ function heroCard(h, opts = {}) {
         <div class="hero-fact"><span class="fact-key">套裝</span><span class="fact-val">${setSummary}</span></div>
         ${setText !== '無套裝共鳴' ? `<div class="hero-fact fact-sub"><span class="fact-key"></span><span class="fact-val">${setText}</span></div>` : ''}
         ${guardianText ? `<div class="hero-fact"><span class="fact-key">特化</span><span class="fact-val">${guardianText}</span></div>` : ''}
+        <div class="hero-fact"><span class="fact-key">生產</span><span class="fact-val">${productionBonusText(h)}</span></div>
         <div class="hero-fact"><span class="fact-key">守城</span><span class="fact-val">${defensePreview.text.replace(/^守城預覽：/, '')}${h.assignment === 'defense' ? '（目前駐守）' : ''}</span></div>
       </div>
     </div>
@@ -12039,6 +12071,7 @@ function heroDetailModalHtml(h) {
       return h.jobBase.skill ? h.jobBase.skill.name : '無主動技能';
     })()),
     detailRow('星級', h.isPlayer ? '主角' : heroStars(h) ? `${heroStarText(h)} +${heroStars(h) * 8}%` : '☆☆☆☆☆'),
+    detailRow('生產加成', productionBonusText(h)),
     detailRow('被動定位', jobPassive(h.job).name || '一般'),
     promotionRow,
     guardianRow,
@@ -12398,6 +12431,7 @@ document.addEventListener('click', (ev) => {
   if (action === 'cloud-upload') return uploadCloudSave();
   if (action === 'cloud-restore') return restoreCloudSave();
   if (action === 'copy-save') return copyExportSave();
+  if (action === 'download-save-file') return downloadSaveFile();
   if (action === 'cloud-upload') return cloudUpload(false);
   if (action === 'cloud-force-upload') return cloudUpload(true);
   if (action === 'cloud-download') return cloudDownload();
@@ -12428,7 +12462,7 @@ document.addEventListener('click', (ev) => {
   if (action === 'claim-world-quest') return claimWorldQuest(id);
   if (action === 'world-retreat') {
     const w = state.world || {};
-    if (!w.active && w.mode === 'idle') { addLog('小隊還在營地待命，沒有需要撤退的戰鬥。'); return afterChange(); }
+    if (!w.active && w.mode === 'idle') { addLog('小隊還在營地待命，沒有需要撤退的戰鬥。'); openModal('<h2>撤退回城</h2><p class="muted">小隊目前在營地待命，沒有進行中的野外戰鬥，不需要撤退。今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>'); return afterChange(); }
     // 實玩：野外巡邏（roam）會一直自動接戰，但畫面上沒有任何「結束遠征」的入口，
     // 玩家只能卡在「還不能入夜：野外巡邏中」——這條是硬卡死，補一個撤退回城。
     w.mode = 'idle';
@@ -12438,8 +12472,11 @@ document.addEventListener('click', (ev) => {
     w.targetEid = null;
     w.cooldown = 0;
     w.report = `已撤退回城（${w.zone || '野外'}）：今晚可以照常守城，戰利品與經驗保留。`;
+    autoChainArmed = false;
     addLog('🏃 大世界小隊撤退回城，今晚可以照常守城。');
-    return afterChange();
+    afterChange();
+    openModal('<h2>已撤退回城</h2><p class="muted">野外戰鬥已結束，小隊回到營地，戰利品與經驗保留。今晚可以照常入夜守城。</p><div class="unit-actions"><button data-close>知道了</button></div>');
+    return;
   }
   if (action === 'world-start') { autoChainArmed = true; return startWorldSkirmish(false); }
   if (action === 'world-boss') { autoChainArmed = false; if (!defenders().length) { addLog('首領戰需要家園掩護：先在名單派 1 人「駐守防守」，再回來挑戰首領。'); openRosterModal(); return; } return startWorldSkirmish(false, true); }
@@ -13110,7 +13147,7 @@ document.addEventListener('click', (ev) => {
   }
   if (action === 'craft') return craft(id);
   if (btn.dataset.tab) { state.selectedTab = btn.dataset.tab; document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b === btn)); return afterChange(); }
-  if (action && action !== 'world-zone' && action !== 'assign-outpost' && action !== 'bag-owner') {
+  if (action && !['world-zone', 'assign-outpost', 'bag-owner', 'assign-building'].includes(action)) { // v1169 select 操作走 change，不可誤報尚未接線
     addLog(`操作「${action}」尚未接線或目前版本不支援；已記錄此原型問題。`);
     render();
   }
