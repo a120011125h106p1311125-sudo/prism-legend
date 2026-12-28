@@ -132,7 +132,7 @@ const BOSS_PROFILES = {
     name: '腐森巨靈「苔魁」', icon: '🌳', race: '巨人', weakness: ['fire', 'pierce'],
     trait: '苔蘚與藤蔓再生；火焰灼燒孢子可壓制回復。',
     spriteSheet: '../assets/sprites/moss-titan-sprite-sheet.webp',
-    reference: '../assets/enemies/bosses/moss-titan-reference.png',
+    reference: '../assets/enemies/bosses/moss-titan-reference.webp',
     home: { hp: 215, atk: 16, power: 32, dodge: 4, crit: 6, critDmg: 155 },
     world: { hp: 380, atk: 13, power: 47, dodge: 4, crit: 6, critDmg: 155 }
   },
@@ -154,7 +154,7 @@ const BOSS_PROFILES = {
     name: '深淵古龍「夜淵」', icon: '🐉', race: '龍族', weakness: ['holy', 'pierce'],
     trait: '深海結晶守衛咽喉；破壞結晶後可削弱吐息。',
     spriteSheet: '../assets/sprites/abyss-dragon-sprite-sheet.webp',
-    reference: '../assets/enemies/bosses/abyss-dragon-reference.png',
+    reference: '../assets/enemies/bosses/abyss-dragon-reference.webp',
     home: { hp: 225, atk: 21, power: 34, dodge: 7, crit: 12, critDmg: 170 },
     world: { hp: 420, atk: 18, power: 54, dodge: 7, crit: 12, critDmg: 170 }
   },
@@ -162,7 +162,7 @@ const BOSS_PROFILES = {
     tier: 'boss', name: '熔核暴君「赤髓」', icon: '🌋', race: '巨人', weakness: ['ice', 'holy'],
     trait: '岩甲冷卻後會露出熔核；冰霜與神聖可打斷爆發。',
     spriteSheet: '../assets/sprites/magma-tyrant-sprite-sheet.webp',
-    reference: '../assets/enemies/bosses/magma-tyrant-reference.png',
+    reference: '../assets/enemies/bosses/magma-tyrant-reference.webp',
     home: { hp: 210, atk: 22, power: 35, dodge: 4, crit: 8, critDmg: 160 },
     world: { hp: 470, atk: 20, power: 58, dodge: 4, crit: 8, critDmg: 160 }
   },
@@ -237,7 +237,7 @@ const BOSS_PROFILES = {
     tier: 'elite', name: '赤砂甲獸', icon: '🪲', race: '蟲族', weakness: ['pierce', 'wind'],
     trait: '腹甲琥珀連結處與頭部眼脊較軟；側面雙鉗需先閃避。',
     spriteSheet: '../assets/sprites/sand-beetle-sprite-sheet.webp',
-    reference: '../assets/enemies/bosses/sand-beetle-reference.png',
+    reference: '../assets/enemies/bosses/sand-beetle-reference.webp',
     home: { hp: 180, atk: 17, power: 30, dodge: 5, crit: 7, critDmg: 155 },
     world: { hp: 300, atk: 17, power: 46, dodge: 5, crit: 8, critDmg: 155 }
   },

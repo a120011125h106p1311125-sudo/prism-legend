@@ -37,7 +37,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1';
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1';
-const APP_VERSION = 'prototype-1166';
+const APP_VERSION = 'prototype-1167';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -4772,7 +4772,7 @@ function nightSiegeForecast() {
     ? `｜🛡️ 守軍全在「後排」：沒有前排擋怪，怪物會直接咬血量最低的人`
       + ` <button class="ghost small" data-action="auto-frontline">🛡️ 顧問建議前排（站位自己按）</button>`
     : '';
-  return { text: `${waveTag}🌙 今晚預估：${threat.actualCount || threat.enemyCount} 隻怪・敵總戰力約 ${enemyPower}｜我方守軍戰力 ${power}（${verdict}）${tip}${eliteNote}${stretchNote}${lastNote}${reliefNote}${bossNote}${calibrateNote}${crowdNote}${buildNote}${noProductionNote}${bossRiskNote}${healNote}${busyNote}${benchNote}${frailNote}${advNote}${gearNote}${tauntNote}`, ratio, wallNote, isBossWave, healers, effectiveEnemy, healBusy, crowd, frail, wallNote, tauntNote, frontCount, threat };
+  return { text: `${waveTag}🌙 今晚 ${threat.actualCount || threat.enemyCount} 隻・敵戰力 ${enemyPower}｜守軍 ${power}（${verdict}）${tip}${eliteNote}${stretchNote}${lastNote}${reliefNote}${bossNote}${calibrateNote}${crowdNote}${buildNote}${noProductionNote}${bossRiskNote}${healNote}${busyNote}${benchNote}${frailNote}${advNote}${gearNote}${tauntNote}`, ratio, wallNote, isBossWave, healers, effectiveEnemy, healBusy, crowd, frail, wallNote, tauntNote, frontCount, threat };
 }
 
 // 主力全在遠征時，夜晚守城只剩工人；這件事原本完全沒提示，玩家會莫名被打爆倉庫。
@@ -4834,15 +4834,15 @@ function worldActionHintText() {
   const bossBlocker = worldBossBlocker();
   const boss = zone.boss ? `${zone.boss.name}（Lv.${zone.bossLevel}）` : '區域首領';
   const inField = (state.world?.mode === 'roam' || state.world?.mode === 'combat')
-    ? '｜🏃 想收工可按「撤退回城」，回城後才能入夜'
+    ? '｜可撤退回城'
     : '';
-  if (startBlocker) return `⛔ 無法出發：${startBlocker.text.split('：')[0]}${inField?'｜可撤退回城':''}`;
+  if (startBlocker) return `無法出發：${startBlocker.text.split('：')[0]}${inField}`;
   // 只看戰力會出現「明明上一區首領打到只剩 1 個人活著，下一區還是 ✅ 可出發」：
   // 補一條等級落差警示，讓玩家知道首領血量跳級了（不擋人，只是先講清楚）。
   const squadLevel = squad.length ? partyLevel() : 0;
   const levelGap = squad.length > 0 && squadLevel < zone.minLevel;
-  const ready = `${levelGap ? '⚠️' : '✅'} 可出發｜${squad.length} 人・戰力 ${worldPower()}`;
-  if (bossBlocker) return `${ready}｜⛔ 首領暫停`;
+  const ready = `${levelGap ? '⚠️ ' : ''}可出發｜${squad.length} 人・戰力 ${worldPower()}`;
+  if (bossBlocker) return `${ready}｜首領暫停：${bossBlocker.text.split('：')[0]}`;
   const gapNote = levelGap ? `｜⚠️ 建議 Lv.${zone.minLevel}+（平均 Lv.${squadLevel}）` : '';
   return `${ready}｜首領 ${boss}${gapNote}`;
 }
@@ -6817,8 +6817,8 @@ function startWorldSkirmish(autoEngage = true, isBoss = false) {
         ? Math.max(1.05, 0.98 + zone.minLevel * 0.02 + state.day * 0.01)
         : Math.max(1.25, 1 + zone.minLevel * 0.05 + state.day * 0.03);
     const bossProfile = zone.boss.profile ? BOSS_PROFILES[zone.boss.profile]?.world : null;
-    const bossHpMult = apocalypse ? 1.15 : earlyBoss ? 1.0 : 1.12;
-    const bossCombatMult = earlyBoss ? 1.0 : 1.05;
+    const bossHpMult = apocalypse ? 1.35 : earlyBoss ? 1.0 : 1.12;
+    const bossCombatMult = apocalypse ? 1.15 : earlyBoss ? 1.0 : 1.05;
     enemies.unshift({
       id: 'zone-boss',
       name: zone.boss.name,
@@ -10469,12 +10469,12 @@ function renderBattle() {
   const record = document.getElementById('worldRecord');
   if (record) {
     const clearedCount = Object.keys(state.stats.clearedZones || {}).length;
-    record.textContent = `大世界戰績：勝 ${state.stats.worldWins || 0} / 敗 ${state.stats.worldDefeats || 0}｜首領 ${state.stats.bossKills || 0}｜一般區域 ${clearedCount}/${regularZoneCount()}｜滅世首領 ${finalBossDefeatCount()}/${FINAL_ZONE_IDS.length}`;
+    record.textContent = `戰績 勝${state.stats.worldWins || 0}/敗${state.stats.worldDefeats || 0}｜首領 ${state.stats.bossKills || 0}｜區域 ${clearedCount}/${regularZoneCount()}｜滅世 ${finalBossDefeatCount()}/${FINAL_ZONE_IDS.length}`;
   }
   const readiness = document.getElementById('worldReadiness');
   if (readiness) readiness.innerHTML = worldReadinessHtml();
   document.getElementById('worldEnemyPower').textContent = world.active || world.mode === 'roam' ? world.enemyPower : 0;
-  document.getElementById('worldEnemyInfo').textContent = world.mode === 'roam' ? `${world.enemies.length} 隻野外怪物，點選目標開戰` : world.active ? `${world.enemies.length} 隻野外怪物` : (world.cooldown > 0 ? `整頓中（${world.cooldown} 秒）` : '等待派出遠征小隊');
+  document.getElementById('worldEnemyInfo').textContent = world.mode === 'roam' ? `${world.enemies.length} 隻野外怪物，點選目標開戰` : world.active ? `${world.enemies.length} 隻野外怪物` : (world.cooldown > 0 ? `整頓中（${world.cooldown} 秒）` : '等待出發');
   document.getElementById('worldReport').textContent = String(world.report||'').split('。')[0];
   renderWorldLootPanel();
   const staminaNo = document.getElementById('staminaNo');
@@ -10885,7 +10885,7 @@ function renderUnits() {
   if (mode === 'world') {
     defenderLabel = '遠征小隊';
     enemyLabel = '野外怪物';
-    emptyEnemy = '等待派出遠征小隊';
+    emptyEnemy = '等待出發';
     lineDefenders = state.world.mode === 'idle' ? worldDefenders().map(snapshotDefender) : state.world.defenders;
     enemies = state.world.enemies || [];
   } else {
@@ -11142,12 +11142,12 @@ function renderWorldMap() {
       <div class="stat-line muted">區域材料：${resourceEntriesText(zone.loot)}</div>
       <div class="stat-line muted">野外遭遇：${fieldMonsterText}</div>
       <div class="stat-line muted">野外弱點：${fieldWeaknessText}</div>
-      <div class="stat-line muted">預估 EXP：一般戰 +${fieldExp}｜首領戰 +${bossExp}；額外掉落依既有規則整理為裝備、鑲嵌卡、首領結晶與礦石。</div>
+      <div class="stat-line muted">預估 EXP：一般戰 +${fieldExp}｜首領戰 +${bossExp}；首領另掉裝備/卡/結晶/礦石。</div>
       ${outpostPanelHtml(zone)}
     </details>
     <details class="zone-fold">
       <summary>首領情報</summary>
-      <div class="stat-line muted">${zone.boss.tier === 'apocalypse' ? '滅世級首領' : '區域首領'}：${zone.boss.icon} ${zone.boss.name} Lv.${zone.bossLevel}｜弱點：${bossWeaknessText}${counterText}${zone.boss.trait ? `｜特性：${zone.boss.trait}` : ''}｜建議同時編制家園防守角色。${zone.boss.reference && zone.boss.profile ? ` <button type="button" class="boss-ref-button" data-action="preview-zone-boss" data-id="${zone.boss.profile}">完整美術圖</button>` : ''}</div>
+      <div class="stat-line muted">${zone.boss.tier === 'apocalypse' ? '滅世級首領' : '區域首領'}：${zone.boss.icon} ${zone.boss.name} Lv.${zone.bossLevel}｜弱點：${bossWeaknessText}${counterText}${zone.boss.trait ? `｜特性：${zone.boss.trait}` : ''}｜建議留守軍。${zone.boss.reference && zone.boss.profile ? ` <button type="button" class="boss-ref-button" data-action="preview-zone-boss" data-id="${zone.boss.profile}">完整美術圖</button>` : ''}</div>
       <div class="stat-line muted">${BOSS_PHASE_HINT}</div>
       ${zone.elite ? `<div class="stat-line muted">菁英小王：${zone.elite.icon} ${zone.elite.name} Lv.${zone.bossLevel - 1}｜弱點：${eliteWeaknessText}${zone.elite.trait ? `｜特性：${zone.elite.trait}` : ''}</div>` : ''}
       <div class="chips">${zone.nodes.map((node, index) => `<button type="button" class="chip map-node" data-action="inspect-map-node" data-zone="${zone.id}" data-index="${index}">${node}</button>`).join('')}</div>
