@@ -295,6 +295,11 @@
     if (nextPhase <= (monster.phase || 1)) return;
     monster.phase = nextPhase;
     monster.enraged = nextPhase >= 2;
+    // v1194 王座變身在階段切換當下計次（原本要變身後打到人才計，速殺場次機制觸發看起來是 0）
+    if (monster.mechanic?.id === 'transform' && !monster.mechShown) {
+      monster.mechShown = true; setSkillStats.mechanic += 1;
+      spawnDamageNumber(monster.x, monster.z, '王座變身！', 'crit', { y: (monster.y || 0) + 1.8 });
+    }
     monster.flash = Math.max(monster.flash || 0, 0.22);
     monster.shake = 0.12;
     for (let i = 0; i < 18; i += 1) {
@@ -1078,6 +1083,14 @@
         if (healedAny > 0) {
           setSkillStats.mechanic += 1;
           spawnDamageNumber(m.x, m.z, `召喚星光：隨從回復 +${healedAny}`, 'magic', { y: (m.y || 0) + 1.6 });
+        } else {
+          // v1194 隨從先被清光時原本整場機制 0 次看不出有機制；改回復自身 5%（先清隨從仍是正解，只是不能完全無視）
+          const selfHeal = Math.min(Math.max(0, m.maxHp - m.hp), Math.max(1, Math.round(m.maxHp * 0.05)));
+          if (selfHeal > 0) {
+            m.hp += selfHeal; setSkillStats.mechanic += 1;
+            spawnDamageNumber(m.x, m.z, `召喚星光：回復自身 +${selfHeal}`, 'magic', { y: (m.y || 0) + 1.6 });
+            postParent({ type: 'ro:enemyHeal', eid: m.eid, amount: selfHeal });
+          }
         }
       }
     });
@@ -1111,7 +1124,7 @@
       const reflected = Math.max(1, Math.round(real * 0.1));
       const actualReflected = Math.min(Math.max(0, opts.source.hp - 1), reflected);
       opts.source.hp = Math.max(1, opts.source.hp - reflected);
-      setSkillStats.mechanic += 1;
+      if (actualReflected > 0) setSkillStats.mechanic += 1; // v1194 只計實際反傷（保底 1 血時不灌水）
       spawnDamageNumber(opts.source.x, opts.source.z, `反傷 ${reflected}`, 'damage', { y: (opts.source.y || 0) + 1.4 });
       if (actualReflected > 0) postDefenderDamage(opts.source, actualReflected);
     }
@@ -1705,8 +1718,9 @@
   function applyBossMechanicOnHit(monster, target, amount) {
     if (!monster.mechanic) return;
     if (monster.mechanic.id === 'splash') {
-      setSkillStats.mechanic += 1;
-      [player, ...party].filter(u => u && u !== target && u.hp > 0).forEach(u => {
+      const others = [player, ...party].filter(u => u && u !== target && u.hp > 0);
+      if (others.length) setSkillStats.mechanic += 1; // v1194 沒其他隊員可濺射時不計次
+      others.forEach(u => {
         const splash = Math.max(1, Math.round(amount * 0.3));
         const actualSplash = Math.min(Math.max(0, u.hp - 1), splash);
         u.hp = Math.max(1, u.hp - splash);

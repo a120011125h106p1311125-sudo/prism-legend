@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1193';
+const APP_VERSION = 'prototype-1194';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -4139,7 +4139,7 @@ function reportHtml(report) {
 }
 
 function statusLegendHtml() {
-  return `<details class="loot-section" ${state.ui?.legendOpen?'open':''} ontoggle="state.ui.legendOpen=this.open"><summary>狀態圖例</summary><div class="loot-chips">${Object.entries(STATUS_DEFS).map(([id, def]) => `<span class="loot-chip">${def.icon} ${def.label}：${STATUS_HINTS[id]}</span>`).join('')}</div></details>`;
+  return `<details class="loot-section" ${state.ui?.legendOpen?'open':''} ontoggle="state.ui.legendOpen=this.open"><summary>狀態圖例</summary><div class="loot-chips">${Object.entries(STATUS_DEFS).map(([id, def]) => `<span class="loot-chip">${def.label}：${STATUS_HINTS[id]}</span>`).join('')}</div></details>`;
 }
 
 const SIEGE_MID_WAVE = 5;
@@ -7205,7 +7205,7 @@ const CH2_BOSS_MECHANICS = {
   'star-devour-abyss': { id: 'splash', name: '噬星範圍', desc: '攻擊濺射其他隊員30%傷害（不致死、保底1血），全隊血量要顧' },
   'end-corridor': { id: 'seal', name: '時間封印', desc: '攻擊使目標技能冷卻+2秒，靠普攻與多人輸出' },
   'rift-throne': { id: 'transform', name: '王座變身', desc: '階段變身後攻擊再+15%（另有首領階段減傷），速戰速決' },
-  'beyond-end': { id: 'summon', name: '召喚星光', desc: '每10秒召喚星光治療隨從10%，先清隨從' }
+  'beyond-end': { id: 'summon', name: '召喚星光', desc: '每10秒召喚星光治療隨從10%（無隨從時回復自身5%），先清隨從' }
 };
 function bossMechanicForZone(zone) { const m = zone?.chapter === 2 ? (CH2_BOSS_MECHANICS[zone.id] || null) : null; return m ? { ...m, icon: `../assets/icons/styles/mech-${m.id}.webp` } : null; }
 // v1190 首領機制清單面板：8 首領各一機制，遊戲內隨時可查（原本只有戰鬥文案）。
