@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1190';
+const APP_VERSION = 'prototype-1191';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -2438,7 +2438,7 @@ function applySquadCombo(snaps, heroes) {
 
 function activeSetBonuses(hero) {
   const equipped = state.equipment.filter(e => e.boundHero === hero.uid && e.set && EQUIP_SETS[e.set]);
-  const counts = equipped.reduce((acc, e) => { acc[e.set] = (acc[e.set] || 0) + 1; return acc; }, {});
+  const counts = {}; Object.keys(EQUIP_SETS).forEach(setId => { const c = wornSetCount(hero.uid, setId); if (c) counts[setId] = c; });
   const active = [];
   Object.entries(counts).forEach(([setId, count]) => {
     const set = EQUIP_SETS[setId];
@@ -2484,7 +2484,7 @@ function setEffectTextForSet(setId) {
 
 function equippedSetSummary(hero) {
   const equipped = state.equipment.filter(e => e.boundHero === hero.uid && e.set && EQUIP_SETS[e.set]);
-  const counts = equipped.reduce((acc, e) => { acc[e.set] = (acc[e.set] || 0) + 1; return acc; }, {});
+  const counts = {}; Object.keys(EQUIP_SETS).forEach(setId => { const c = wornSetCount(hero.uid, setId); if (c) counts[setId] = c; });
   return Object.entries(counts).map(([setId, count]) => {
     const set = EQUIP_SETS[setId];
     const tiers = Object.keys(set.bonus).map(Number).sort((a, b) => a - b);
@@ -2498,7 +2498,7 @@ function equippedSetSummary(hero) {
 // 已穿／未穿／未擁有的部件，套裝技能門檻也標出來。
 function heroSetPanelHtml(hero) {
   const equipped = state.equipment.filter(e => Number(e.boundHero) === Number(hero.uid) && e.set && EQUIP_SETS[e.set]);
-  const counts = equipped.reduce((acc, e) => { acc[e.set] = (acc[e.set] || 0) + 1; return acc; }, {});
+  const counts = {}; Object.keys(EQUIP_SETS).forEach(setId => { const c = wornSetCount(hero.uid, setId); if (c) counts[setId] = c; });
   const relevant = Object.entries(EQUIP_SETS).filter(([setId]) => counts[setId]
     || state.equipment.some(e => e.set === setId));
   if (!relevant.length) {
@@ -2528,12 +2528,22 @@ function heroSetPanelHtml(hero) {
   const setSummary=relevant.map(([setId,set])=>`${set.name} 已穿 ${counts[setId]||0}/${set.pieces.length} 件`).join('｜'); return `<section class="ro-set-panel"><h3>套裝共鳴</h3><p class="set-sub">${setSummary}</p><details class="set-desc"><summary>說明</summary>${rows}</details></section>`;
 }
 
+// v1191：套裝件數預覽只算目標角色實際已穿的不同部件（上限=套裝總件數）。
+// 原本 equipmentRecommendation 把全庫存同套裝件數（含重複/未穿/他人穿）
+// 當已穿件數，庫存 27 件裂星裝顯示成「27/5 件」。
+function wornSetCount(heroUid, setId) {
+  const set = EQUIP_SETS[setId];
+  if (!set || heroUid == null) return 0;
+  const worn = new Set(state.equipment
+    .filter(e => Number(e.boundHero) === Number(heroUid) && e.set === setId && set.pieces.includes(e.templateId))
+    .map(e => e.templateId));
+  return Math.min(worn.size, set.pieces.length);
+}
+
 function equipmentRecommendation(eq) {
   const owner = eq.boundHero ? heroById(eq.boundHero) : null;
   const setPieces = eq.set ? state.equipment.filter(item => item.set === eq.set) : [];
   const setInfo = eq.set && EQUIP_SETS[eq.set] ? EQUIP_SETS[eq.set] : null;
-  const setCount = setPieces.length;
-  const nextTier = setInfo ? Object.keys(setInfo.bonus).map(Number).sort((a, b) => a - b).find(tier => setCount < tier) : null;
   const looseCards = state.socketCards.filter(card => !card.boundEquip && card.slot === eq.slot);
   const emptySlots = (eq.slots || []).filter(slot => !slot).length;
   const injured = new Set(state.roster.filter(hero => hero.injured).map(hero => hero.uid));
@@ -2550,8 +2560,11 @@ function equipmentRecommendation(eq) {
       : eq.slot === 'headgear' || eq.slot === 'boots'
         ? '偏支援生產'
         : '綜合配件';
+  const targetHero = owner || recommendHero;
+  const setCount = setInfo ? wornSetCount(targetHero?.uid, eq.set) : 0;
+  const nextTier = setInfo ? Object.keys(setInfo.bonus).map(Number).sort((a, b) => a - b).find(tier => setCount < tier) : null;
   const setText = setInfo
-    ? `套裝 ${setCount}/${setInfo.pieces.length} 件${nextTier ? `｜還差 ${nextTier - setCount} 件啟動 ${nextTier} 件共鳴` : '｜共鳴件數已達'}`
+    ? `套裝已穿 ${setCount}/${setInfo.pieces.length} 件${nextTier ? `｜還差 ${nextTier - setCount} 件啟動 ${nextTier} 件共鳴` : '｜共鳴件數已達'}`
     : '一般裝備，無套裝共鳴';
   const cardText = emptySlots > 0 && looseCards.length
     ? `相容未鑲卡 ${looseCards.length} 張`
@@ -2584,11 +2597,12 @@ function loadoutReadiness() {
   const compatibleLoose = looseCards.filter(card => state.equipment.some(eq => eq.slot === card.slot && (eq.slots || []).some(slot => !slot)));
   const equippedEmptySocket = state.equipment.filter(eq => eq.boundHero && (eq.slots || []).some(slot => !slot)).length;
   const incompleteSets = Object.entries(EQUIP_SETS).map(([setId, set]) => {
-    const count = state.equipment.filter(eq => eq.set === setId).length;
-    return { setId, name: set.name, count, total: set.pieces.length, ready: count >= 2 };
-  }).filter(item => item.count > 0 && !item.ready);
+    const owned = set.pieces.filter(id => state.equipment.some(eq => eq.templateId === id)).length;
+    const count = Math.max(0, ...state.roster.map(h => wornSetCount(h.uid, setId)), 0);
+    return { setId, name: set.name, count, owned, total: set.pieces.length, ready: count >= 2 };
+  }).filter(item => item.owned > 0 && !item.ready);
   const setText = incompleteSets.length
-    ? incompleteSets.map(item => `${item.name} ${item.count}/${item.total} 件未達 2 件共鳴`).join('；')
+    ? incompleteSets.map(item => `${item.name} 已穿 ${item.count}/${item.total} 件未達 2 件共鳴`).join('；')
     : '已有套裝皆達 2 件共鳴或尚無套裝';
   const text = `配置預覽：未鑲卡 ${looseCards.length} 張（可安置 ${compatibleLoose.length}）｜已裝備仍有空孔 ${equippedEmptySocket} 件｜${setText}`;
   return { looseCardCount: looseCards.length, compatibleLooseCount: compatibleLoose.length, equippedEmptySocket, incompleteSets, text };
