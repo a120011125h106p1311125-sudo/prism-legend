@@ -114,43 +114,43 @@ const WORLD_ZONES = [
   },
   {
     id: 'starshard-wastes', name: '星屑荒原', level: 'Lv.100–105', biome: '第二章・碎星荒漠', map: '../assets/maps/battle/battle-starshard-wastes.webp',
-    chapter: 2, prevZone: "rift-ferry", requiresBossKills: 12, artReady: false, eliteLevel: 110, bossLevelOverride: 115,
+    chapter: 2, prevZone: "rift-ferry", requiresBossKills: 12, artReady: true, eliteLevel: 110, bossLevelOverride: 115,
     desc: '碎星墜落堆成的荒原，星屑暴君在晶砂風暴中巡行。',
     nodes: ["星屑荒原入口", "星屑荒原傳送石", "星屑荒原休息點", "星屑荒原採集點", "星屑荒原隱藏寶箱", "星屑荒原首領區入口", "星屑荒原星紋石碑", "星屑荒原裂隙觀測點", "星屑荒原補給營地", "星屑荒原古戰場", "星屑荒原星屑礦脈", "星屑荒原守望塔", "星屑荒原秘境小徑", "星屑荒原祭壇", "星屑荒原渡口碼頭", "星屑荒原終點星門"]
   },
   {
     id: 'counterflow-river', name: '逆流星河', level: 'Lv.105–110', biome: '第二章・逆流星河', map: '../assets/maps/battle/battle-counterflow-river.webp',
-    chapter: 2, prevZone: "starshard-wastes", requiresBossKills: 14, artReady: false, eliteLevel: 115, bossLevelOverride: 120,
+    chapter: 2, prevZone: "starshard-wastes", requiresBossKills: 14, artReady: true, eliteLevel: 115, bossLevelOverride: 120,
     desc: '星河逆流而上，溯源星龍守著河源的星核。',
     nodes: ["逆流星河入口", "逆流星河傳送石", "逆流星河休息點", "逆流星河採集點", "逆流星河隱藏寶箱", "逆流星河首領區入口", "逆流星河星紋石碑", "逆流星河裂隙觀測點", "逆流星河補給營地", "逆流星河古戰場", "逆流星河星屑礦脈", "逆流星河守望塔", "逆流星河秘境小徑", "逆流星河祭壇", "逆流星河渡口碼頭", "逆流星河終點星門"]
   },
   {
     id: 'beyond-flower', name: '彼岸花庭', level: 'Lv.110–115', biome: '第二章・彼岸花庭', map: '../assets/maps/battle/battle-beyond-flower.webp',
-    chapter: 2, prevZone: "counterflow-river", requiresBossKills: 16, artReady: false, eliteLevel: 120, bossLevelOverride: 125,
+    chapter: 2, prevZone: "counterflow-river", requiresBossKills: 16, artReady: true, eliteLevel: 120, bossLevelOverride: 125,
     desc: '彼岸花開滿忘川兩岸，花后以夢境留住渡河的靈魂。',
     nodes: ["彼岸花庭入口", "彼岸花庭傳送石", "彼岸花庭休息點", "彼岸花庭採集點", "彼岸花庭隱藏寶箱", "彼岸花庭首領區入口", "彼岸花庭星紋石碑", "彼岸花庭裂隙觀測點", "彼岸花庭補給營地", "彼岸花庭古戰場", "彼岸花庭星屑礦脈", "彼岸花庭守望塔", "彼岸花庭秘境小徑", "彼岸花庭祭壇", "彼岸花庭渡口碼頭", "彼岸花庭終點星門"]
   },
   {
     id: 'star-devour-abyss', name: '噬星深淵', level: 'Lv.115–120', biome: '第二章・噬星深淵', map: '../assets/maps/battle/battle-star-devour-abyss.webp',
-    chapter: 2, prevZone: "beyond-flower", requiresBossKills: 18, artReady: false, eliteLevel: 125, bossLevelOverride: 130,
+    chapter: 2, prevZone: "beyond-flower", requiresBossKills: 18, artReady: true, eliteLevel: 125, bossLevelOverride: 130,
     desc: '無光深淵吞噬墜星，噬星者在黑暗中等待下一顆星。',
     nodes: ["噬星深淵入口", "噬星深淵傳送石", "噬星深淵休息點", "噬星深淵採集點", "噬星深淵隱藏寶箱", "噬星深淵首領區入口", "噬星深淵星紋石碑", "噬星深淵裂隙觀測點", "噬星深淵補給營地", "噬星深淵古戰場", "噬星深淵星屑礦脈", "噬星深淵守望塔", "噬星深淵秘境小徑", "噬星深淵祭壇", "噬星深淵渡口碼頭", "噬星深淵終點星門"]
   },
   {
     id: 'end-corridor', name: '終焉迴廊', level: 'Lv.120–130', biome: '第二章・終焉迴廊', map: '../assets/maps/battle/battle-end-corridor.webp',
-    chapter: 2, prevZone: "star-devour-abyss", requiresBossKills: 20, artReady: false, eliteLevel: 135, bossLevelOverride: 140,
+    chapter: 2, prevZone: "star-devour-abyss", requiresBossKills: 20, artReady: true, eliteLevel: 135, bossLevelOverride: 140,
     desc: '時間在此停滯，鏡像與命運守著通往王座的長廊。',
     nodes: ["終焉迴廊入口", "終焉迴廊傳送石", "終焉迴廊休息點", "終焉迴廊採集點", "終焉迴廊隱藏寶箱", "終焉迴廊首領區入口", "終焉迴廊星紋石碑", "終焉迴廊裂隙觀測點", "終焉迴廊補給營地", "終焉迴廊古戰場", "終焉迴廊星屑礦脈", "終焉迴廊守望塔", "終焉迴廊秘境小徑", "終焉迴廊祭壇", "終焉迴廊渡口碼頭", "終焉迴廊終點星門"]
   },
   {
     id: 'rift-throne', name: '裂星王座', level: 'Lv.130–140', biome: '第二章・裂星王座', map: '../assets/maps/battle/battle-rift-throne.webp',
-    chapter: 2, prevZone: "end-corridor", requiresBossKills: 22, artReady: false, eliteLevel: 135, bossLevelOverride: 140, chapterFinal: true,
+    chapter: 2, prevZone: "end-corridor", requiresBossKills: 22, artReady: true, eliteLevel: 135, bossLevelOverride: 140, chapterFinal: true,
     desc: '裂星之王坐在破碎星核鑄成的王座上，等待挑戰者。',
     nodes: ["裂星王座入口", "裂星王座傳送石", "裂星王座休息點", "裂星王座採集點", "裂星王座隱藏寶箱", "裂星王座首領區入口", "裂星王座星紋石碑", "裂星王座裂隙觀測點", "裂星王座補給營地", "裂星王座古戰場", "裂星王座星屑礦脈", "裂星王座守望塔", "裂星王座秘境小徑", "裂星王座祭壇", "裂星王座渡口碼頭", "裂星王座終點星門"]
   },
   {
     id: 'beyond-end', name: '彼岸終焉', level: 'Lv.135–145', biome: '第二章・彼岸終焉', map: '../assets/maps/battle/battle-beyond-end.webp',
-    chapter: 2, prevZone: "rift-throne", requiresBossKills: 24, artReady: false, eliteLevel: 140, bossLevelOverride: 145, chapterFinal: true,
+    chapter: 2, prevZone: "rift-throne", requiresBossKills: 24, artReady: true, eliteLevel: 140, bossLevelOverride: 145, chapterFinal: true,
     desc: '彼岸的盡頭，終焉女帝守著星界最後的裂縫。',
     nodes: ["彼岸終焉入口", "彼岸終焉傳送石", "彼岸終焉休息點", "彼岸終焉採集點", "彼岸終焉隱藏寶箱", "彼岸終焉首領區入口", "彼岸終焉星紋石碑", "彼岸終焉裂隙觀測點", "彼岸終焉補給營地", "彼岸終焉古戰場", "彼岸終焉星屑礦脈", "彼岸終焉守望塔", "彼岸終焉秘境小徑", "彼岸終焉祭壇", "彼岸終焉渡口碼頭", "彼岸終焉終點星門"]
   }

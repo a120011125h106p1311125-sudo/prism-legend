@@ -218,7 +218,13 @@ const WORLD_QUESTS = [
   { id: 'world-hunt-5', name: '野外狩獵', icon: '🏹', metric: 'kills', target: 5, desc: '累計擊退 5 隻野外怪物，攜回實用戰鬥物資。', reward: { stone: 12, iron: 6, leather: 6 }, check: s => (s.stats.worldKills || 0) >= 5 },
   { id: 'world-explore-2', name: '踏足新區域', icon: '🧭', metric: 'zones', target: 2, desc: '攻略 2 個不同探索區域，累積冒險材料。', reward: { dust: 6, ore: 2, shard: 4 }, check: s => Object.keys(s.stats.clearedZones || {}).length >= 2 },
   { id: 'world-boss-1', name: '首領討伐', icon: '👿', metric: 'boss', target: 1, desc: '擊退 1 名區域首領，取得高階強化材料。', reward: { essence: 2, ore: 2, scrap: 4 }, check: s => s.stats.bossKills >= 1 },
-  { id: 'world-ending', name: '星界重綻', icon: '🌟', metric: 'ending', target: 1, desc: '討伐兩名滅世級首領，完成主線結局；此任務只記錄結局進度，不發放額外資源。', reward: {}, check: s => Boolean(s.endingDone) }
+  { id: 'world-ending', name: '星界重綻', icon: '🌟', metric: 'ending', target: 1, desc: '討伐兩名滅世級首領，完成主線結局；此任務只記錄結局進度，不發放額外資源。', reward: {}, check: s => Boolean(s.endingDone) },
+  // v1186 第二章主線：逐區攻略，獎勵餵星紋覺醒/裂星鍛造（essence/shard/ore）
+  { id: 'ch2-ferry', name: '第二章・渡口', icon: '⛵', metric: 'ch2', target: 1, desc: '攻略裂星渡口，踏入裂星彼岸。', reward: { essence: 4, shard: 8, coin: 300 }, check: s => Boolean(s.stats.clearedZones?.['rift-ferry']) },
+  { id: 'ch2-wastes', name: '第二章・荒原星河', icon: '🌌', metric: 'ch2', target: 3, desc: '攻略第二章 3 區（至逆流星河）。', reward: { essence: 6, shard: 12, ore: 4, coin: 600 }, check: s => ['rift-ferry','starshard-wastes','counterflow-river'].filter(id => s.stats.clearedZones?.[id]).length >= 3 },
+  { id: 'ch2-abyss', name: '第二章・花庭深淵', icon: '🌸', metric: 'ch2', target: 5, desc: '攻略第二章 5 區（至噬星深淵）。', reward: { essence: 8, shard: 16, ore: 6, coin: 1000 }, check: s => ['rift-ferry','starshard-wastes','counterflow-river','beyond-flower','star-devour-abyss'].filter(id => s.stats.clearedZones?.[id]).length >= 5 },
+  { id: 'ch2-throne', name: '第二章・王座', icon: '👑', metric: 'ch2', target: 7, desc: '攻略第二章 7 區，討伐裂星之王。', reward: { essence: 12, shard: 24, ore: 8, coin: 1800 }, check: s => Boolean(s.stats.clearedZones?.['rift-throne']) },
+  { id: 'ch2-empress', name: '第二章・彼岸終焉', icon: '🌟', metric: 'ch2', target: 8, desc: '攻略第二章 8 區，討伐彼岸終焉女帝。', reward: { essence: 20, shard: 40, ore: 12, coin: 3000 }, check: s => Boolean(s.stats.clearedZones?.['beyond-end']) }
 ];
 
 // 怪物資料表已拆至 data-monsters.js（v890 模組化第一段），index.html 先載入。
