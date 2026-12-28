@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1183';
+const APP_VERSION = 'prototype-1184';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -5214,7 +5214,8 @@ function postRoMessage(iframe, message) {
 }
 
 let lastRoActiveForScroll = false;
-function syncRoBattleFrame() {
+let lastRoSnapshotSig = '';
+function syncRoBattleFrame(force = false) {
   const frame = document.getElementById('roBattleFrame');
   const iframe = document.getElementById('roBattleIframe');
   const message = roWorldSnapshotMessage();
@@ -5228,6 +5229,12 @@ function syncRoBattleFrame() {
     if (stage?.scrollIntoView) requestAnimationFrame(() => stage.scrollIntoView({ block: 'start' }));
   }
   lastRoActiveForScroll = Boolean(message.active);
+  // v1184 快照去重：戰鬥中 iframe 是權威端，簽名（場次/啟動/存活敵數/編制/區域）未變就不重送，
+  // 免每700ms structuredClone 檢查＋postMessage＋iframe 全量 syncSnapshot。敵人死亡/新場/切換都會改簽名。
+  const sig = [message.battleId, message.active ? 1 : 0, message.zone?.id, message.enemies.length,
+    message.party.map(m => m.uid).join('.'), message.player?.uid].join('|');
+  if (!force && sig === lastRoSnapshotSig && message.active) return; // ro:ready（iframe 重載）強制重送
+  lastRoSnapshotSig = sig;
   postRoMessage(iframe, message);
 }
 
@@ -5357,11 +5364,16 @@ if (typeof window !== 'undefined') {
   };
 }
 
-function syncDefenseBattleFrame() {
+let lastDefenseSnapshotSig = '';
+function syncDefenseBattleFrame(force = false) {
   const frame = document.getElementById('defenseBattleFrame');
   const iframe = document.getElementById('defenseBattleIframe');
   const message = roDefenseSnapshotMessage();
   if (frame) frame.classList.toggle('ro-active', message.active);
+  const sig = [message.battleId, message.active ? 1 : 0, message.enemies.length,
+    message.party.map(m => m.uid).join('.'), message.player?.uid].join('|'); // v1184 快照去重（同野外）
+  if (!force && sig === lastDefenseSnapshotSig && message.active) return;
+  lastDefenseSnapshotSig = sig;
   postRoMessage(iframe, message);
 }
 
@@ -5398,7 +5410,10 @@ let lastRoMessageAt = 0; let combatSyncTimer = 0;
 // v1173 戰鬥卡頁根因：iframe 每一下傷害都 postMessage，主頁面每則都 afterChange
 // （全量 stringify 存檔＋整頁 render），主執行緒被洗版、頁面數分鐘讀不到、看門狗 interval 也被餓死。
 // 改高頻戰鬥訊息合併同步：狀態即時更新，存檔＋render 最多每 700ms 一次；結算類訊息仍即時。
-function scheduleCombatSync(){ if(combatSyncTimer) return; combatSyncTimer=setTimeout(()=>{ combatSyncTimer=0; afterChange(); },700); }
+let lastCombatSaveAt = 0;
+// v1184 戰鬥同步輕量化：render 已改頁面範圍化；存檔（全量 stringify＋主/備/快照三寫）戰鬥中最多每 3 秒一次，
+// 結算/死亡/拾取完成仍走 afterChange 即時落盤，崩潰最多損失 3 秒戰鬥進度。
+function scheduleCombatSync(){ if(combatSyncTimer) return; combatSyncTimer=setTimeout(()=>{ combatSyncTimer=0; clampResources(); if (Date.now() - lastCombatSaveAt >= 3000) { lastCombatSaveAt = Date.now(); saveState(); } render(); },700); }
 function handleRoBridgeMessage(event) {
   const data = event.data;
   if (!data || typeof data !== 'object' || typeof data.type !== 'string' || !data.type.startsWith('ro:')) return;
@@ -5414,7 +5429,7 @@ function handleWorldRoMessage(data) {
   if (!w) return;
 
   if (data.type === 'ro:ready') {
-    syncRoBattleFrame();
+    syncRoBattleFrame(true);
     return;
   }
   if (data.type === 'ro:bossPhase') {
@@ -5538,8 +5553,10 @@ function handleWorldRoMessage(data) {
       defender.dead = defender.hp <= 0;
       defender.lastDamage = Number(data.amount) || 0;
     }
-    if (w.defenders.length && w.defenders.every(d => d.dead)) settleWorld(false);
-    afterChange();
+    if (w.defenders.length && w.defenders.every(d => d.dead)) { settleWorld(false); afterChange(); return; }
+    // v1184 根因修復：受擊/HP-SP 同步原本每則直接 afterChange（全量存檔＋整頁 render），
+    // SP 回復讓同步達每秒數十則，主執行緒被洗版、頁面整場讀不到甚至崩潰。改走合併同步（同守城）。
+    scheduleCombatSync();
     return;
   }
   if (data.type === 'ro:potion') {
@@ -5563,7 +5580,7 @@ function handleWorldRoMessage(data) {
 
 function handleDefenseRoMessage(data) {
   if (data.type === 'ro:ready') {
-    syncDefenseBattleFrame();
+    syncDefenseBattleFrame(true);
     return;
   }
   if (data.type === 'ro:playerSkill') {
@@ -5720,8 +5737,8 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof window !== 'undefined' && window.addEventListener) { let roResizeTimer = 0; window.addEventListener('resize', () => { clearTimeout(roResizeTimer); roResizeTimer = setTimeout(() => { const f = document.getElementById('roBattleFrame'); if (f?.classList.contains('ro-active') && window.innerWidth <= 900) document.getElementById('worldStage')?.scrollIntoView({ block: 'start' }); }, 250); }); } // v1182 翻轉後戰場捲回視野
 if (typeof document!=='undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
-      syncRoBattleFrame();
-      syncDefenseBattleFrame();
+      syncRoBattleFrame(true);
+      syncDefenseBattleFrame(true);
     }
   });
 }
@@ -10234,12 +10251,14 @@ function render() {
   }
 
   renderResources();
-  renderBuildings();
-  renderHomeRewardPanel();
   renderBattle();
-  renderRoster();
-  renderWorldSidebar();
-  renderGacha();
+  // v1184 render 頁面範圍化：原本每次 render 都重建三頁全部 DOM（建築15ms＋卡池54卡＋名冊…，
+  // 接近真檔狀態實測 render 約47ms），戰鬥高頻同步時主執行緒飽和、頁面讀不到。
+  // 只重建目前頁面；切頁走 afterChange 會重建該頁，隱藏頁不需即時更新。
+  const pageMode = state.page === 'gacha' ? 'gacha' : state.page === 'world' ? 'world' : 'home';
+  if (pageMode === 'home') { renderBuildings(); renderHomeRewardPanel(); renderRoster(); }
+  else if (pageMode === 'world') { renderWorldSidebar(); }
+  else { renderGacha(); }
 }
 
 function jobDisplayRarityId(job) {

@@ -1719,8 +1719,8 @@
   }
 
   function updateDamageNumbers(dt) {
-    if (particles.length > 220) particles.splice(0, particles.length - 220); // v1181 降渲染負擔（原400）
-    if (damageNumbers.length > 70) damageNumbers.splice(0, damageNumbers.length - 70); // v1181 降渲染負擔（原120）
+    if (particles.length > 140) particles.splice(0, particles.length - 140); // v1184 再降渲染負擔（v1181:220）
+    if (damageNumbers.length > 48) damageNumbers.splice(0, damageNumbers.length - 48); // v1184 再降渲染負擔（v1181:70）
     for (let i = damageNumbers.length - 1; i >= 0; i -= 1) {
       const n = damageNumbers[i];
       n.age += dt; n.life -= dt;
@@ -1749,11 +1749,17 @@
     });
   }
 
-  function syncDefenderHp() {
-    // 把各防守者目前 HP / SP 回傳主程式；僅在數值變動時送出，避免每幀洗 postMessage。
+  let defenderSyncClock = 0;
+  function syncDefenderHp(dt = 0) {
+    // v1184 根因修復：SP 每秒回復 8（3倍速24），簽名含 SP 讓每名防守者每秒送出數則至數十則
+    // playerStatus，主頁面每則全量存檔＋整頁 render，主執行緒飽和、整場讀不到甚至崩潰。
+    // 改最多每 0.5 秒同步一次、簽名只看 HP/存活（SP 搭便車送出，技能冷卻粒度 0.5 秒足夠）。
+    defenderSyncClock -= dt;
+    if (defenderSyncClock > 0) return;
+    defenderSyncClock = 0.5;
     defenders.forEach(defender => {
       const alive = defender.hp > 0;
-      const signature = `${Math.round(defender.hp)}|${Math.round(defender.sp)}|${alive ? 1 : 0}`;
+      const signature = `${Math.round(defender.hp)}|${alive ? 1 : 0}`;
       if (lastDefenderReport.get(String(defender.uid)) === signature) return;
       lastDefenderReport.set(String(defender.uid), signature);
       postParent({
@@ -1795,7 +1801,7 @@
     updateSetSkillTimers(dt);
     player.y = terrainHeight(player.x, player.z);
     rebuildDefenders();
-    syncDefenderHp();
+    syncDefenderHp(dt);
     camera.x = 0;
     camera.z = 0;
     screenFlash = Math.max(0, screenFlash - dt);
@@ -2657,7 +2663,7 @@
     if (img) {
       const cw = img.naturalWidth / 4;
       const ch = img.naturalHeight / 6;
-      const frame = Math.floor(performance.now() / 180 + (monster.eid || 0)) % 4; const ms = 88 * sizeK; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(img, frame * cw, spriteRow(img, monster.spriteUrl) * ch, cw, ch, -ms / 2, -ms * 0.792, ms, ms); // v1182 一般怪88=角色、菁英101、首領128；平滑縮放保質感不糊
+      const frame = Math.floor(performance.now() / 180 + (monster.eid || 0)) % 4; const ms = 88 * sizeK; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium'; ctx.drawImage(img, frame * cw, spriteRow(img, monster.spriteUrl) * ch, cw, ch, -ms / 2, -ms * 0.792, ms, ms); // v1182 一般怪88=角色、菁英101、首領128；平滑縮放保質感不糊
     } else {
       ctx.font = '28px serif';
       ctx.textAlign = 'center';
@@ -2726,7 +2732,7 @@
     if (playerSprite) {
       const cw = playerSprite.naturalWidth / 4;
       const ch = playerSprite.naturalHeight / 6;
-      const pframe = Math.floor(performance.now() / 180) % 4; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(playerSprite, pframe * cw, spriteRow(playerSprite, player.spriteUrl) * ch, cw, ch, -44, -70, 88, 88); // v1182 角色88與一般怪同大、平滑縮放保質感
+      const pframe = Math.floor(performance.now() / 180) % 4; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium'; ctx.drawImage(playerSprite, pframe * cw, spriteRow(playerSprite, player.spriteUrl) * ch, cw, ch, -44, -70, 88, 88); // v1182 角色88與一般怪同大、平滑縮放保質感
     } else {
       const robeColors = { knight: '#4f6fd8', archer: '#3f9d68', mage: '#7a5fd8', priest: '#e8e0f8', rogue: '#3a3548', smith: '#9a6b3f', traveler: '#3f6fd8' };
       ctx.fillStyle = robeColors[player.job] || '#3f6fd8';
@@ -2775,7 +2781,7 @@
     if (companionSprite) {
       const cw = companionSprite.naturalWidth / 4;
       const ch = companionSprite.naturalHeight / 6;
-      const cframe = Math.floor(performance.now() / 200) % 4; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(companionSprite, cframe * cw, spriteRow(companionSprite, member.spriteUrl) * ch, cw, ch, -44, -70, 88, 88); // v1182 同伴88同大
+      const cframe = Math.floor(performance.now() / 200) % 4; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium'; ctx.drawImage(companionSprite, cframe * cw, spriteRow(companionSprite, member.spriteUrl) * ch, cw, ch, -44, -70, 88, 88); // v1182 同伴88同大
     } else {
       const robeColors = { knight: '#4f6fd8', archer: '#3f9d68', mage: '#7a5fd8', priest: '#e8e0f8', rogue: '#3a3548', smith: '#9a6b3f', farmer: '#5f9e57', lumberjack: '#7a4f31', miner: '#5c6f7a', traveler: '#3f6fd8' };
       ctx.fillStyle = robeColors[member.job] || '#5872a8';
