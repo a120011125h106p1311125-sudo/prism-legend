@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1200';
+const APP_VERSION = 'prototype-1201';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -1481,7 +1481,7 @@ function extractSaveCode(raw) {
 
 function openIntroName(fromSelect = false) {
   pendingSelectCreate = Boolean(fromSelect);
-  openModal(`<h2>✦ 歡迎來到星界傳說</h2><p class="muted">先為你的旅人取名；一名稀有戰鬥同伴會做為新手保底加入隊伍，可指派守城或隨隊大世界遠征。</p><label class="intro-name-row">旅人名字<input id="playerNameInput" maxlength="12" autocomplete="off" placeholder="星界旅人" /></label><div class="unit-actions"><button data-action="confirm-name">踏上旅程</button></div>`);
+  openModal(`<h2>歡迎來到星界傳說</h2><p class="muted">先為你的旅人取名；一名稀有戰鬥同伴會做為新手保底加入隊伍，可指派守城或隨隊大世界遠征。</p><label class="intro-name-row">旅人名字<input id="playerNameInput" maxlength="12" autocomplete="off" placeholder="星界旅人" /></label><div class="unit-actions"><button data-action="confirm-name">踏上旅程</button></div>`);
   window.setTimeout(() => document.getElementById('playerNameInput')?.focus?.(), 0);
 }
 
@@ -3003,7 +3003,7 @@ function openBranchChoice(heroId) {
       <div class="muted">技能：${job.skill ? job.skill.name : '—'}</div>
     </button>`;
   }).join('');
-  openModal(`<h2>✦ 選擇主角轉職分支</h2><p class="muted">Lv.${info.nextLevel} 與主角轉職結晶已備好；選擇後主角會沿該路線繼續晉升，目前原型不可隨意轉換分支。</p><div class="branch-grid">${choices}</div><div class="unit-actions"><button data-close>先暫不選擇</button></div>`);
+  openModal(`<h2>選擇主角轉職分支</h2><p class="muted">Lv.${info.nextLevel} 與主角轉職結晶已備好；選擇後主角會沿該路線繼續晉升，目前原型不可隨意轉換分支。</p><div class="branch-grid">${choices}</div><div class="unit-actions"><button data-close>先暫不選擇</button></div>`);
 }
 
 function chooseBranch(heroId, branchId) {
@@ -8429,7 +8429,7 @@ function regularZoneCount() {
 }
 
 function openMainEndingModal() {
-  openModal(`<h2>✦ 結局：星界重綻</h2>
+  openModal(`<h2>結局：星界重綻</h2>
     <p class="muted">日蝕神凰・曜燼與天淵玄鯤・無垠先後陷落，吞噬世界的失衡裂縫終於收攏。Prism 之光重新落入晨星城，家園燈火再度點亮，倖存者終於可以在安定的星空下重整隊伍。</p>
     <p>最終討伐獎勵：結晶 5、強化礦石 5、卡片碎片 10、金幣 50。</p>
     <p class="muted">結局已記錄。第二章「裂星彼岸」已開啟：裂隙未全關，先往裂星渡口（Lv.95–100）遠征；等級上限 Lv.150，裝備與星紋覺醒跟上新區。</p>
@@ -9112,7 +9112,7 @@ function renderSelectStatus() {
   const jobName = (hero.jobBase?.stages?.length ? stageInfo(hero).currentName : null) || hero.jobBase?.name || hero.job;
   const stageLabel = protagonistStageLabel(hero.advanceStage || 0);
   detail.innerHTML = `
-    <div class="select-detail-title">✦ 冒險者手札</div>
+    <div class="select-detail-title">冒險者手札</div>
     <div class="select-detail-main">
       <span class="select-detail-icon"><img src="${heroSpriteSheet(hero) || '../assets/sprites/traveler-sprite-sheet.webp'}" alt="${hero.name}" decoding="async" onerror="this.onerror=null;if(!this.src.endsWith('traveler-sprite-sheet.webp'))this.src='../assets/sprites/traveler-sprite-sheet.webp';else this.style.display='none'"></span>
       <div>
@@ -10601,7 +10601,7 @@ function renderWorldQuests() {
   const mainClaimed = mainQuests.filter(q => state.worldQuests[q.id]);
   const nextMain = mainOpen.find(q => q.metric === 'ch2') || mainOpen[0];
   return `<p class="quest-sub">任務 ${WORLD_QUESTS.length} 項｜主線・第二章 ${ch2Count} 項｜已領 ${Object.keys(state.worldQuests||{}).length}｜第 ${state.day} 天${nextMain ? `｜下一步：${nextMain.name}` : '｜主線全完成'}</p>`
-    + `<h4 class="quest-group-title">✦ 主線（${mainQuests.length} 項）</h4><div class="card-row world-quests world-quests-main">${mainOpen.map(questCard).join('') || '<p class="muted">主線已全領取</p>'}</div>`
+    + `<h4 class="quest-group-title">主線（${mainQuests.length} 項）</h4><div class="card-row world-quests world-quests-main">${mainOpen.map(questCard).join('') || '<p class="muted">主線已全領取</p>'}</div>`
     + (mainClaimed.length ? `<details class="quest-claimed"><summary>已領主線 ${mainClaimed.length} 項（收合）</summary><div class="card-row world-quests">${mainClaimed.map(questCard).join('')}</div></details>` : '')
     + `<h4 class="quest-group-title">支線（${sideQuests.length} 項）</h4><div class="card-row world-quests">${sideQuests.map(questCard).join('')}</div>`;
 }
@@ -10771,7 +10771,7 @@ function renderGacha() {
   const box = document.getElementById('gachaContent');
   if (!box) return;
   if (pendingRecruit) {
-    box.innerHTML = `<section class="gacha-hero gacha-fx-host" aria-live="polite"><h2>✦ 召喚演出進行中</h2><p class="muted">${pendingRecruit.stage}</p></section>`;
+    box.innerHTML = `<section class="gacha-hero gacha-fx-host" aria-live="polite"><h2>召喚演出進行中</h2><p class="muted">${pendingRecruit.stage}</p></section>`;
     return;
   }
   const entries = Object.entries(RARITIES);
@@ -10945,12 +10945,12 @@ function renderGacha() {
         <div class="card-row">${jobHtml}</div></div>
     </section>
     <section class="gacha-preview">
-      <h3>✦ 傳說、神話與活動限定戰鬥 NPC 預覽</h3>
+      <h3>傳說、神話與活動限定戰鬥 NPC 預覽</h3>
       <p class="muted">戰鬥預覽</p>
       <div class="preview-grid">${previewHtml}</div>
     </section>
     <section class="gacha-preview">
-      <h3>✦ 活動 BOSS 預覽（尚未開放）</h3>
+      <h3>活動 BOSS 預覽（尚未開放）</h3>
       <p class="muted">活動預覽</p>
       <div class="preview-grid">${eventBossHtml}</div>
     </section>`;
