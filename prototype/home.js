@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1186';
+const APP_VERSION = 'prototype-1187';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -4702,7 +4702,7 @@ const SIEGE_MIN_WALL = 6;
 function earlyNightBlocker() {
   if (state.postNight) return { key: 'post-night', text: '夜晚剛結束，先按「☀️ 迎接早晨」進入新的一天。' };
   if (state.phase !== 'day') return { key: 'night', text: '現在已經是夜晚，直接等攻城或按準備畫面的「立即守城」。' };
-  if (state.world.mode === 'combat') return { key: 'combat', text: '遭遇戰進行中，打完這一場才能入夜。' };
+  if (state.world.mode === 'combat') return { key: 'combat', text: '遭遇戰進行中，打完這一場或按「撤退回城」才能入夜。' };
   if (state.world.mode === 'roam') return { key: 'roam', text: '野外巡邏中，小隊回來後才能入夜。' };
   // v881：實玩第 12 天，城牆只有 4 人還是照樣按入夜，結果 4 個守軍 HP 全部歸零，
   // 隔天全員重傷 → 守軍 0 人 → 連敗。這種「重壓波 + 守軍太少」要擋在門外，不是只給一行警告。
@@ -7333,7 +7333,8 @@ function worldTick() {
 
 let battleWatchdogSig=''; let battleWatchdogSince=0; let battleWatchdogReloaded=false;
 function battleWatchdogBanner(text){ try{ let el=document.getElementById('battleWatchdogBanner'); if(!text){ if(el) el.remove(); return; } if(!el){ el=document.createElement('div'); el.id='battleWatchdogBanner'; el.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2000;background:#7a2d12;color:#fff;padding:10px 14px;text-align:center;font-size:15px;'; document.body.appendChild(el); } el.textContent=text; }catch(e){} }
-function tickWorldCooldown(){ const w=state.world; if(!w) return; if(w.cooldown>0){ w.cooldown-=1; if(w.cooldown<=0){ w.cooldown=0; render(); } return; } // v1177 補回遺失的冷卻/自動續打 tick（先前只有呼叫沒有定義，每秒丟錯、冷卻不倒數）
+function tickWorldCooldown(){ const w=state.world; if(!w) return;
+ if(w.cooldown>0){ w.cooldown-=1; if(w.cooldown<=0){ w.cooldown=0; render(); } return; } // v1177 補回遺失的冷卻/自動續打 tick（先前只有呼叫沒有定義，每秒丟錯、冷卻不倒數）
  if(w.mode==='idle'&&state.phase==='day'&&autoHuntEnabled&&autoChainArmed&&!modalOpen()&&state.stamina>=15&&worldDefenders().length) startWorldSkirmish(true,false); }
 function battleWatchdog(){ const w=state.world; if(modalOpen()){battleWatchdogSince=Date.now();battleWatchdogBanner('');return;} if(!(w.active&&w.mode==='combat')||w.lootPending||!(w.enemies||[]).some(e=>e.hp>0)){battleWatchdogSig='';battleWatchdogReloaded=false;battleWatchdogBanner('');return;} const now=Date.now(); if(now-(lastRoMessageAt||0)<10000){battleWatchdogSince=now;battleWatchdogBanner('');return;} // v1177 iframe 仍有訊息＝戰鬥在跑（未命中/治療/走位時敵 HP 不變），不誤報卡住
  const sig=w.enemies.map(e=>Math.round(e.hp)).join(','); if(sig!==battleWatchdogSig){battleWatchdogSig=sig;battleWatchdogSince=now;return;} if(now-battleWatchdogSince>=15000) battleWatchdogBanner(`⚠️ 戰鬥畫面疑似卡住（${Math.floor((now-battleWatchdogSince)/1000)} 秒無進展），30 秒自動重載、60 秒安全結束退還體力…`); if(now-battleWatchdogSince<30000) return; if(now-battleWatchdogSince>=60000) battleWatchdogReloaded=true; const iframe=document.getElementById('roBattleIframe'); if(!battleWatchdogReloaded){ battleWatchdogReloaded=true; battleWatchdogSince=now; addLog('⚠️ 戰鬥畫面疑似卡住，正在重新載入戰鬥框…'); try{ if(iframe) iframe.src=iframe.src.split('#')[0]; }catch(e){} render(); return; } const refund=Math.max(0,Math.min(25,Number(w.staminaPaid)||15)); autoChainArmed=false; w.active=false; // v1177 安全結束後不自動續打，退還體力不被下一場立刻扣掉
@@ -8681,7 +8682,9 @@ function stopTitleScene() {
   stopSelectTerrace();
 }
 
+let enteredGame = false; // v1187 已進遊戲後 SW 更新不重載彈回標題
 function closeTitleMenu() {
+  enteredGame = true;
   const menu = document.getElementById('titleMenu');
   if (menu) menu.classList.add('hidden');
   closeSelectScreen();
@@ -10222,7 +10225,7 @@ function nextStepsTrackerHtml() {
   return `${summaryHtml}${dailyQuestsHtml()}<details class="tracker-detail" ${state.ui?.trackerDetailOpen ? 'open' : ''}><summary>📊 內部分析報告（${detailBlocks ? 12 : 0} 段，點開查看）</summary>${detailBlocks}</details>`;
 }
 function renderWorldQuests() {
-  const cards = WORLD_QUESTS.map(quest => {
+  const questCard = quest => {
     const claimed = Boolean(state.worldQuests[quest.id]);
     const done = quest.check(state);
     const progress = worldQuestProgress(quest);
@@ -10239,15 +10242,22 @@ function renderWorldQuests() {
       .join('') || '<span class="quest-reward quest-reward-none">無額外資源</span>';
     const pct = Math.max(0, Math.min(100, Math.round((progress.current / Math.max(1, progress.target)) * 100)));
     const questState = claimed ? 'is-claimed' : done ? 'is-ready' : 'is-progress';
-    return `<div class="building-card world-quest-card ${questState}">
-      <div class="building-head"><strong>${quest.icon} ${quest.name}</strong><span class="quest-progress-pill">${progress.current}/${progress.target}</span></div>
+    const mainTag = quest.metric === 'ch2' ? '<span class="quest-main-tag">主線・第二章</span>' : quest.metric === 'ending' ? '<span class="quest-main-tag">主線</span>' : '';
+    return `<div class="building-card world-quest-card ${questState}" data-quest-id="${quest.id}">
+      <div class="building-head"><strong>${quest.icon} ${quest.name}</strong>${mainTag}<span class="quest-progress-pill">${progress.current}/${progress.target}</span></div>
       <div class="quest-bar"><span style="width:${pct}%"></span></div>
       <p class="quest-goal">${quest.desc.split('；')[0].split('，')[0]}｜目標 ${progress.current}/${progress.target}</p><details class="quest-desc" ${state.ui?.questOpen?.[quest.id]?'open':''} ontoggle="state.ui.questOpen=state.ui.questOpen||{};state.ui.questOpen['${quest.id}']=this.open"><summary>說明</summary><div class="muted">獎勵：${rewardText}</div></details>
       <div class="quest-rewards">${rewardChips}</div>
       <div class="building-actions">${action}</div>
     </div>`;
-  }).join('');
-  return `<p class="quest-sub">任務 ${WORLD_QUESTS.length} 項｜已領 ${Object.keys(state.worldQuests||{}).length}｜第 ${state.day} 天</p><div class="card-row world-quests">${cards}</div>`;
+  };
+  // v1187 主線分組置頂：第二章主線 5 項全列（已領也顯示），不再被支線淹沒/誤數
+  const mainQuests = WORLD_QUESTS.filter(q => q.metric === 'ch2' || q.metric === 'ending');
+  const sideQuests = WORLD_QUESTS.filter(q => q.metric !== 'ch2' && q.metric !== 'ending');
+  const ch2Count = WORLD_QUESTS.filter(q => q.metric === 'ch2').length;
+  return `<p class="quest-sub">任務 ${WORLD_QUESTS.length} 項｜主線・第二章 ${ch2Count} 項｜已領 ${Object.keys(state.worldQuests||{}).length}｜第 ${state.day} 天</p>`
+    + `<h4 class="quest-group-title">✦ 主線（${mainQuests.length} 項）</h4><div class="card-row world-quests world-quests-main">${mainQuests.map(questCard).join('')}</div>`
+    + `<h4 class="quest-group-title">支線（${sideQuests.length} 項）</h4><div class="card-row world-quests">${sideQuests.map(questCard).join('')}</div>`;
 }
 
 function claimWorldQuest(id) {
@@ -12776,7 +12786,7 @@ document.addEventListener('click', (ev) => {
     }
     return afterChange();
   }
-  if (action === 'switch-page') { if (btn.dataset.page === 'gacha') poolShowAll = false; /* v1182 每次進召喚卡池預設收合前12 */ state.page = ['home', 'world', 'gacha'].includes(btn.dataset.page) ? btn.dataset.page : 'home'; state.worldMode = state.page === 'gacha' ? state.worldMode : state.page; afterChange(); scrollPageTop(); return; } // v1180 切頁回頂部
+  if (action === 'switch-page') { if (btn.dataset.page !== 'world') { autoChainArmed = false; const _w=state.world; if(_w && (_w.mode==='combat'||_w.mode==='roam') && !_w.lootPending && !(_w.enemies||[]).some(e=>e.hp>0)){ _w.mode='idle'; _w.active=false; _w.enemies=[]; _w.targetEid=null; } } /* v1187 回城/召喚不自動續打扣體力 */ if (btn.dataset.page === 'gacha') poolShowAll = false; /* v1182 每次進召喚卡池預設收合前12 */ state.page = ['home', 'world', 'gacha'].includes(btn.dataset.page) ? btn.dataset.page : 'home'; state.worldMode = state.page === 'gacha' ? state.worldMode : state.page; afterChange(); scrollPageTop(); return; } // v1180 切頁回頂部
   if (action === 'world-tab') { state.selectedWorldTab = btn.dataset.wtab; renderWorldSidebar(); afterChange(); scrollPageTop(); return; } // v1181 隊伍等切頁一律回頂
   if (action === 'mobile-subtab') { state.ui = state.ui || {}; state.ui[btn.dataset.group + 'Tab'] = btn.dataset.tab; applyMobileSubtabs(); scrollPageTop(); return; } // v1180 切子分頁回頂部（scroll anchoring 會拉回，延遲再捲一次）
   if (action === 'bag-show-all') { state.ui = state.ui || {}; state.ui.bagShowAll = !state.ui.bagShowAll; refreshRelatedModal(); const mb = document.getElementById('modalBody'); if (mb && !state.ui.bagShowAll) mb.scrollTop = 0; return; } // v1181
@@ -12799,6 +12809,7 @@ document.addEventListener('click', (ev) => {
     w.defenders = w.defenders || [];
     w.targetEid = null;
     w.cooldown = 0;
+    w.staminaPaid = 0; w.battleId = state.uid++; // v1187 撤退作廢舊戰鬥快照，iframe 殘訊不拉回戰鬥
     const recalledCount = recalledWorldCount;
     w.report = `已召回遠征隊 ${recalledCount} 人回營地待命（${w.zone || '野外'}）：今晚可以照常守城，戰利品與經驗保留。`;
     autoChainArmed = false;
@@ -13669,6 +13680,8 @@ if (
     if (!swHadController) return;
     // 戰鬥進行中先不重載，等這一輪結束後玩家自己刷新，避免斷線感。
     if (battleInProgress()) return;
+    // v1187 已進入遊戲不重載（首次進入新版被彈回標題根因）；新版下次開啟生效
+    if (enteredGame) { try { addLog('新版本已就緒，下次開啟遊戲生效（本次不中斷）。'); render(); } catch(e){} return; }
     window.location.reload();
   });
   window.addEventListener('load', () => {
