@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1219';
+const APP_VERSION = 'prototype-1220';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -512,7 +512,7 @@ function normalizeState(s) {
     prodPenaltyDay: nonNegativeInt(s.home.prodPenaltyDay),
     layoutClaimDay: nonNegativeInt(s.home.layoutClaimDay)
   };
-  const savedResourceCap = 120 + (s.facilities.warehouse.plot ? s.facilities.warehouse.level * 80 : 0);
+  const savedResourceCap = ((Number(s.day) || 1) >= 20 ? 300 : 120) + (s.facilities.warehouse.plot ? s.facilities.warehouse.level * 80 : 0); // v1220 後期倉庫上限第20天起120→300，舊檔120滿不回滾、提高後可繼續入帳
   resourceKeys.forEach(key => {
     if (key === 'coin') return;
     s.resources[key] = Math.min(savedResourceCap, Math.max(0, Math.floor(Number(s.resources[key]) || 0)));
@@ -6261,8 +6261,10 @@ function startWorldVisualLoop() {
   worldVisualRaf = requestAnimationFrame(loop);
 }
 
+// v1220 後期倉庫上限：第20天起基礎上限120→300（市集大包才買得下、金幣吃得掉），倉庫建築加成另計；溢出擋下保留、門檻拉高
+function resourceCapBase() { return (Number(state.day) || 1) >= 20 ? 300 : 120; }
 function resourceCap() {
-  return 120 + (state.facilities.warehouse.plot ? state.facilities.warehouse.level * 80 : 0);
+  return resourceCapBase() + (state.facilities.warehouse.plot ? state.facilities.warehouse.level * 80 : 0);
 }
 function homeBuildingState(id) { return state.buildings[id] || state.defense[id] || state.facilities[id] || null; }
 function buildingAtPlot(plot, excludeId) {
@@ -8091,9 +8093,10 @@ function homeUpgradePreview(def) {
   }
   if (def.id === 'warehouse') {
     const placed = Boolean(b.plot);
-    const current = placed ? 120 + level * 80 : 120;
-    const nextValue = placed ? 120 + next * 80 : 120;
-    const text = placed ? `資源上限 ${current} → ${nextValue}（+80，漲幅 +${Math.round(80 / current * 100)}%）` : `放置後資源上限 ${120 + next * 80}（目前未配置）`;
+    const base = resourceCapBase(); // v1220 基礎上限第20天起300
+    const current = placed ? base + level * 80 : base;
+    const nextValue = placed ? base + next * 80 : base;
+    const text = placed ? `資源上限 ${current} → ${nextValue}（+80，漲幅 +${Math.round(80 / current * 100)}%）` : `放置後資源上限 ${base + next * 80}（目前基礎上限 ${base}）`;
     return { level, next, current, nextValue, text };
   }
   const current = level * 8;
@@ -14448,6 +14451,8 @@ if (
     renderMarket,
     buyListing,
     buildingUpgradeCost,
+    resourceCap,
+    resourceCapBase,
     defenseUpgradeCost,
     facilityUpgradeCost,
     upgradeSocketCard,
