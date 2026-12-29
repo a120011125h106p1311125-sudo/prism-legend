@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1204';
+const APP_VERSION = 'prototype-1205';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -9318,11 +9318,24 @@ function dailyQuestProgress(q) {
   const dq = dailyQuestState();
   return Math.max(0, (Number(state.stats[q.stat]) || 0) - (Number(dq.base[q.stat]) || 0));
 }
+// v1205 每日任務後期獎勵：固定獎勵（金幣合計200/天）對照後期餘額約19.5萬與市集消耗3350金/天偏弱。
+// 第10天起金幣獎勵隨天數溫和成長（野外任務+(天數-9)*15、守夜任務+(天數-9)*10），第20天起首領任務卡片碎片+2；前期不動。
+function dailyQuestReward(q) {
+  const day = Math.max(1, Number(state.day) || 1);
+  const reward = { ...q.reward };
+  if (day >= 10 && reward.coin) reward.coin += (day - 9) * (q.id === 'dq-world' ? 15 : 10);
+  if (day >= 20 && q.id === 'dq-boss' && reward.shard) reward.shard += 2;
+  return reward;
+}
+const DAILY_REWARD_LABELS = { coin: '金幣', essence: '結晶', shard: '卡片碎片' };
+function dailyQuestRewardText(q) {
+  return Object.entries(dailyQuestReward(q)).map(([k, v]) => `${DAILY_REWARD_LABELS[k] || k} +${v}`).join('、');
+}
 function claimDailyQuest(id) {
   const q = DAILY_QUESTS.find(x => x.id === id);
   const dq = dailyQuestState();
   if (!q || dq.claimed[id] || dailyQuestProgress(q) < q.target) return afterChange();
-  Object.entries(q.reward).forEach(([k, v]) => { state.resources[k] = (Number(state.resources[k]) || 0) + v; });
+  Object.entries(dailyQuestReward(q)).forEach(([k, v]) => { state.resources[k] = (Number(state.resources[k]) || 0) + v; });
   dq.claimed[id] = true;
   addLog(`每日任務完成：${q.name}，獎勵已領。`);
   afterChange();
@@ -9332,7 +9345,7 @@ function dailyQuestsHtml() {
   return weeklyChallengeHtml() + DAILY_QUESTS.map(q => {
     const p = Math.min(q.target, dailyQuestProgress(q));
     const done = p >= q.target;
-    return `<div class="panel-note">每日：${q.name} ${p}/${q.target}${dq.claimed[q.id] ? ' <button disabled>已領取</button>' : done ? ` <button data-action="claim-daily-quest" data-quest="${q.id}">領獎勵</button>` : ''}</div>`;
+    return `<div class="panel-note">每日：${q.name} ${p}/${q.target}（獎勵：${dailyQuestRewardText(q)}）${dq.claimed[q.id] ? ' <button disabled>已領取</button>' : done ? ` <button data-action="claim-daily-quest" data-quest="${q.id}">領獎勵</button>` : ''}</div>`;
   }).join('');
 }
 function weekKey() { const d = new Date(); const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - day + 3); const first = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); const week = 1 + Math.round(((t - first) / 86400000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7); return `${t.getUTCFullYear()}-W${String(week).padStart(2, '0')}`; }
@@ -9341,7 +9354,7 @@ function weeklyChallengeProgress() { const wc = weeklyChallengeState(); return M
 function claimWeeklyChallenge() { const wc = weeklyChallengeState(); if (wc.claimed || weeklyChallengeProgress() < 3) return afterChange(); state.resources.essence = (Number(state.resources.essence) || 0) + 2; state.resources.shard = (Number(state.resources.shard) || 0) + 6; wc.claimed = true; wc.badges += 1; addLog(`每週挑戰完成：結晶 +2、卡片碎片 +6，徽章 x${wc.badges}。`); afterChange(); }
 function weeklyChallengeHtml() { const wc = weeklyChallengeState(); const p = Math.min(3, weeklyChallengeProgress()); return `<div class="panel-note">每週挑戰：守住 3 個夜晚 ${p}/3（徽章 x${wc.badges}）${wc.claimed ? ' <button disabled>已領取</button>' : p >= 3 ? ' <button data-action="claim-weekly-challenge">領獎勵</button>' : ''}</div>`; }
 function balanceExportData() { const pc = playerHero(); return { version: APP_VERSION, day: state.day, wins: state.stats.wins, worldWins: state.stats.worldWins, bossKills: state.stats.bossKills, playerLevel: pc?.level, playerStage: pc?.advanceStage, roster: state.roster.length, resources: state.resources }; }
-async function leaderboardSubmit() { const code = document.getElementById('cloudCode')?.value?.trim() || localStorage.getItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT))) || ''; if (!code) { addLog('排行榜需先輸入存檔碼。'); render(); return; } try { const hashed = await cloudHashCode(code); const res = await fetch('https://game-cloud-saves.yiyu-games.workers.dev/api/leaderboard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: 'prism', code: hashed, nights: state.stats.wins, level: playerHero()?.level || 1 }) }); addLog(res.ok ? '🏆 已送出排行榜成績。' : '🏆 排行榜尚未開放。'); } catch (e) { addLog('🏆 排行榜連不上。'); } render(); }
+async function leaderboardSubmit() { const code = document.getElementById('cloudCode')?.value?.trim() || localStorage.getItem(('prism-cloud-code' + slotSuffix(SAVE_SLOT))) || ''; if (!code) { addLog('排行榜需先輸入存檔碼。'); render(); return; } try { const hashed = await cloudHashCode(code); const res = await fetch('https://game-cloud-saves.yiyu-games.workers.dev/api/leaderboard', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: 'prism', code: hashed, nights: state.stats.wins, level: playerHero()?.level || 1 }) }); addLog(res.ok ? '已送出排行榜成績。' : '排行榜尚未開放。'); } catch (e) { addLog('排行榜連不上。'); } render(); }
 function claimDailyGift() {
   const info = dailyGiftInfo();
   if (!info.canClaim) { addLog('今日的召喚補給已經領過了，明天再來。'); return afterChange(); }
