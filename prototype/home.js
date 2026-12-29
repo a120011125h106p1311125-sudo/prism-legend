@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1203';
+const APP_VERSION = 'prototype-1204';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -2235,6 +2235,12 @@ function heroSkill(hero) {
 }
 
 function heroSkillProfile(hero) {
+  // v1204 召喚軍團可達性：四靈神使技能文案含「結界」會被護盾判定先吃掉、
+  // 秘法術士「召喚元素對所有怪物」會被召喚判定先吃掉，兩者都與定位相反。
+  // 明確覆寫主角分支定位，讓召喚分支＋範圍同伴即可啟動召喚軍團，
+  // 不必只靠秘密池蜜蜜公主（卡池召喚 profile 原僅 1 職）。
+  if (hero?.job === 'summoner') return 'summon';
+  if (hero?.job === 'mage') return 'aoe';
   const skill = heroSkill(hero);
   const attackType = hero?.jobBase?.attackType || hero?.attackType || '';
   const text = `${skill?.name || ''} ${skill?.desc || ''} ${attackType}`;
