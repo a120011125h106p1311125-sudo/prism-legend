@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1213';
+const APP_VERSION = 'prototype-1214';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -14258,3 +14258,9 @@ if (typeof location !== 'undefined' && new URLSearchParams(location.search).get(
     document.body.appendChild(d);
   });
 }
+
+// v1214 彼岸Lv115/好感度2階/抽卡第二段/守城趨勢盤點：彼岸野外10敵Lv.135-145總血6033
+// 對Lv.115弱注入含治療隊（heal88/總血3082）約30秒敗、首領女帝Lv.145 HP21680總血29624
+// 約25秒敗，仍終局門檻；好感度真檔28點到2階30點需2點，野外勝一場即升；抽卡第二段
+// 再300抽扣18000金、名冊15人總星62不變（12人滿星）、重複轉碎片受倉庫上限120封頂；
+// 第51-55晚敵總血4372-4590（首領夜2463）趨勢持平，注入弱駐守敗不代表真檔。
