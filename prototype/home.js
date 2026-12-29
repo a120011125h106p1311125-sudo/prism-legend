@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1220';
+const APP_VERSION = 'prototype-1221';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -317,6 +317,7 @@ function defaultState() {
     settings: { staminaReminder: true, soundMuted: false, language: 'zh-TW' },
     staminaReminderSnoozed: false,
     admin: false,
+    warehouseExpansions: 0, // v1221 倉庫付費擴充次數（楊城市拍板「好，倉庫擴充花金幣買」）
     resources: { food: 30, wood: 45, stone: 30, iron: 12, leather: 2, dust: 0, essence: 0, coin: 100, ore: 0, shard: 2, scrap: 4, plank: 0, stoneblock: 0, godmetal: 0 }, // v1218 神色金屬，舊檔 normalize 預設0
     roster: [],
     equipment: [],
@@ -407,7 +408,7 @@ function normalizeState(s) {
     // 角色圖鑑收集記錄（jobId -> 累計次數）。原本完全不在白名單裡，抽到什麼都會被存檔正規化刪掉。
     'codex',
     // 玩家二次確認重開/匯入低天數後允許的最高天數標記，沒它重載會被自動還原最高進度。
-    'regressionAckMax', 'saveStamp'
+    'regressionAckMax', 'saveStamp', 'warehouseExpansions' // v1221 倉庫擴充次數白名單
   ]);
   Object.keys(s).forEach(key => { if (!allowedTopLevelStateKeys.has(key)) delete s[key]; });
   const nonNegativeInt = value => {
@@ -512,7 +513,12 @@ function normalizeState(s) {
     prodPenaltyDay: nonNegativeInt(s.home.prodPenaltyDay),
     layoutClaimDay: nonNegativeInt(s.home.layoutClaimDay)
   };
-  const savedResourceCap = ((Number(s.day) || 1) >= 20 ? 300 : 120) + (s.facilities.warehouse.plot ? s.facilities.warehouse.level * 80 : 0); // v1220 後期倉庫上限第20天起120→300，舊檔120滿不回滾、提高後可繼續入帳
+  // v1221 倉庫擴充花金幣買：基礎上限120，第20天起每次+60、價格20000起每次+15000；
+  // v1220 舊檔第20天起已免費300且無此欄位，視同已擴3次不縮上限、不回滾，之後再擴照第4次價格。
+  s.warehouseExpansions = s.warehouseExpansions === undefined
+    ? ((Number(s.day) || 1) >= 20 ? 3 : 0)
+    : Math.min(99, nonNegativeInt(s.warehouseExpansions));
+  const savedResourceCap = 120 + s.warehouseExpansions * 60 + (s.facilities.warehouse.plot ? s.facilities.warehouse.level * 80 : 0);
   resourceKeys.forEach(key => {
     if (key === 'coin') return;
     s.resources[key] = Math.min(savedResourceCap, Math.max(0, Math.floor(Number(s.resources[key]) || 0)));
@@ -6261,10 +6267,22 @@ function startWorldVisualLoop() {
   worldVisualRaf = requestAnimationFrame(loop);
 }
 
-// v1220 後期倉庫上限：第20天起基礎上限120→300（市集大包才買得下、金幣吃得掉），倉庫建築加成另計；溢出擋下保留、門檻拉高
-function resourceCapBase() { return (Number(state.day) || 1) >= 20 ? 300 : 120; }
+// v1221 倉庫擴充花金幣買（楊城市拍板）：基礎上限120，第20天起可花金幣擴充，每次+60上限，
+// 價格第一次20000金、之後每次+15000金（20000/35000/50000/65000...），擴到300需3次合計105000金；
+// 倉庫建築加成另計不變，溢出擋下保留。v1220舊檔免費300視同已擴3次（normalize 處理）。
+function warehouseExpansions() { return Math.max(0, Math.round(Number(state.warehouseExpansions) || 0)); }
+function resourceCapBase() { return 120 + warehouseExpansions() * 60; }
 function resourceCap() {
   return resourceCapBase() + (state.facilities.warehouse.plot ? state.facilities.warehouse.level * 80 : 0);
+}
+function warehouseExpansionCost() { return 20000 + warehouseExpansions() * 15000; }
+function buyWarehouseExpansion() {
+  if ((Number(state.day) || 1) < 20) { addLog('倉庫擴充第20天開放。'); render(); return; }
+  const cost = warehouseExpansionCost();
+  if (!payCost({ coin: cost })) return;
+  state.warehouseExpansions = warehouseExpansions() + 1;
+  addLog(`倉庫擴充完成（-${cost} 金幣）：基礎上限 ${resourceCapBase() - 60} → ${resourceCapBase()}。`);
+  afterChange();
 }
 function homeBuildingState(id) { return state.buildings[id] || state.defense[id] || state.facilities[id] || null; }
 function buildingAtPlot(plot, excludeId) {
@@ -8093,7 +8111,7 @@ function homeUpgradePreview(def) {
   }
   if (def.id === 'warehouse') {
     const placed = Boolean(b.plot);
-    const base = resourceCapBase(); // v1220 基礎上限第20天起300
+    const base = resourceCapBase(); // v1221 基礎上限120＋付費擴充×60
     const current = placed ? base + level * 80 : base;
     const nextValue = placed ? base + next * 80 : base;
     const text = placed ? `資源上限 ${current} → ${nextValue}（+80，漲幅 +${Math.round(80 / current * 100)}%）` : `放置後資源上限 ${base + next * 80}（目前基礎上限 ${base}）`;
@@ -12337,7 +12355,14 @@ function renderMarket() {
       <div class="item-actions"><button data-action="market-buy" data-id="${listing.id}" ${disabled ? 'disabled' : ''}>購買</button></div>
     </div>`;
   }).join('');
-  return `<h3>世界交易所</h3><p class="market-sub">${state.day >= 20 ? '藥水＋限量素材＋稀有大包' : state.day >= 10 ? '藥水＋每日限量強化素材' : 'HP／SP 藥水'}｜金幣 ${Math.floor(state.resources.coin)}｜第 ${state.day} 天</p>
+  const expandCost = warehouseExpansionCost();
+  const expandBtn = state.day >= 20 ? `<div class="item-card market-card"><div class="market-body">
+      <div class="item-top"><strong>倉庫擴充</strong></div>
+      <div class="market-tags"><span class="market-price">${expandCost} 金幣</span>
+      <span class="market-afford${state.resources.coin >= expandCost ? ' is-ok' : ' is-short'}">上限 ${resourceCap()} → ${resourceCap() + 60}${state.resources.coin >= expandCost ? '' : '｜金幣不足'}</span></div>
+    </div><div class="item-actions"><button data-action="warehouse-expand" ${state.resources.coin >= expandCost ? '' : 'disabled'}>擴充 +60</button></div></div>` : '';
+  return `<h3>世界交易所</h3><p class="market-sub">${state.day >= 20 ? '藥水＋限量素材＋稀有大包' : state.day >= 10 ? '藥水＋每日限量強化素材' : 'HP／SP 藥水'}｜金幣 ${Math.floor(state.resources.coin)}｜倉庫上限 ${resourceCap()}｜第 ${state.day} 天</p>
+    ${expandBtn}
     <details class="market-note" ${state.ui?.marketNoteOpen?'open':''} ontoggle="state.ui.marketNoteOpen=this.open"><summary>說明</summary><p class="muted">每天更新商品，購買後當天不再上架</p></details>
     <div class="card-row market-row">${listings}</div>`;
 }
@@ -13492,6 +13517,7 @@ document.addEventListener('click', (ev) => {
     return;
   }
   if (action === 'market-buy') return buyListing(id);
+  if (action === 'warehouse-expand') return buyWarehouseExpansion(); // v1221 倉庫擴充花金幣買
   if (action === 'sell-equipment') return sellEquipment(id);
   if (action === 'sell-card') return sellCard(id);
   if (action === 'buy-stamina') return buyStamina();
@@ -14453,6 +14479,9 @@ if (
     buildingUpgradeCost,
     resourceCap,
     resourceCapBase,
+    warehouseExpansions,
+    warehouseExpansionCost,
+    buyWarehouseExpansion,
     defenseUpgradeCost,
     facilityUpgradeCost,
     upgradeSocketCard,
