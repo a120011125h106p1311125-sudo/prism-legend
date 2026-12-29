@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1205';
+const APP_VERSION = 'prototype-1206';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -895,7 +895,7 @@ function normalizeState(s) {
     'uid', 'job', 'rarity', 'name', 'icon', 'type', 'level', 'exp', 'advanceStage', 'injured', 'position',
     'attackType', 'draft', 'branch', 'isPlayer', 'rarityMult', 'assignment', 'jobBase', 'worldSkillCooldown', 'starter',
     // 手動移到候補的角色要記住，否則名額一空就被自動召回，「騰名額」等於白做。
-    'manualReserve', 'stars', 'starRune' // v1185 星紋覺醒進白名單
+    'manualReserve', 'stars', 'starRune', 'affection' // v1185 星紋覺醒、v1206 好感度進白名單
   ]);
   const usedRosterUids = globalUidUsed;
   // 候補名單先併回 roster 一起跑正規化，避免候補角色長期不受檢查（名額外但已入隊）
@@ -921,6 +921,7 @@ function normalizeState(s) {
     }
     h.advanceStage = Math.max(0, Math.min(4, Math.round(Number(h.advanceStage) || 0)));
     h.stars = Math.max(0, Math.min(HERO_STAR_MAX, Math.round(Number(h.stars) || 0)));
+    h.affection = Math.max(0, Math.min(999, Math.round(Number(h.affection) || 0))); // v1206 好感度舊檔預設0不回滾
     h.injured = Boolean(h.injured);
     h.position = POSITIONS[h.position] ? h.position : defaultPosition(h.job);
     h.attackType = job.attackType;
@@ -1617,6 +1618,30 @@ const HERO_STAR_BONUS = 0.08;
 function heroStars(hero) { return Math.max(0, Math.min(HERO_STAR_MAX, Math.round(Number(hero?.stars) || 0))); }
 function heroStarMult(hero) { return 1 + heroStars(hero) * HERO_STAR_BONUS; }
 function heroStarText(hero) { const n = heroStars(hero); return n ? '★'.repeat(n) + '☆'.repeat(HERO_STAR_MAX - n) : ''; }
+// v1206 同伴好感度（楊城市拍板新增）：綁出戰勝場/守夜守住累積，階梯小加成不搶星級（每星+8%）。
+// 門檻 10/30/60/100/150 點升 1-5 階，每階全屬性（血/攻/防/治療）+1%，滿階 +5%。
+const AFFECTION_TIER_POINTS = [0, 10, 30, 60, 100, 150];
+const AFFECTION_ICON = '../assets/icons/styles/bond-heart.webp'; // RO Q版美術圖，不要程序圖/emoji
+function heroAffection(hero) { return Math.max(0, Math.min(999, Math.round(Number(hero?.affection) || 0))); }
+function heroAffectionTier(hero) { const pts = heroAffection(hero); let tier = 0; AFFECTION_TIER_POINTS.forEach((need, i) => { if (pts >= need) tier = i; }); return tier; }
+function heroAffectionMult(hero) { return hero?.isPlayer ? 1 : 1 + heroAffectionTier(hero) * 0.01; }
+function affectionInfoText(hero) {
+  if (hero?.isPlayer) return '主角（同伴好感度不適用）';
+  const pts = heroAffection(hero); const tier = heroAffectionTier(hero);
+  const next = tier >= 5 ? '已滿階' : `下一階 ${pts}/${AFFECTION_TIER_POINTS[tier + 1]} 點`;
+  return `${tier}/5 階（全屬性+${tier}%）｜${pts} 點｜${next}｜出戰勝場/守夜守住累積`;
+}
+function gainAffection(heroes, amount, sourceLabel) {
+  const ups = [];
+  (heroes || []).filter(h => h && !h.isPlayer).forEach(h => {
+    const before = heroAffectionTier(h);
+    h.affection = Math.min(999, heroAffection(h) + amount);
+    const after = heroAffectionTier(h);
+    if (after > before) ups.push(`${h.name} 好感度升至 ${after}/5 階（全屬性+${after}%）`);
+  });
+  if (ups.length) addLog(`好感度（${sourceLabel}）：${ups.join('；')}。`);
+  return ups;
+}
 function starterAddHero(jobId, rarityId) {
   const dupe = [...state.roster, ...(state.reserveRoster || [])].some(h => h.job === jobId);
   if (dupe) {
@@ -1957,6 +1982,7 @@ function makeCharacter(jobId, rarityId, owner = state) {
     exp: 0,
     advanceStage: 0,
     stars: 0,
+    affection: 0, // v1206 好感度
     injured: false,
     assignment: 'idle',
     jobBase,
@@ -2285,7 +2311,7 @@ function heroStats(hero) {
   const base = hero.jobBase.combat;
   const trait = COMBAT_TRAITS[hero.job] || COMBAT_TRAITS.farmer;
   const levelMult = 1 + (hero.level - 1) * 0.08;
-  const stageMult = (1 + (hero.advanceStage || 0) * 0.12) * heroStarMult(hero) * (1 + (Number(hero.starRune) || 0) * 0.04); // v1185 星紋覺醒每階全屬性+4%（技能吃 atk/heal 同步成長）
+  const stageMult = (1 + (hero.advanceStage || 0) * 0.12) * heroStarMult(hero) * (1 + (Number(hero.starRune) || 0) * 0.04) * heroAffectionMult(hero); // v1185 星紋+4%/階、v1206 好感度+1%/階（技能吃 atk/heal 同步成長）
   const draft = Boolean(hero.jobBase?.draft || hero.draft);
   const isFinalGuardian = !draft && (hero.type === 'final' || hero.jobBase.type === 'final');
   const guardianAssigned = isFinalGuardian && hero.assignment === 'defense';
@@ -6981,6 +7007,7 @@ function settleNightInner(win) {
       reward.bonuses.push('週期結晶獎勵：結晶 1');
     }
     state.stats.wins += 1;
+    gainAffection(defenders(), 3, '守夜守住'); // v1206 守夜累積好感度+3
     state.stats.defeatStreak = 0;
     dropLoot(wave, isBoss, reward);
     // 原本固定 6 EXP：實測第 35 天主角還停在 Lv.4（exp 56/80），
@@ -7701,6 +7728,7 @@ function settleWorldInner(win) {
 
   if (win) {
     state.stats.worldWins += 1;
+    gainAffection(squad, w.isBoss ? 3 : 2, w.isBoss ? '首領討伐' : '野外勝場'); // v1206 出戰累積好感度（首領+3、野外+2）
     state.stats.worldKills = (state.stats.worldKills || 0) + w.enemies.filter(e => e.hp <= 0).length;
     const firstClear = !eventBoss && !state.stats.clearedZones[zone.id];
     if (!eventBoss) state.stats.clearedZones[zone.id] = true;
@@ -12403,6 +12431,7 @@ function heroCard(h, opts = {}) {
         <div class="hero-fact"><span class="fact-key">裝備</span><span class="fact-val">${bound}</span></div>
         <div class="hero-fact"><span class="fact-key">套裝</span><span class="fact-val">${setSummary}</span></div>
         <div class="hero-fact"><span class="fact-key">流派</span><span class="fact-val">${heroAffixStyleInfo(h).style ? `<img class="style-icon" src="${AFFIX_STYLES[heroAffixStyleInfo(h).style].icon}" alt="">` : ''}${heroAffixStyleInfo(h).text}</span></div>
+        ${h.isPlayer ? '' : `<div class="hero-fact"><span class="fact-key">好感</span><span class="fact-val"><img class="style-icon" src="${AFFECTION_ICON}" alt="">好感度 ${affectionInfoText(h)}</span></div>`}
         ${setText !== '無套裝共鳴' ? `<div class="hero-fact fact-sub"><span class="fact-key"></span><span class="fact-val">${setText}</span></div>` : ''}
         ${guardianText ? `<div class="hero-fact"><span class="fact-key">特化</span><span class="fact-val">${guardianText}</span></div>` : ''}
         <div class="hero-fact"><span class="fact-key">生產</span><span class="fact-val">${productionBonusText(h)}</span></div>
@@ -12762,6 +12791,7 @@ function heroDetailModalHtml(h) {
       return h.jobBase.skill ? h.jobBase.skill.name : '無主動技能';
     })()),
     detailRow('星級', h.isPlayer ? '主角' : heroStars(h) ? `${heroStarText(h)} +${heroStars(h) * 8}%` : '☆☆☆☆☆'),
+    detailRow('好感度', h.isPlayer ? '主角' : affectionInfoText(h)), // v1206
     detailRow('生產加成', productionBonusText(h)),
     detailRow('被動定位', jobPassive(h.job).name || '一般'),
     promotionRow,
@@ -14133,6 +14163,10 @@ if (
     worldCompanionCap,
     rosterCap,
     heroStats,
+    heroAffection,
+    heroAffectionTier,
+    affectionInfoText,
+    gainAffection,
     heroSkill,
     heroSkillProfile,
     defenderTaunting,
