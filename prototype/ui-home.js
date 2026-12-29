@@ -267,7 +267,7 @@ function openBuildingModal(buildingId) {
   const adjBonus = buildingAdjacencyBonus(def.id);
   const layoutTags = [adjBonus ? `相鄰+${Math.round(adjBonus * 100)}%` : '', isFrontlinePlot(b.plot) && ['tower','trap','wall'].includes(def.id) ? '前線（進攻路線）+30%' : '', buildingDamaged(def.id) ? '受損：產量減半，修復少量木材/石頭或隔天自動修好' : ''].filter(Boolean).join('｜');
   openModal(`<h2>${buildingIconHtml(def.id)} ${def.name}</h2>
-    <p class="building-goal">${def.name}｜${buildingFunctionText(def.id)}｜${meta}${layoutTags ? `｜${layoutTags}` : ''}｜升級｜${resourceEntriesText(upgrade.cost, { sep: ' / ' })}｜${upgrade.hint}</p><details class="building-desc"><summary>說明</summary><div class="muted">預覽：${preview.text}</div></details>
+    <p class="building-goal">${def.name}｜${buildingFunctionText(def.id)}｜${meta}${layoutTags ? `｜${layoutTags}` : ''}｜升級｜${resourceEntriesText(upgrade.cost, { sep: ' / ' })}｜${upgrade.hint}｜Lv6起升級加金幣（Lv9→10 6400金）</p><details class="building-desc"><summary>說明</summary><div class="muted">預覽：${preview.text}。Lv6起升級加金幣成本 400×(等級-5)²（Lv6→7 400金、Lv7→8 1600金、Lv8→9 3600金、Lv9→10 6400金；兵營/倉庫另加原金幣），Lv5以下不收金幣。</div></details>
     ${workerSelect}
     <div class="unit-actions">
       ${buildingDamaged(def.id) ? `<button data-action="repair-building" data-id="${def.id}">修復建築</button>` : ''}

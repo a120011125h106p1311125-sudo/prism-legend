@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1217';
+const APP_VERSION = 'prototype-1219';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -317,7 +317,7 @@ function defaultState() {
     settings: { staminaReminder: true, soundMuted: false, language: 'zh-TW' },
     staminaReminderSnoozed: false,
     admin: false,
-    resources: { food: 30, wood: 45, stone: 30, iron: 12, leather: 2, dust: 0, essence: 0, coin: 100, ore: 0, shard: 2, scrap: 4, plank: 0, stoneblock: 0 },
+    resources: { food: 30, wood: 45, stone: 30, iron: 12, leather: 2, dust: 0, essence: 0, coin: 100, ore: 0, shard: 2, scrap: 4, plank: 0, stoneblock: 0, godmetal: 0 }, // v1218 神色金屬，舊檔 normalize 預設0
     roster: [],
     equipment: [],
     socketCards: [],
@@ -10277,10 +10277,34 @@ function healHero(heroId) {
   refreshRelatedModal();
 }
 
+// v1218 楊城市指示「傳說以上要用神色金屬才能強化，一般強化素材＋金幣（很貴）
+// 買的神色金，才能多吃玩家金幣」：傳說/史詩精煉必須消耗神色金屬
+// （+0→1需1顆、+3→4起2顆、+6→7起3顆、+9→10需3顆），普通到菁英維持一般素材。
+// 神色金屬用一般強化素材＋金幣合成；v1219 楊城市定價「在便宜一點吧」「一顆一萬」，固定10000金/顆。
+function godmetalRefineNeed(eq) {
+  if (!eq || !['ultra', 'secret'].includes(eq.quality) || eq.refine >= 10) return 0;
+  return eq.refine < 3 ? 1 : eq.refine < 6 ? 2 : 3;
+}
+function godmetalSynthCost() { return { ore: 10, iron: 10, essence: 2, coin: 10000 }; } // v1219 楊城市定價「一顆一萬」固定價
+function craftGodmetal() {
+  const cost = godmetalSynthCost();
+  if (!payCost(cost)) return;
+  state.resources.godmetal = (state.resources.godmetal || 0) + 1;
+  addLog(`合成神色金屬 ×1（-${resourceEntriesText(cost, { sep: ' / ' })}，持有 ${state.resources.godmetal} 顆）。`);
+  afterChange();
+  refreshRelatedModal();
+}
+function refineCostFor(eq) {
+  if (!eq || eq.refine >= 10) return null;
+  const cost = { ore: 1 + eq.refine, iron: 2 + eq.refine * 2, coin: 10 + eq.refine * 15 + eq.refine * eq.refine * 5 };
+  const need = godmetalRefineNeed(eq);
+  if (need) cost.godmetal = need;
+  return cost;
+}
 function refineEquipment(equipId) {
   const eq = equipById(equipId);
   if (!eq || eq.refine >= 10) return;
-  const cost = { ore: 1 + eq.refine, iron: 2 + eq.refine * 2, coin: 10 + eq.refine * 15 + eq.refine * eq.refine * 5 };
+  const cost = refineCostFor(eq);
   if (!payCost(cost)) return;
   eq.refine += 1;
   state.stats.refined += 1;
@@ -10291,7 +10315,13 @@ function refineEquipment(equipId) {
 
 // v1217 金幣精煉：第20天起可用金幣代替礦石/鐵精煉（省材料），價格隨精煉等級陡升
 // （第30天 +0→1 為2700金、+9→10 為13500金，單件0→10合計約8.1萬金）。
-function coinRefineCost(eq) { return eq && eq.refine < 10 ? { coin: 1200 * (eq.refine + 1) + state.day * 50 } : null; }
+function coinRefineCost(eq) {
+  if (!eq || eq.refine >= 10) return null;
+  const cost = { coin: 1200 * (eq.refine + 1) + state.day * 50 };
+  const need = godmetalRefineNeed(eq); // v1218 金幣精煉省礦石/鐵，但傳說以上神色金屬不能省
+  if (need) cost.godmetal = need;
+  return cost;
+}
 function coinRefineEquipment(equipId) {
   const eq = equipById(equipId);
   if (!eq || eq.refine >= 10) return;
@@ -10445,20 +10475,75 @@ function reforgeSetPiece(equipId, dir) {
 }
 
 // v1217 金幣詞條重鑄：第20天起可用金幣代替廢料/精華選流派重鑄，且雙擲取高（省材料＋變強）。
-function coinReforgeCost() { return { coin: 6000 + state.day * 100 }; }
-function coinReforgeSetPiece(equipId, dir) {
+// v1218 楊城市指示「重鑄能力 那個貴一點 然後可以鎖能力更貴」：一般調貴
+// （第31天25300金），鎖1條55500金、鎖2條111000金（約翻倍），鎖定能力保留、
+// 其他能力重擲雙擲取高。鎖定勾選是 session 暫存、不進存檔，舊檔相容。
+const reforgeLockSelection = {};
+const SUBSTAT_LOCK_LABELS = { atk: '攻擊', def: '防禦', hp: '血量', heal: '治療', crit: '暴擊', critDmg: '暴傷', dodge: '閃避', hit: '命中' };
+function subStatLockKeys(eq) {
+  const sub = eq?.subStats || {};
+  const keys = Object.keys(sub).filter(k => k !== 'production' && typeof sub[k] === 'number');
+  Object.keys(sub.production || {}).forEach(k => keys.push(`production:${k}`));
+  return keys;
+}
+function subStatLockLabel(eq, key) {
+  const sub = eq?.subStats || {};
+  if (key.startsWith('production:')) {
+    const rk = key.slice('production:'.length);
+    return resourceText(rk, sub.production?.[rk] || 0, '+');
+  }
+  return `${SUBSTAT_LOCK_LABELS[key] || key} +${sub[key] || 0}`;
+}
+function reforgeLocksFor(eq) {
+  const valid = new Set(subStatLockKeys(eq));
+  return (reforgeLockSelection[eq?.uid] || []).filter(k => valid.has(k)).slice(0, 2);
+}
+function toggleReforgeLock(equipId, key) {
+  const eq = equipById(equipId);
+  if (!eq || !subStatLockKeys(eq).includes(key)) return;
+  const cur = reforgeLocksFor(eq);
+  reforgeLockSelection[eq.uid] = cur.includes(key)
+    ? cur.filter(k => k !== key)
+    : [...cur, key].slice(-2); // 最多鎖2條，勾第3條擠掉最早勾的
+  render();
+  refreshRelatedModal();
+}
+function coinReforgeCost(lockCount = 0) {
+  if (lockCount >= 2) return { coin: 80000 + state.day * 1000 };
+  if (lockCount === 1) return { coin: 40000 + state.day * 500 };
+  return { coin: 16000 + state.day * 300 };
+}
+function coinReforgeSetPiece(equipId, dir, lockKeys) {
   const eq = equipById(equipId);
   const plan = SET_REFORGE[dir];
   if (!eq || !plan) return;
   if (state.day < 20) { addLog('金幣詞條重鑄第20天開放。'); render(); return; }
-  const cost = coinReforgeCost();
+  const locks = (Array.isArray(lockKeys) ? lockKeys : reforgeLocksFor(eq))
+    .filter(k => subStatLockKeys(eq).includes(k)).slice(0, 2);
+  const cost = coinReforgeCost(locks.length);
   if (!payCost(cost)) return;
+  const lockedValues = {};
+  locks.forEach(k => {
+    if (k.startsWith('production:')) {
+      const rk = k.slice('production:'.length);
+      lockedValues.production = { ...(lockedValues.production || {}), [rk]: eq.subStats.production[rk] };
+    } else lockedValues[k] = eq.subStats[k];
+  });
+  const applyLocks = sub => {
+    const out = { ...sub };
+    locks.forEach(k => {
+      if (k.startsWith('production:')) out.production = { ...(out.production || {}), ...lockedValues.production };
+      else out[k] = lockedValues[k];
+    });
+    return out;
+  };
   const score = sub => Object.values(sub || {}).reduce((a, v) => a + (typeof v === 'number' ? v : Object.values(v || {}).reduce((x, y) => x + y, 0)), 0);
-  const a = rollDirectedSubStats(eq.slot, dir);
-  const b = rollDirectedSubStats(eq.slot, dir);
+  const a = applyLocks(rollDirectedSubStats(eq.slot, dir));
+  const b = applyLocks(rollDirectedSubStats(eq.slot, dir));
   eq.subStats = score(b) > score(a) ? b : a;
   eq.affixStyle = dir;
-  addLog(`金幣詞條重鑄：「${eq.name}」→ ${plan.name}（-${cost.coin} 金幣，省廢料/精華，雙擲取高）；同流派2件啟動流派加成。`);
+  const lockText = locks.length ? `，鎖定 ${locks.map(k => subStatLockLabel(eq, k)).join('、')}` : '';
+  addLog(`金幣詞條重鑄：「${eq.name}」→ ${plan.name}（-${cost.coin} 金幣，省廢料/精華，雙擲取高${lockText}）；同流派2件啟動流派加成。`);
   afterChange();
   refreshRelatedModal();
 }
@@ -11196,7 +11281,7 @@ function equipmentUpgradeState(e) {
   const nextQuality = EQUIP_QUALITY[e.quality]?.next;
   const upgradeRank = Object.keys(EQUIP_QUALITY).indexOf(e.quality);
   const upgradeCost = nextQuality ? { scrap: 3 + upgradeRank * 3, coin: 20 + upgradeRank * 20, essence: Math.max(0, upgradeRank) } : null;
-  const refineCost = e.refine >= 10 ? null : { ore: 1 + e.refine, iron: 2 + e.refine * 2, coin: 10 + e.refine * 15 + e.refine * e.refine * 5 };
+  const refineCost = refineCostFor(e); // v1218 傳說以上含神色金屬
   const punchable = e.slots.length < punchMaxSlots(e);
   const punchCostMap = punchCost(e);
   const reforgeCost = { scrap: 2, coin: 20 };
@@ -12061,7 +12146,19 @@ function renderWorldMap() {
 // v1209 王座/市集/好感度節奏盤點：第29天市集限量素材合計3425金/天、每日獎勵金幣700/天（約消耗20%）；
 // 好感度2階門檻30點，遠征同伴日累積約14-20點（野外+2/首領+3）、駐守+3/晚，1階到2階約1-2天出戰或約7晚守夜。
 function ensureMarket() {
-  if (state.market.day === state.day && state.market.listings.length) return;
+  // v1218 修：真檔當天清單在舊版已生成（只有6項）時，同日直接 return 會讓
+  // 第20天稀有大包永遠補不上、標題寫大包清單卻沒有。改成同日也補齊缺的品項，
+  // 已成交狀態保留。
+  const expected = marketExpectedListings();
+  if (state.market.day === state.day && state.market.listings.length) {
+    const keyOf = l => `${l.kind}:${l.resource || l.potion || ''}:${l.amount}`;
+    const have = new Set(state.market.listings.map(keyOf));
+    expected.filter(l => !have.has(keyOf(l))).forEach(l => state.market.listings.push(l));
+    return;
+  }
+  state.market = { day: state.day, listings: expected };
+}
+function marketExpectedListings() {
   const listings = [
     { id: state.uid++, kind: 'potion', potion: 'hp', amount: 1, cost: { coin: 10 + state.day * 2 } },
     { id: state.uid++, kind: 'potion', potion: 'sp', amount: 1, cost: { coin: 12 + state.day * 2 } }
@@ -12085,7 +12182,7 @@ function ensureMarket() {
       { id: state.uid++, kind: 'resource', resource: 'ore', amount: 15, cost: { coin: 3000 + state.day * 70 } }
     );
   }
-  state.market = { day: state.day, listings };
+  return listings;
 }
 
 function listingText(listing) {
@@ -12115,9 +12212,20 @@ function marketListingIcon(listing) {
   return '<img class="market-drop-icon" src="../assets/icons/drops/drop-crystal.webp" alt="">';
 }
 
+// v1218 自檢修：素材買入會被倉庫上限 clamp 丟棄溢出（實測卡碎118/120買大包
+// 花5980金只入帳2個），購買前先擋下並顯示原因，不讓玩家花大錢買空氣。
+function marketOverflow(listing) {
+  if (!listing || listing.kind !== 'resource') return 0;
+  const cap = resourceCap();
+  return Math.max(0, (Number(state.resources[listing.resource]) || 0) + listing.amount - cap);
+}
 function buyListing(listingId) {
   const listing = state.market.listings.find(l => l.id === Number(listingId));
   if (!listing || listing.sold) return;
+  if (marketOverflow(listing) > 0) {
+    addLog(`倉庫空間不足：${resourceText(listing.resource, state.resources[listing.resource] || 0)}/${resourceCap()}，買入會溢出浪費。先消耗或升級倉庫（未扣款）。`);
+    render(); return;
+  }
   if (!payCost(listing.cost)) return;
   if (listing.kind === 'potion') {
     state.potions[listing.potion] = (state.potions[listing.potion] || 0) + listing.amount;
@@ -12205,7 +12313,10 @@ function renderMarket() {
   ensureMarket();
   const listings = state.market.listings.map(listing => {
     const cost = resourceEntriesText(listing.cost, { sep: ' / ' });
-    const afford = listing.sold ? { enough: false, hint: '已成交' } : resourceCostState(listing.cost);
+    const overflow = listing.sold ? 0 : marketOverflow(listing); // v1218 倉庫會溢出就擋下購買
+    const afford = listing.sold ? { enough: false, hint: '已成交' }
+      : overflow > 0 ? { enough: false, hint: `倉庫空間不足（${state.resources[listing.resource] || 0}/${resourceCap()}）` }
+      : resourceCostState(listing.cost);
     const disabled = listing.sold || !afford.enough;
     // v822：原本標題、價格、按鈕三段各自拉開，一屏只看得到兩張卡；
     // 改成「圖示徽章＋標題／價格列／購買鈕」一列式，價格與材料狀態拆成兩顆 tag。
@@ -12609,14 +12720,24 @@ function equipmentActionButtons(e) {
       <button data-action="refine-equipment" data-id="${e.uid}" ${refineDisabled ? 'disabled' : ''}>${refineDisabled ? `強化｜${upgrade.refine.hint}` : '強化'}</button>
       <button data-action="reforge-equipment" data-id="${e.uid}" ${reforgeDisabled ? 'disabled' : ''}>${reforgeDisabled ? `重鑄｜${upgrade.reforge.hint}` : '重鑄'}</button>
       ${state.day >= 20 && coinRefine ? `<button data-action="coin-refine-equipment" data-id="${e.uid}" ${coinRefineState.enough ? '' : 'disabled'} title="金幣精煉：代替礦石/鐵（第20天開放）">金幣精煉｜${coinRefine.coin}金${coinRefineState.enough ? '' : `｜${coinRefineState.hint}`}</button>` : ''}
+      ${godmetalRefineNeed(e) ? (() => { const need = godmetalRefineNeed(e); const have = state.resources.godmetal || 0; const sc = godmetalSynthCost(); const st = resourceCostState(sc);
+        return `<div class="muted"><img class="style-icon" src="../assets/icons/drops/drop-godmetal.webp" alt="">傳說以上精煉需神色金屬 ×${need}（持有 ${have}）${have < need ? '，缺少神色金屬' : ''}</div>`
+          + `<button data-action="craft-godmetal" ${st.enough ? '' : 'disabled'} title="合成神色金屬：一般強化素材＋金幣">合成神色金屬｜${resourceEntriesText(sc, { sep: ' / ' })}${st.enough ? '' : `｜${st.hint}`}</button>`; })() : ''}
       ${`<div class="set-reforge"><div class="muted">詞條流派重鑄｜選流派決定副屬性，同流派2件啟動加成</div>`
         + Object.entries(SET_REFORGE).map(([key, plan]) => {
           const st = resourceCostState(plan.cost);
           return `<button data-action="reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="${st.hint}"><img class="style-icon" src="../assets/icons/styles/style-${key}.webp" alt="">${plan.name}｜${plan.hint}｜${resourceEntriesText(plan.cost, { sep: ' / ' })}${st.enough ? '' : `｜${st.hint}`}</button>`;
-        }).join('') + (state.day >= 20 ? Object.entries(SET_REFORGE).map(([key, plan]) => {
-          const c = coinReforgeCost(); const st = resourceCostState(c);
-          return `<button data-action="coin-reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="金幣重鑄：代替廢料/精華，雙擲取高（第20天開放）"><img class="style-icon" src="../assets/icons/styles/style-${key}.webp" alt="">金幣重鑄·${plan.name}｜${c.coin}金${st.enough ? '' : `｜${st.hint}`}</button>`;
-        }).join('') : '') + `</div>`}
+        }).join('') + (state.day >= 20 ? (() => {
+          const locks = reforgeLocksFor(e);
+          const lockUi = subStatLockKeys(e).length
+            ? `<div class="muted">鎖能力（最多2條，鎖定保留、其他重擲；鎖1條 ${coinReforgeCost(1).coin}金、鎖2條 ${coinReforgeCost(2).coin}金）</div>`
+              + subStatLockKeys(e).map(k => `<label class="reforge-lock"><input type="checkbox" data-action="toggle-reforge-lock" data-id="${e.uid}" data-key="${k}" ${locks.includes(k) ? 'checked' : ''}>鎖 ${subStatLockLabel(e, k)}</label>`).join('')
+            : '';
+          return lockUi + Object.entries(SET_REFORGE).map(([key, plan]) => {
+            const c = coinReforgeCost(locks.length); const st = resourceCostState(c);
+            return `<button data-action="coin-reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="金幣重鑄：代替廢料/精華，雙擲取高${locks.length ? `，鎖${locks.length}條` : ''}（第20天開放）"><img class="style-icon" src="../assets/icons/styles/style-${key}.webp" alt="">金幣重鑄·${plan.name}${locks.length ? `（鎖${locks.length}）` : ''}｜${c.coin}金${st.enough ? '' : `｜${st.hint}`}</button>`;
+          }).join('');
+        })() : '') + `</div>`}
       <button data-action="upgrade-equipment" data-id="${e.uid}" ${upgradeDisabled ? 'disabled' : ''}>${upgradeDisabled ? `升階｜${owner ? '已裝備中' : e.locked ? '已鎖定' : !upgrade.nextQuality ? '已滿階' : dupCount === 0 ? '缺同名裝備' : upgrade.upgrade.hint}` : '升階'}</button>
       <button data-action="lock-equipment" data-id="${e.uid}">${e.locked ? '解鎖裝備' : '鎖定裝備'}</button>
       <button data-action="decompose-equipment" data-id="${e.uid}" ${owner || e.locked ? 'disabled' : ''}>${owner ? '分解｜已裝備中' : e.locked ? '分解｜已鎖定' : '分解換材料'}</button>${refineOreNote}`;
@@ -13988,10 +14109,12 @@ document.addEventListener('click', (ev) => {
   if (action === 'upgrade-facility') return upgradeFacility(id);
   if (action === 'refine-equipment') return refineEquipment(id);
   if (action === 'coin-refine-equipment') return coinRefineEquipment(id); // v1217
+  if (action === 'craft-godmetal') return craftGodmetal(); // v1218 神色金屬合成
   if (action === 'affection-gift') return giveAffectionGift(id); // v1217
   if (action === 'reforge-equipment') return reforgeEquipment(id);
   if (action === 'reforge-set') return reforgeSetPiece(id, btn.dataset.dir);
   if (action === 'coin-reforge-set') return coinReforgeSetPiece(id, btn.dataset.dir); // v1217
+  if (action === 'toggle-reforge-lock') return toggleReforgeLock(id, btn.dataset.key); // v1218 鎖能力勾選
   if (action === 'upgrade-equipment') return upgradeEquipment(id);
   if (action === 'decompose-loose-gear') return decomposeLooseGear();
   if (action === 'decompose-equipment') return decomposeEquipment(id);
@@ -14308,8 +14431,17 @@ if (
     refineEquipment,
     coinRefineEquipment,
     coinRefineCost,
+    craftGodmetal,
+    godmetalRefineNeed,
+    godmetalSynthCost,
+    refineCostFor,
+    refineEquipment,
     coinReforgeSetPiece,
     coinReforgeCost,
+    toggleReforgeLock,
+    reforgeLocksFor,
+    subStatLockKeys,
+    ensureMarket,
     giveAffectionGift,
     affectionGiftState,
     affectionGiftCost,

@@ -18,13 +18,13 @@ const BOSS_PHASE_HINT = 'Boss 階段：HP ≤70% 進入 P2（減傷 9%、攻擊 
 const RESOURCE_LABELS = {
   food: '食物', wood: '木材', stone: '石頭', iron: '鐵礦', leather: '皮革',
   dust: '魔力粉塵', essence: '結晶', coin: '金幣', ore: '強化礦石',
-  shard: '卡片碎片', scrap: '裝備碎片', plank: '精製木材', stoneblock: '砌石'
+  shard: '卡片碎片', scrap: '裝備碎片', plank: '精製木材', stoneblock: '砌石', godmetal: '神色金屬' // v1218 傳說以上精煉材料
 };
 // v848：13 顆資源 chip 原本自動換行成 5+4+3+1，最後一顆「砌石」孤零零一行，
 // 而且生產資源與素材混在一起看不出分類。改成三組橫排（生產／素材／建材）＋通貨。
 const RESOURCE_GROUPS = [
   { key: 'produce', label: '生產', ids: ['food', 'wood', 'stone', 'iron', 'leather'] },
-  { key: 'material', label: '素材', ids: ['dust', 'essence', 'ore', 'shard', 'scrap'] },
+  { key: 'material', label: '素材', ids: ['dust', 'essence', 'ore', 'shard', 'scrap', 'godmetal'] },
   { key: 'build', label: '建材', ids: ['plank', 'stoneblock'] }
 ];
 const POTION_DEFS = {
@@ -34,7 +34,7 @@ const POTION_DEFS = {
 const RESOURCE_ICONS = {
   food: '食', wood: '木', stone: '石', iron: '鐵', leather: '皮',
   dust: '塵', essence: '精', coin: '金', ore: '礦',
-  shard: '片', scrap: '廢', plank: '板', stoneblock: '磚'
+  shard: '片', scrap: '廢', plank: '板', stoneblock: '磚', godmetal: '神'
 };
 const ATTACK_TYPE_LABELS = {
   physical: '物理', pierce: '穿刺', fire: '火焰', holy: '神聖', poison: '毒素',
