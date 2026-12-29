@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1207';
+const APP_VERSION = 'prototype-1208';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -7970,6 +7970,7 @@ function processedCost(level, keys) {
   return Object.fromEntries(keys.map(key => [key, tier]));
 }
 
+// v1208 建築/倉庫後期盤點：升級成本線性（生產木18/石12/鐵4×等級、加工材等級-1、Lv6起礦石回流），倉庫上限120+放置等級×80、金幣不設上限
 function buildingUpgradeCost(id, level) {
   return {
     wood: 18 * level,
