@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1216';
+const APP_VERSION = 'prototype-1217';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -895,7 +895,7 @@ function normalizeState(s) {
     'uid', 'job', 'rarity', 'name', 'icon', 'type', 'level', 'exp', 'advanceStage', 'injured', 'position',
     'attackType', 'draft', 'branch', 'isPlayer', 'rarityMult', 'assignment', 'jobBase', 'worldSkillCooldown', 'starter',
     // 手動移到候補的角色要記住，否則名額一空就被自動召回，「騰名額」等於白做。
-    'manualReserve', 'stars', 'starRune', 'affection' // v1185 星紋覺醒、v1206 好感度進白名單
+    'manualReserve', 'stars', 'starRune', 'affection', 'giftDay' // v1185 星紋、v1206 好感度、v1217 好感度禮物每日記錄進白名單
   ]);
   const usedRosterUids = globalUidUsed;
   // 候補名單先併回 roster 一起跑正規化，避免候補角色長期不受檢查（名額外但已入隊）
@@ -922,6 +922,7 @@ function normalizeState(s) {
     h.advanceStage = Math.max(0, Math.min(4, Math.round(Number(h.advanceStage) || 0)));
     h.stars = Math.max(0, Math.min(HERO_STAR_MAX, Math.round(Number(h.stars) || 0)));
     h.affection = Math.max(0, Math.min(999, Math.round(Number(h.affection) || 0))); // v1206 好感度舊檔預設0不回滾
+    h.giftDay = nonNegativeInt(h.giftDay); // v1217 禮物每日記錄，舊檔缺欄位預設0
     h.injured = Boolean(h.injured);
     h.position = POSITIONS[h.position] ? h.position : defaultPosition(h.job);
     h.attackType = job.attackType;
@@ -1642,6 +1643,30 @@ function gainAffection(heroes, amount, sourceLabel) {
   if (ups.length) addLog(`好感度（${sourceLabel}）：${ups.join('；')}。`);
   return ups;
 }
+// v1217 後期金幣消耗（楊城市拍板「加金幣消耗」）：第20天起開放，綁變強/省材料，不做逼刷牆。
+// 好感度禮物：每位同伴每日1次 +5點，價格隨階級/天數上升（第30天2階6250金）。
+function affectionGiftCost(hero) { return 2500 + heroAffectionTier(hero) * 1500 + state.day * 25; }
+function affectionGiftState(hero) {
+  const cost = { coin: affectionGiftCost(hero) };
+  const locked = state.day < 20;
+  const used = Number(hero?.giftDay) === state.day;
+  const maxed = heroAffection(hero) >= 150;
+  const resource = resourceCostState(cost);
+  return { cost, locked, used, maxed, resource, disabled: locked || used || maxed || !resource.enough,
+    hint: locked ? '第20天開放' : used ? '今日已送' : maxed ? '已滿階' : resource.hint };
+}
+function giveAffectionGift(heroId) {
+  const hero = heroById(heroId);
+  if (!hero || hero.isPlayer) return;
+  const gift = affectionGiftState(hero);
+  if (gift.disabled) { addLog(`好感度禮物：${gift.hint}。`); render(); return; }
+  if (!payCost(gift.cost)) return;
+  hero.giftDay = state.day;
+  gainAffection([hero], 5, '好感度禮物');
+  addLog(`送出好感度禮物給 ${hero.name}（-${gift.cost.coin} 金幣，好感度+5，現 ${heroAffection(hero)} 點）。`);
+  afterChange();
+  refreshRelatedModal();
+}
 function starterAddHero(jobId, rarityId) {
   const dupe = [...state.roster, ...(state.reserveRoster || [])].some(h => h.job === jobId);
   if (dupe) {
@@ -1983,6 +2008,7 @@ function makeCharacter(jobId, rarityId, owner = state) {
     advanceStage: 0,
     stars: 0,
     affection: 0, // v1206 好感度
+    giftDay: 0, // v1217 好感度禮物每日記錄
     injured: false,
     assignment: 'idle',
     jobBase,
@@ -7977,22 +8003,22 @@ function buildingUpgradeCost(id, level) {
     stone: 12 * level,
     iron: 4 * level,
     ...processedCost(level, ['plank', 'stoneblock']),
-    ...(level >= 6 ? { ore: level - 5 } : {}) // v1189 第二章材料回流升級建築
+    ...(level >= 6 ? { ore: level - 5, coin: 400 * (level - 5) * (level - 5) } : {}) // v1189 材料回流、v1217 高階建築金幣消耗（Lv6起，Lv9→10為6400金）
   };
 }
 
 function defenseUpgradeCost(type, level) {
   return {
-    wall: { stone: 20 * level, iron: 8 * level, ...processedCost(level, ['stoneblock']) },
-    tower: { wood: 20 * level, stone: 10 * level, iron: 4 * level, leather: 2 * level, ...processedCost(level, ['plank']) },
-    barracks: { iron: 10 * level, coin: 20 * level, ...(level >= 6 ? { shard: level - 5 } : {}) }
+    wall: { stone: 20 * level, iron: 8 * level, ...processedCost(level, ['stoneblock']), ...(level >= 6 ? { coin: 400 * (level - 5) * (level - 5) } : {}) },
+    tower: { wood: 20 * level, stone: 10 * level, iron: 4 * level, leather: 2 * level, ...processedCost(level, ['plank']), ...(level >= 6 ? { coin: 400 * (level - 5) * (level - 5) } : {}) },
+    barracks: { iron: 10 * level, coin: 20 * level + (level >= 6 ? 400 * (level - 5) * (level - 5) : 0), ...(level >= 6 ? { shard: level - 5 } : {}) }
   }[type] || {};
 }
 
 function facilityUpgradeCost(type, level) {
   return {
-    warehouse: { wood: 15 * level, stone: 10 * level, coin: 20 * level, ...processedCost(level, ['plank', 'stoneblock']) },
-    trap: { wood: 12 * level, iron: 6 * level, leather: 2 * level, scrap: 2 * level, ...processedCost(level, ['plank']) }
+    warehouse: { wood: 15 * level, stone: 10 * level, coin: 20 * level + (level >= 6 ? 400 * (level - 5) * (level - 5) : 0), ...processedCost(level, ['plank', 'stoneblock']) },
+    trap: { wood: 12 * level, iron: 6 * level, leather: 2 * level, scrap: 2 * level, ...processedCost(level, ['plank']), ...(level >= 6 ? { coin: 400 * (level - 5) * (level - 5) } : {}) }
   }[type] || {};
 }
 
@@ -10263,6 +10289,21 @@ function refineEquipment(equipId) {
   refreshRelatedModal();
 }
 
+// v1217 金幣精煉：第20天起可用金幣代替礦石/鐵精煉（省材料），價格隨精煉等級陡升
+// （第30天 +0→1 為2700金、+9→10 為13500金，單件0→10合計約8.1萬金）。
+function coinRefineCost(eq) { return eq && eq.refine < 10 ? { coin: 1200 * (eq.refine + 1) + state.day * 50 } : null; }
+function coinRefineEquipment(equipId) {
+  const eq = equipById(equipId);
+  if (!eq || eq.refine >= 10) return;
+  if (state.day < 20) { addLog('金幣精煉第20天開放。'); render(); return; }
+  const cost = coinRefineCost(eq);
+  if (!payCost(cost)) return;
+  eq.refine += 1;
+  state.stats.refined += 1;
+  addLog(`${eq.name} 金幣精煉至 +${eq.refine}（-${cost.coin} 金幣，省下礦石/鐵）。`);
+  afterChange();
+  refreshRelatedModal();
+}
 function decomposeReward(eq) {
   const base = DECOMPOSE_REWARDS[eq?.quality] || DECOMPOSE_REWARDS.common;
   const refine = Number(eq?.refine) || 0;
@@ -10403,6 +10444,24 @@ function reforgeSetPiece(equipId, dir) {
   refreshRelatedModal();
 }
 
+// v1217 金幣詞條重鑄：第20天起可用金幣代替廢料/精華選流派重鑄，且雙擲取高（省材料＋變強）。
+function coinReforgeCost() { return { coin: 6000 + state.day * 100 }; }
+function coinReforgeSetPiece(equipId, dir) {
+  const eq = equipById(equipId);
+  const plan = SET_REFORGE[dir];
+  if (!eq || !plan) return;
+  if (state.day < 20) { addLog('金幣詞條重鑄第20天開放。'); render(); return; }
+  const cost = coinReforgeCost();
+  if (!payCost(cost)) return;
+  const score = sub => Object.values(sub || {}).reduce((a, v) => a + (typeof v === 'number' ? v : Object.values(v || {}).reduce((x, y) => x + y, 0)), 0);
+  const a = rollDirectedSubStats(eq.slot, dir);
+  const b = rollDirectedSubStats(eq.slot, dir);
+  eq.subStats = score(b) > score(a) ? b : a;
+  eq.affixStyle = dir;
+  addLog(`金幣詞條重鑄：「${eq.name}」→ ${plan.name}（-${cost.coin} 金幣，省廢料/精華，雙擲取高）；同流派2件啟動流派加成。`);
+  afterChange();
+  refreshRelatedModal();
+}
 function reforgeEquipment(equipId) {
   const eq = equipById(equipId);
   if (!eq) return;
@@ -12017,6 +12076,15 @@ function ensureMarket() {
       { id: state.uid++, kind: 'resource', resource: 'scrap', amount: 10, cost: { coin: 200 + state.day * 10 } }
     );
   }
+  // v1217 後期金幣消耗：市集稀有素材大包（第20天起每日限量，價格隨天數漲；
+  // 第30天結晶大包7000＋卡碎大包5900＋礦石大包5100＝18000金/天，連同既有限量約21500金/天）。
+  if (state.day >= 20) {
+    listings.push(
+      { id: state.uid++, kind: 'resource', resource: 'essence', amount: 5, cost: { coin: 4000 + state.day * 100 } },
+      { id: state.uid++, kind: 'resource', resource: 'shard', amount: 15, cost: { coin: 3500 + state.day * 80 } },
+      { id: state.uid++, kind: 'resource', resource: 'ore', amount: 15, cost: { coin: 3000 + state.day * 70 } }
+    );
+  }
   state.market = { day: state.day, listings };
 }
 
@@ -12155,7 +12223,7 @@ function renderMarket() {
       <div class="item-actions"><button data-action="market-buy" data-id="${listing.id}" ${disabled ? 'disabled' : ''}>購買</button></div>
     </div>`;
   }).join('');
-  return `<h3>世界交易所</h3><p class="market-sub">${state.day >= 10 ? '藥水＋每日限量強化素材' : 'HP／SP 藥水'}｜金幣 ${Math.floor(state.resources.coin)}｜第 ${state.day} 天</p>
+  return `<h3>世界交易所</h3><p class="market-sub">${state.day >= 20 ? '藥水＋限量素材＋稀有大包' : state.day >= 10 ? '藥水＋每日限量強化素材' : 'HP／SP 藥水'}｜金幣 ${Math.floor(state.resources.coin)}｜第 ${state.day} 天</p>
     <details class="market-note" ${state.ui?.marketNoteOpen?'open':''} ontoggle="state.ui.marketNoteOpen=this.open"><summary>說明</summary><p class="muted">每天更新商品，購買後當天不再上架</p></details>
     <div class="card-row market-row">${listings}</div>`;
 }
@@ -12435,6 +12503,7 @@ function heroCard(h, opts = {}) {
     ${promoteButton}
     ${runeButton}
     ${positionButtons}
+    ${!h.isPlayer && state.day >= 20 ? (() => { const g = affectionGiftState(h); return `<button data-action="affection-gift" data-id="${h.uid}" ${g.disabled ? 'disabled' : ''} title="好感度禮物 +5點（每位同伴每日1次）"><img class="style-icon" src="${AFFECTION_ICON}" alt="">禮物 +5｜${g.cost.coin}金${g.disabled ? `｜${g.hint}` : ''}</button>`; })() : ''}
     ${h.isPlayer ? '' : `<button data-action="to-reserve" data-id="${h.uid}" ${state.roster.length <= 1 ? 'disabled' : ''} title="移到候補名單，騰出名額給新同伴；隨時可以召回">移至候補</button>`}
     ${h.injured ? `<button data-action="heal" data-id="${h.uid}">治療（10 食物）</button>` : ''}`;
   return `<div class="unit-card hero-card rarity-border-${h.rarity}${collapsed ? ' is-collapsed' : ''}">
@@ -12531,17 +12600,23 @@ function equipmentActionButtons(e) {
     : '';
   const punchDisabled = !upgrade.punchable || !upgrade.punch.enough;
   const reforgeDisabled = !upgrade.reforge.enough;
+  const coinRefine = coinRefineCost(e);
+  const coinRefineState = coinRefine ? resourceCostState(coinRefine) : null;
   return `
       <button data-action="equip" data-id="${e.uid}" ${equipDisabled ? 'disabled' : ''}>${equipLabel}</button>
       <button data-action="socket-ui" data-id="${e.uid}">鑲嵌卡片</button>
       <button data-action="punch-socket" data-id="${e.uid}" ${punchDisabled ? 'disabled' : ''}>${upgrade.punchable ? (punchDisabled ? `打孔｜${upgrade.punch.hint}` : `打孔 ${Math.round(punchChance(e) * 100)}%`) : '孔位已滿'}</button>
       <button data-action="refine-equipment" data-id="${e.uid}" ${refineDisabled ? 'disabled' : ''}>${refineDisabled ? `強化｜${upgrade.refine.hint}` : '強化'}</button>
       <button data-action="reforge-equipment" data-id="${e.uid}" ${reforgeDisabled ? 'disabled' : ''}>${reforgeDisabled ? `重鑄｜${upgrade.reforge.hint}` : '重鑄'}</button>
+      ${state.day >= 20 && coinRefine ? `<button data-action="coin-refine-equipment" data-id="${e.uid}" ${coinRefineState.enough ? '' : 'disabled'} title="金幣精煉：代替礦石/鐵（第20天開放）">金幣精煉｜${coinRefine.coin}金${coinRefineState.enough ? '' : `｜${coinRefineState.hint}`}</button>` : ''}
       ${`<div class="set-reforge"><div class="muted">詞條流派重鑄｜選流派決定副屬性，同流派2件啟動加成</div>`
         + Object.entries(SET_REFORGE).map(([key, plan]) => {
           const st = resourceCostState(plan.cost);
           return `<button data-action="reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="${st.hint}"><img class="style-icon" src="../assets/icons/styles/style-${key}.webp" alt="">${plan.name}｜${plan.hint}｜${resourceEntriesText(plan.cost, { sep: ' / ' })}${st.enough ? '' : `｜${st.hint}`}</button>`;
-        }).join('') + `</div>`}
+        }).join('') + (state.day >= 20 ? Object.entries(SET_REFORGE).map(([key, plan]) => {
+          const c = coinReforgeCost(); const st = resourceCostState(c);
+          return `<button data-action="coin-reforge-set" data-id="${e.uid}" data-dir="${key}" ${st.enough ? '' : 'disabled'} title="金幣重鑄：代替廢料/精華，雙擲取高（第20天開放）"><img class="style-icon" src="../assets/icons/styles/style-${key}.webp" alt="">金幣重鑄·${plan.name}｜${c.coin}金${st.enough ? '' : `｜${st.hint}`}</button>`;
+        }).join('') : '') + `</div>`}
       <button data-action="upgrade-equipment" data-id="${e.uid}" ${upgradeDisabled ? 'disabled' : ''}>${upgradeDisabled ? `升階｜${owner ? '已裝備中' : e.locked ? '已鎖定' : !upgrade.nextQuality ? '已滿階' : dupCount === 0 ? '缺同名裝備' : upgrade.upgrade.hint}` : '升階'}</button>
       <button data-action="lock-equipment" data-id="${e.uid}">${e.locked ? '解鎖裝備' : '鎖定裝備'}</button>
       <button data-action="decompose-equipment" data-id="${e.uid}" ${owner || e.locked ? 'disabled' : ''}>${owner ? '分解｜已裝備中' : e.locked ? '分解｜已鎖定' : '分解換材料'}</button>${refineOreNote}`;
@@ -13912,8 +13987,11 @@ document.addEventListener('click', (ev) => {
   if (action === 'place-production-set') return placeProductionSet();
   if (action === 'upgrade-facility') return upgradeFacility(id);
   if (action === 'refine-equipment') return refineEquipment(id);
+  if (action === 'coin-refine-equipment') return coinRefineEquipment(id); // v1217
+  if (action === 'affection-gift') return giveAffectionGift(id); // v1217
   if (action === 'reforge-equipment') return reforgeEquipment(id);
   if (action === 'reforge-set') return reforgeSetPiece(id, btn.dataset.dir);
+  if (action === 'coin-reforge-set') return coinReforgeSetPiece(id, btn.dataset.dir); // v1217
   if (action === 'upgrade-equipment') return upgradeEquipment(id);
   if (action === 'decompose-loose-gear') return decomposeLooseGear();
   if (action === 'decompose-equipment') return decomposeEquipment(id);
@@ -14228,6 +14306,18 @@ if (
     promoteHero,
     chooseBranch,
     refineEquipment,
+    coinRefineEquipment,
+    coinRefineCost,
+    coinReforgeSetPiece,
+    coinReforgeCost,
+    giveAffectionGift,
+    affectionGiftState,
+    affectionGiftCost,
+    renderMarket,
+    buyListing,
+    buildingUpgradeCost,
+    defenseUpgradeCost,
+    facilityUpgradeCost,
     upgradeSocketCard,
     healHero,
     worldExpeditionPreview,
