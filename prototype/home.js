@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1206';
+const APP_VERSION = 'prototype-1207';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -9290,6 +9290,7 @@ function openTitleMenu() {
 const DAILY_GIFT = { coin: 120, dust: 10, stamina: 30 };
 // 實測 D154：金幣 76,228、體力永遠卡在 160（上限），十連一次要 40 體力，
 // 結果玩家手上滿滿的金幣卻什麼都不能做，抽卡被體力鎖死。給「金幣換體力」。
+// v1207 體力/鍛造後期盤點：上限160早晨全滿、野外15/首領25、購買500金+10每日3次
 const STAMINA_PURCHASE = { coin: 500, stamina: 10, dailyLimit: 3 };
 function staminaPurchaseInfo() {
   const today = localDayKey();
