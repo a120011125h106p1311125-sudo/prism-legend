@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1253';
+const APP_VERSION = 'prototype-1255';
 // 體力上限：原本 100。實測一天只夠兩次十連（40×2）加一次野外（15），
 // 玩家按完兩次十連就整整一天不能做事。160 讓「十連 ×2 + 野外 ×2」或「十連 ×3」變可行。
 const STAMINA_MAX = 160;
@@ -14364,12 +14364,21 @@ if (
     if (!swHadController) return;
     // 戰鬥進行中先不重載，等這一輪結束後玩家自己刷新，避免斷線感。
     if (battleInProgress()) return;
-    // v1188 SW 更新永不 reload：標題階段重載一樣是首次進入彈回標題（v1187 只擋已進遊戲未全擋）；新版下次開啟生效
-    try { addLog('新版本已就緒，下次開啟遊戲生效（本次不中斷）。'); if (enteredGame) render(); } catch(e){}
+    // v1255 跨版更新：新 SW 接手且非戰鬥中就自動重載一次拿新版，
+    // 用 sessionStorage 擋重複重載；戰鬥中仍不中斷，下次開啟生效。
+    try {
+      const reloadKey = 'prism-sw-reloaded-' + APP_VERSION;
+      if (sessionStorage.getItem(reloadKey)) return;
+      sessionStorage.setItem(reloadKey, '1');
+    } catch(e){}
+    location.reload();
     return;
   });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
+    // v1255：sw.js 帶版號且 updateViaCache none，避免瀏覽器 HTTP 快取
+    // 餵舊 sw.js 導致跨版一直停在舊版；註冊後主動 update() 立刻查新版。
+    navigator.serviceWorker.register('./sw.js?v=1255', { updateViaCache: 'none' })
+      .then(reg => reg.update())
       .catch(err => console.warn('Service worker registration failed:', err));
   });
 }

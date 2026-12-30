@@ -1,4 +1,4 @@
-const CACHE = 'prism-home-pwa-v1253';
+const CACHE = 'prism-home-pwa-v1255';
 // v883：sprite／角色圖改 WebP 衍生檔並延遲載入，不再 precache 全部圖檔；
 // 首次用到時由下方 fetch handler 的 runtime cache 接手，離線也能重播已看過的圖。
 const CORE = [
@@ -45,7 +45,7 @@ self.addEventListener('fetch', event => {
 
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-store' })
         .then(response => {
           const copy = response.clone();
           caches.open(CACHE).then(cache => cache.put('./index.html', copy));
@@ -56,8 +56,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  const isCode = /\.(?:html|js|css|webmanifest)(?:\?|$)/.test(event.request.url);
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, isCode ? { cache: 'no-store' } : undefined)
       .then(response => {
         if (!response || response.status !== 200 || response.type !== 'basic') return response;
         const copy = response.clone();
