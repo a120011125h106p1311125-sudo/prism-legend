@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1342';
+const APP_VERSION = 'prototype-1343';
 // v1257 跨版自癒：index 已是新版（script ?v= 較新）但 home.js 還是舊版時，
 // 代表部署/CDN 檔案不一致；自動帶版號重載一次拿齊新檔，sessionStorage 擋迴圈。
 try {
@@ -327,7 +327,7 @@ function defaultState() {
     settings: { staminaReminder: true, soundMuted: false, language: 'zh-TW' },
     staminaReminderSnoozed: false,
     admin: false,
-    partyPromptSkipped: false, // v1342 探索前編成提示跳過記憶
+    partyPromptSkipped: false, // v1343 探索前編成提示跳過記憶
     warehouseExpansions: 0, // v1221 倉庫付費擴充次數（楊城市拍板「好，倉庫擴充花金幣買」）
     resources: { food: 30, wood: 45, stone: 30, iron: 12, leather: 2, dust: 0, essence: 0, coin: 100, ore: 0, shard: 2, scrap: 4, plank: 0, stoneblock: 0, godmetal: 0 }, // v1218 神色金屬，舊檔 normalize 預設0
     roster: [],
@@ -7355,7 +7355,7 @@ function startWorldSkirmish(autoEngage = true, isBoss = false) {
     openWorldPartyAdvisor();
     return false;
   }
-  // v1342 正常練根源修復：新同伴 idle 不會自動上場。探索/首領前若遠征未滿且有可用 idle，先跳名單預填；守軍不進預填。
+  // v1343 正常練根源修復：新同伴 idle 不會自動上場。探索/首領前若遠征未滿且有可用 idle，先跳名單預填；守軍不進預填。
   const idleCompanions = state.roster.filter(h => !h.isPlayer && !h.injured && h.assignment === 'idle');
   if (!state.partyPromptSkipped && worldCompanions().length < worldCompanionCap() && idleCompanions.length && w.mode === 'idle') {
     pendingSkirmish = { isBoss: !!isBoss };
@@ -9846,7 +9846,7 @@ function recruit(count = 1) {
   const shardGain = results.reduce((sum, r) => sum + (r.bonusShard || 0), 0);
   const essenceGain = results.reduce((sum, r) => sum + (r.bonusEssence || 0), 0);
   const starGain = results.filter(r => r.starUp).map(r => `${r.starUp.name}→${r.starUp.stars}星`).join('、');
-  state.partyPromptSkipped = false; // v1342 新召喚清除編成提示跳過
+  state.partyPromptSkipped = false; // v1343 新召喚清除編成提示跳過
   addLog(`召喚 ${results.length} 次：${results.map(r => `${r.starUp ? '升星' : r.duplicate ? '重複' : '新'} ${r.icon} ${r.jobName}（${RARITIES[r.rarityId].name}）`).join('、')}`
     + `${starGain ? `；升星 ${starGain}` : ''}${shardGain ? `；滿星重複轉卡片碎片 +${shardGain}` : ''}${essenceGain ? `、結晶 +${essenceGain}` : ''}`);
   pendingRecruit = {
@@ -10187,7 +10187,7 @@ function openWorldPartyAdvisor() {
     addLog(`🩹 先休養 ${hurt.length} 名傷兵（免費）：${hurt.map(h => h.name).join('、')} 已恢復。`);
   }
   partyDraft = worldDefenders().map(h => h.uid);
-  // v1342 預填 idle 補滿（依戰力），守軍/生產/world 以外不進預填；上限依 cap。
+  // v1343 預填 idle 補滿（依戰力），守軍/生產/world 以外不進預填；上限依 cap。
   const idleFill = state.roster.filter(h => !h.isPlayer && !h.injured && h.assignment === 'idle').sort((a,b)=>combatPower(b)-combatPower(a));
   for (const h of idleFill) { if (partyDraft.length >= worldCompanionCap() + 1) break; if (!partyDraft.includes(h.uid)) partyDraft.push(h.uid); }
   // v857：新局第一次按「探索野外」時 worldDefenders() 是空的 → 名單 0 人，
@@ -14409,7 +14409,7 @@ if (
   window.addEventListener('load', () => {
     // v1255：sw.js 帶版號且 updateViaCache none，避免瀏覽器 HTTP 快取
     // 餵舊 sw.js 導致跨版一直停在舊版；註冊後主動 update() 立刻查新版。
-    navigator.serviceWorker.register('./sw.js?v=1342', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('./sw.js?v=1343', { updateViaCache: 'none' })
       .then(reg => reg.update())
       .catch(err => console.warn('Service worker registration failed:', err));
   });
