@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1336';
+const APP_VERSION = 'prototype-1338';
 // v1257 跨版自癒：index 已是新版（script ?v= 較新）但 home.js 還是舊版時，
 // 代表部署/CDN 檔案不一致；自動帶版號重載一次拿齊新檔，sessionStorage 擋迴圈。
 try {
@@ -327,6 +327,7 @@ function defaultState() {
     settings: { staminaReminder: true, soundMuted: false, language: 'zh-TW' },
     staminaReminderSnoozed: false,
     admin: false,
+    partyPromptSkipped: false, // v1338 探索前編成提示跳過記憶
     warehouseExpansions: 0, // v1221 倉庫付費擴充次數（楊城市拍板「好，倉庫擴充花金幣買」）
     resources: { food: 30, wood: 45, stone: 30, iron: 12, leather: 2, dust: 0, essence: 0, coin: 100, ore: 0, shard: 2, scrap: 4, plank: 0, stoneblock: 0, godmetal: 0 }, // v1218 神色金屬，舊檔 normalize 預設0
     roster: [],
@@ -418,7 +419,7 @@ function normalizeState(s) {
     // 角色圖鑑收集記錄（jobId -> 累計次數）。原本完全不在白名單裡，抽到什麼都會被存檔正規化刪掉。
     'codex',
     // 玩家二次確認重開/匯入低天數後允許的最高天數標記，沒它重載會被自動還原最高進度。
-    'regressionAckMax', 'saveStamp', 'warehouseExpansions' // v1221 倉庫擴充次數白名單
+    'regressionAckMax', 'saveStamp', 'warehouseExpansions', 'partyPromptSkipped' // v1221 倉庫擴充次數白名單
   ]);
   Object.keys(s).forEach(key => { if (!allowedTopLevelStateKeys.has(key)) delete s[key]; });
   const nonNegativeInt = value => {
@@ -525,6 +526,7 @@ function normalizeState(s) {
   };
   // v1221 倉庫擴充花金幣買：基礎上限120，第20天起每次+60、價格20000起每次+15000；
   // v1220 舊檔第20天起已免費300且無此欄位，視同已擴3次不縮上限、不回滾，之後再擴照第4次價格。
+  s.partyPromptSkipped = s.partyPromptSkipped === true;
   s.warehouseExpansions = s.warehouseExpansions === undefined
     ? ((Number(s.day) || 1) >= 20 ? 3 : 0)
     : Math.min(99, nonNegativeInt(s.warehouseExpansions));
@@ -7353,6 +7355,14 @@ function startWorldSkirmish(autoEngage = true, isBoss = false) {
     openWorldPartyAdvisor();
     return false;
   }
+  // v1338 正常練根源修復：新同伴 idle 不會自動上場。探索/首領前若遠征未滿且有可用 idle，先跳名單預填；守軍不進預填。
+  const idleCompanions = state.roster.filter(h => !h.isPlayer && !h.injured && h.assignment === 'idle');
+  if (!state.partyPromptSkipped && worldCompanions().length < worldCompanionCap() && idleCompanions.length && w.mode === 'idle') {
+    pendingSkirmish = { isBoss: !!isBoss };
+    addLog(`還有 ${idleCompanions.length} 名同伴待命未上場：先確認出征名單，守軍不會被抽走。`);
+    openWorldPartyAdvisor();
+    return false;
+  }
   if (isBoss && !defenders().length) { addLog('挑戰區域首領前，先派一名角色駐守家園；首領會考驗守城與遠征雙線培養。'); render(); return false; }
   if (w.mode === 'combat') { addLog('大世界遭遇戰進行中。'); render(); return false; }
   if (w.mode === 'roam') { addLog('野外怪物已出現，自動索敵中。'); render(); return false; }
@@ -9836,6 +9846,7 @@ function recruit(count = 1) {
   const shardGain = results.reduce((sum, r) => sum + (r.bonusShard || 0), 0);
   const essenceGain = results.reduce((sum, r) => sum + (r.bonusEssence || 0), 0);
   const starGain = results.filter(r => r.starUp).map(r => `${r.starUp.name}→${r.starUp.stars}星`).join('、');
+  state.partyPromptSkipped = false; // v1338 新召喚清除編成提示跳過
   addLog(`召喚 ${results.length} 次：${results.map(r => `${r.starUp ? '升星' : r.duplicate ? '重複' : '新'} ${r.icon} ${r.jobName}（${RARITIES[r.rarityId].name}）`).join('、')}`
     + `${starGain ? `；升星 ${starGain}` : ''}${shardGain ? `；滿星重複轉卡片碎片 +${shardGain}` : ''}${essenceGain ? `、結晶 +${essenceGain}` : ''}`);
   pendingRecruit = {
@@ -10176,16 +10187,19 @@ function openWorldPartyAdvisor() {
     addLog(`🩹 先休養 ${hurt.length} 名傷兵（免費）：${hurt.map(h => h.name).join('、')} 已恢復。`);
   }
   partyDraft = worldDefenders().map(h => h.uid);
+  // v1338 預填 idle 補滿（依戰力），守軍/生產/world 以外不進預填；上限依 cap。
+  const idleFill = state.roster.filter(h => !h.isPlayer && !h.injured && h.assignment === 'idle').sort((a,b)=>combatPower(b)-combatPower(a));
+  for (const h of idleFill) { if (partyDraft.length >= worldCompanionCap() + 1) break; if (!partyDraft.includes(h.uid)) partyDraft.push(h.uid); }
   // v857：新局第一次按「探索野外」時 worldDefenders() 是空的 → 名單 0 人，
   // 玩家看到的就是一顆綠色的「帶這 0 人出發」。改成先預填戰力前 4（主角一定在內），
   // 玩家仍可自行換人／抽城牆的人；不直接開打。
-  if (!partyDraft.length) partyDraft = topPartyCandidateUids(4);
+  if (!partyDraft.length) partyDraft = topPartyCandidateUids(worldCompanionCap() + 1);
   renderWorldPartyAdvisor();
 }
 
 // 出征名單的「戰力前 N 名」：主角優先放入，其餘依戰力。
 function topPartyCandidateUids(n) {
-  const pool = state.roster.filter(h => !h.injured && h.assignment !== 'world');
+  const pool = state.roster.filter(h => !h.injured && h.assignment !== 'defense');
   const protag = pool.find(h => h.isPlayer);
   const rest = pool.filter(h => !h.isPlayer).sort((a, b) => combatPower(b) - combatPower(a));
   const list = protag ? [protag].concat(rest) : rest;
@@ -10195,7 +10209,7 @@ function topPartyCandidateUids(n) {
 function renderWorldPartyAdvisor() {
   const zone = currentZone();
   const target = partyAdvisorTarget(zone);
-  const pool = state.roster.filter(h => !h.injured && h.assignment !== 'world');
+  const pool = state.roster.filter(h => !h.injured);
   // 純戰力排序：治療不再被硬塞第一位（v697 的教訓——Lv.3 祭司會擠掉 Lv.12 主力），
   // 治療只在下面用一行提示提醒玩家，帶不帶由他自己判斷。
   // v862：主角固定排第一（他是必帶成員，戰力低也會被丟到名單最後，看起來像雜魚）。
@@ -10238,7 +10252,8 @@ function renderWorldPartyAdvisor() {
     + `<div class="advisor-actions">`
     + `<button class="ghost" data-action="party-draft-auto">重排最強 4 人</button>`
     + `<button class="primary" data-action="party-draft-confirm"${(partyDraft.length && !wallUndefended) ? '' : ' disabled'}>${wallUndefended ? '守軍會變 0 人（先補守軍）' : `帶這 ${partyDraft.length} 人出發`}</button>`
-    + `<button class="ghost" data-action="reset-expedition">重置遠征隊</button><button class="ghost" data-close>再想想</button>`
+    + `<button class="ghost" data-action="party-draft-skip">照目前編成出發</button>`
+    + `<button class="ghost" data-action="reset-expedition">重置遠征隊</button><button class="ghost" data-action="party-draft-cancel">再想想</button>`
     + `</div>`;
   openModal(html);
 }
@@ -13564,8 +13579,14 @@ document.addEventListener('click', (ev) => {
     return renderWorldPartyAdvisor();
   }
   if (action === 'party-draft-auto') {
-    partyDraft = topPartyCandidateUids(4);
+    partyDraft = topPartyCandidateUids(worldCompanionCap() + 1);
     return renderWorldPartyAdvisor();
+  }
+  if (action === 'party-draft-cancel') { pendingSkirmish = null; closeModal(); return afterChange(); }
+  if (action === 'party-draft-skip') {
+    state.partyPromptSkipped = true; closeModal(); saveState();
+    if (pendingSkirmish) { const resume = pendingSkirmish; pendingSkirmish = null; return startWorldSkirmish(true, resume.isBoss); }
+    return afterChange();
   }
   if (action === 'party-draft-confirm') {
     const picked = state.roster.filter(h => partyDraft.includes(h.uid));
@@ -13576,6 +13597,7 @@ document.addEventListener('click', (ev) => {
       addLog('這樣出征會讓城牆一個守軍都不剩：今晚一定被攻破。先少帶一位，或先補守軍再出發。');
       return afterChange();
     }
+    state.roster.filter(h => h.assignment === 'world' && !partyDraft.includes(h.uid)).forEach(h => { h.assignment = 'idle'; });
     picked.forEach(h => assignHero(h.uid, 'world'));
     const failed = picked.filter(h => h.assignment !== 'world');
     if (failed.length) { visibleNotice('出發失敗', `${failed.map(h=>h.name).join('、')} 無法加入遠征隊（隨隊上限 ${worldCompanionCap()} 名同伴，目前${protagonistStageLabel(protagonistStage())}）。請減少人數或先重置遠征隊再重新編制。`); return afterChange(); }
@@ -14387,7 +14409,7 @@ if (
   window.addEventListener('load', () => {
     // v1255：sw.js 帶版號且 updateViaCache none，避免瀏覽器 HTTP 快取
     // 餵舊 sw.js 導致跨版一直停在舊版；註冊後主動 update() 立刻查新版。
-    navigator.serviceWorker.register('./sw.js?v=1336', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('./sw.js?v=1338', { updateViaCache: 'none' })
       .then(reg => reg.update())
       .catch(err => console.warn('Service worker registration failed:', err));
   });
