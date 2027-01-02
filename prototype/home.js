@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1366';
+const APP_VERSION = 'prototype-1367';
 // v1257 跨版自癒：index 已是新版（script ?v= 較新）但 home.js 還是舊版時，
 // 代表部署/CDN 檔案不一致；自動帶版號重載一次拿齊新檔，sessionStorage 擋迴圈。
 try {
@@ -10913,9 +10913,9 @@ function render() {
   if (siegeWarning) {
     // v1360 夜晚入口可見性：不在家園分頁時顯示守城橫幅＋小入口，結算後跳回家園看獎勵。
     const nightAway = state.phase === 'night' && state.page !== 'home';
-    siegeWarning.classList.toggle('hidden', !(standby || nightAway || ((state.defeatStreak || 0) >= 2 && state.page === 'home')));
+    siegeWarning.classList.toggle('hidden', !(standby || nightAway || ((state.stats?.defeatStreak || 0) >= 2 && state.page === 'home')));
     if (standby) siegeWarning.innerHTML = `注意：怪物將在 <strong>${state.prepareLeft}</strong> 秒後攻城　<button data-action="start-night">立即守城</button> <button data-action="extend-siege">延長 10 秒</button>`;
-    else if ((state.defeatStreak || 0) >= 2 && state.page === 'home') { siegeWarning.classList.remove('hidden'); siegeWarning.innerHTML = '守軍連敗，考慮換更強同伴駐守／升級防禦建築'; }
+    else if ((state.stats?.defeatStreak || 0) >= 2 && state.page === 'home') { siegeWarning.classList.remove('hidden'); siegeWarning.innerHTML = '守軍連敗，考慮換更強同伴駐守／升級防禦建築'; }
     else if (nightAway) siegeWarning.innerHTML = state.postNight
       ? `守城已結算　<button data-action="switch-page" data-page="home">回家園看獎勵</button>`
       : `守城進行中　<button data-action="switch-page" data-page="home">回家園守城</button>`;
@@ -12196,7 +12196,7 @@ function renderWorldMap() {
 // 閃+5%命+3%/治+15%/生產詞條），精煉單件0到+10礦55/鐵110/金2200約餘額0.97%、重鑄5件廢料15/金150/精華5；
 // 第61-65晚敵總血3459-4819（首領夜2360）趨勢持平，注入弱駐守敗不代表真檔。
 // v1215 迴廊王座Lv116/好感度3階/市集第31天/守城趨勢盤點：迴廊野外10敵Lv.123-130總血4940
-// 約35秒勝EXP840、首領守門者Lv.140 HP7372總血13660雙治療注入隊（heal146+140/總血4494）
+// 約35秒勝EXP840、首領守門者Lv.140 HP7372總血13670雙治療注入隊（heal146+140/總血4494）
 // 約71秒勝（對照v1213單治療弱隊敗、v1208 heal108勝，迴廊首領門檻對治療編制敏感）；
 // 王座野外12敵總血9514約25秒敗、首領Lv.140 HP18981總血26108約45秒敗仍終局門檻；
 // 好感度真檔30點到3階60點需30點混合約2.1天/純野外約1.5天/駐守21點起13晚；
@@ -14442,7 +14442,7 @@ if (
   window.addEventListener('load', () => {
     // v1255：sw.js 帶版號且 updateViaCache none，避免瀏覽器 HTTP 快取
     // 餵舊 sw.js 導致跨版一直停在舊版；註冊後主動 update() 立刻查新版。
-    navigator.serviceWorker.register('./sw.js?v=1366', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('./sw.js?v=1367', { updateViaCache: 'none' })
       .then(reg => reg.update())
       .catch(err => console.warn('Service worker registration failed:', err));
   });
