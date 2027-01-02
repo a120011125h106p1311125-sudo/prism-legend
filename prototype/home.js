@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1367';
+const APP_VERSION = 'prototype-1368';
 // v1257 跨版自癒：index 已是新版（script ?v= 較新）但 home.js 還是舊版時，
 // 代表部署/CDN 檔案不一致；自動帶版號重載一次拿齊新檔，sessionStorage 擋迴圈。
 try {
@@ -645,7 +645,7 @@ function normalizeState(s) {
   s.stats = s.stats && typeof s.stats === 'object' ? s.stats : {};
   // defeatStreak（連敗次數）先前不在白名單，存檔一正規化就被刪，
   // 連敗救濟等於永遠不會觸發（讀回來永遠是 0）。
-  const validStatKeys = new Set(['wins', 'socketed', 'refined', 'worldWins', 'worldKills', 'worldDefeats', 'bossKills', 'punched', 'statusApplied', 'decomposes', 'producedOnce', 'defeatStreak', 'clearedZones', 'finalBosses']);
+  const validStatKeys = new Set(['wins', 'socketed', 'refined', 'worldWins', 'worldKills', 'worldDefeats', 'bossKills', 'punched', 'statusApplied', 'decomposes', 'producedOnce', 'defeatStreak', 'zoneHintDismissedDay', 'clearedZones', 'finalBosses']);
   Object.keys(s.stats).forEach(key => {
     if (!validStatKeys.has(key)) delete s.stats[key];
     else if (key !== 'clearedZones' && key !== 'finalBosses') s.stats[key] = nonNegativeInt(s.stats[key]);
@@ -5343,6 +5343,11 @@ function finalPrepNote(zone) {
   return `｜終盤準備：理論最強 4 人（${top.map(h => `${h.name} Lv.${h.level}`).join('、')}）平均 Lv.${avg}・總戰力 ${sum}，本區敵方預估 ${threat}；${verdict}`;
 }
 
+
+function zoneLevelRange(zone){const n=(String(zone?.level||'').match(/\d+/g)||[]).map(Number);return{min:n[0]||zone?.minLevel||1,max:n[1]||n[0]||zone?.minLevel||1};}
+function suggestedZone(){const avg=partyLevel();const cands=WORLD_ZONES.filter(z=>zoneUnlocked(z)&&zoneLevelRange(z).min<=avg&&avg<=zoneLevelRange(z).max);return cands.length?cands.reduce((a,b)=>zoneLevelRange(b).max>zoneLevelRange(a).max?b:a):null;}
+function zoneHintHtml(){const zone=currentZone();const avg=partyLevel();if(!zone||!avg||state.stats?.zoneHintDismissedDay===state.day)return'';const sug=suggestedZone();if(!sug||sug.id===zone.id)return'';const over=avg>zoneLevelRange(zone).max+10;const cleared=Boolean(state.stats?.clearedZones?.[zone.id]);if(!over&&!cleared)return'';const why=cleared?`本區首領已討伐，下一區建議 ${sug.name} ${sug.level}`:`本區 ${zone.level}，你的平均 Lv.${avg} 已遠超，建議換 ${sug.name} ${sug.level} 挑戰首領`;return `<div class="chips"><span class="chip wr-risk">${why}</span><button data-action="open-zone-picker">換區</button><button data-action="dismiss-zone-hint">今天不再提示</button></div>`;}
+
 function worldReadinessHtml() {
   const squad = worldDefenders();
   const home = defenders();
@@ -5380,7 +5385,7 @@ function worldReadinessHtml() {
       <div class="wr-cell"><b>${preview.counters}</b><i>首領對策</i></div>
     </div>
     <div class="wr-flags">${flags}<span class="wr-flag wr-level-flag${levelOk ? ' is-ok' : ' is-warn'}">${levelText}</span></div>
-    ${riskChips ? `<div class="chips wr-risks">${riskChips}</div>` : ''}
+    ${riskChips ? `<div class="chips wr-risks">${riskChips}</div>` : ''}${zoneHintHtml()}
     <details class="wr-detail" ${state.ui?.wrDetailOpen?'open':''} ontoggle="state.ui.wrDetailOpen=this.open"><summary>完整預覽文字</summary><div class="muted">${preview.text}<br>${expedition.text}</div></details>`;
 }
 
@@ -12196,7 +12201,7 @@ function renderWorldMap() {
 // 閃+5%命+3%/治+15%/生產詞條），精煉單件0到+10礦55/鐵110/金2200約餘額0.97%、重鑄5件廢料15/金150/精華5；
 // 第61-65晚敵總血3459-4819（首領夜2360）趨勢持平，注入弱駐守敗不代表真檔。
 // v1215 迴廊王座Lv116/好感度3階/市集第31天/守城趨勢盤點：迴廊野外10敵Lv.123-130總血4940
-// 約35秒勝EXP840、首領守門者Lv.140 HP7372總血13670雙治療注入隊（heal146+140/總血4494）
+// 約35秒勝EXP840、首領守門者Lv.140 HP7372總血13680雙治療注入隊（heal146+140/總血4494）
 // 約71秒勝（對照v1213單治療弱隊敗、v1208 heal108勝，迴廊首領門檻對治療編制敏感）；
 // 王座野外12敵總血9514約25秒敗、首領Lv.140 HP18981總血26108約45秒敗仍終局門檻；
 // 好感度真檔30點到3階60點需30點混合約2.1天/純野外約1.5天/駐守21點起13晚；
@@ -13522,7 +13527,8 @@ document.addEventListener('click', (ev) => {
   if (action === 'bag-subtab') { state.ui = state.ui || {}; state.ui.bagTab = btn.dataset.tab; const wrap = btn.closest('.bag-sections'); if (wrap) { wrap.dataset.bagTab = btn.dataset.tab; wrap.querySelectorAll('[data-action="bag-subtab"]').forEach(b => b.classList.toggle('active', b === btn)); } const modalBody = btn.closest('#modalBody'); if (modalBody) modalBody.scrollTop = 0; scrollPageTop(); return; } // v1181 背包子分頁回頂
   if (action === 'reset-expedition') { resetWorldExpedition('手動重置'); return afterChange(); }
   if (action === 'claim-world-quest') return claimWorldQuest(id);
-  if (action === 'open-zone-picker') { const cur=currentZone(); openModal(`<h2>選擇探索區域</h2><div class="zone-picker">${WORLD_ZONES.map(z=>{const un=zoneUnlocked(z);return `<button class="zone-picker-item" data-action="pick-zone" data-zone="${z.id}" ${un?'':'disabled'}>${z.id===cur.id?'▶ ':''}${z.name} · ${z.level}${un?` · EXP 一般 +${worldExpGain(z,false)}／首領 +${worldExpGain(z,true)}`:` · ${zoneLockReasonText(z)}`}</button>`;}).join('')}</div><div class="unit-actions"><button data-close>關閉</button></div>`); return; }
+  if (action === 'open-zone-picker') { const cur=currentZone(); const sug=suggestedZone(); openModal(`<h2>選擇探索區域</h2><div class="zone-picker">${WORLD_ZONES.map(z=>{const un=zoneUnlocked(z);return `<button class="zone-picker-item" data-action="pick-zone" data-zone="${z.id}" ${un?'':'disabled'}>${z.id===cur.id?'▶ ':''}${sug&&z.id===sug.id?'建議｜':''}${z.name} · ${z.level}${un?` · EXP 一般 +${worldExpGain(z,false)}／首領 +${worldExpGain(z,true)}`:` · ${zoneLockReasonText(z)}`}</button>`;}).join('')}</div><div class="unit-actions"><button data-close>關閉</button></div>`); return; }
+  if (action === 'dismiss-zone-hint') { state.stats.zoneHintDismissedDay = state.day; return afterChange(); }
   if (action === 'pick-zone') { selectWorldZone(btn.dataset.zone); closeModal(); return afterChange(); }
   if (action === 'world-retreat') {
     const w = state.world || {};
@@ -14442,7 +14448,7 @@ if (
   window.addEventListener('load', () => {
     // v1255：sw.js 帶版號且 updateViaCache none，避免瀏覽器 HTTP 快取
     // 餵舊 sw.js 導致跨版一直停在舊版；註冊後主動 update() 立刻查新版。
-    navigator.serviceWorker.register('./sw.js?v=1367', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('./sw.js?v=1368', { updateViaCache: 'none' })
       .then(reg => reg.update())
       .catch(err => console.warn('Service worker registration failed:', err));
   });
