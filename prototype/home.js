@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1358';
+const APP_VERSION = 'prototype-1359';
 // v1257 跨版自癒：index 已是新版（script ?v= 較新）但 home.js 還是舊版時，
 // 代表部署/CDN 檔案不一致；自動帶版號重載一次拿齊新檔，sessionStorage 擋迴圈。
 try {
@@ -2936,6 +2936,23 @@ function buildingWorkerTickText(buildingId, hero) {
   const bd = BUILDINGS[buildingId];
   const est = workerTickEstimate(buildingId, hero);
   return resourceText(bd.resource, est.amount);
+}
+
+// v1359 守軍追趕（里程碑定案）：落後遠征平均 8 級才觸發、倍率封頂 2 倍、
+// 上限最低同伴（不含主角）等級、只放大現行 nightExp/pityExp 不新增固定筆。
+function defenderCatchupExp(h, base) {
+  if (!h || h.isPlayer) return base;
+  const world = (state.roster || []).filter(x => x.assignment === 'world');
+  if (!world.length) return base;
+  const avg = world.reduce((s, x) => s + (Number(x.level) || 1), 0) / world.length;
+  if (avg - (Number(h.level) || 1) < 8) return base;
+  const companions = world.filter(x => !x.isPlayer);
+  if (!companions.length) return base;
+  const cap = Math.min(...companions.map(x => Number(x.level) || 1));
+  if ((Number(h.level) || 1) >= cap) return base;
+  let need = -(Number(h.exp) || 0);
+  for (let lv = Number(h.level) || 1; lv < cap; lv++) need += expNextThreshold(lv);
+  return Math.max(base, Math.min(base * 2, need));
 }
 
 function gainExp(hero, amount) {
@@ -7081,16 +7098,16 @@ function settleNightInner(win) {
     // v1178：第 8 晚以前照舊；之後夜戰 EXP 改用線性基準＋較低比率，
     // 不跟新門檻曲線一起放大（原本一晚約 0.4 級，後期升級太快的主因之一）。
     const nightExpRate = waveNo <= 8 ? 0.36 + Math.min(0.16, waveNo * 0.002) : 0.24 + Math.min(0.06, (waveNo - 8) * 0.002);
-    const nightExp = h => Math.max(6, Math.round((waveNo <= 8 ? expNextThreshold(h) : h.level * 20) * nightExpRate));
+    const nightExpBase = h => Math.max(6, Math.round((waveNo <= 8 ? expNextThreshold(h) : h.level * 20) * nightExpRate));
     // v1192：先把每人實際發放量定格再 gainExp；原本發完才重算 nightExp(h)，
     // 升級後門檻/等級變了，戰報 expGain 會跟實際入帳對不上。
-    const nightExpByUid = new Map(defenders().map(h => [h.uid, nightExp(h)]));
+    const nightExpByUid = new Map(defenders().map(h => [h.uid, defenderCatchupExp(h, nightExpBase(h))]));
     defenders().forEach(h => gainExp(h, nightExpByUid.get(h.uid)));
     // 實玩缺口：主角被派去大世界（assignment='world'）就不在守軍裡，整晚 0 經驗，
     // D67 主角還卡在 Lv.15、二轉與後續四轉全部走不到。隊長出門打仗也算參戰，給七成。
     const pcHero = playerHero();
     if (pcHero && !defenders().some(h => h.uid === pcHero.uid)) {
-      const travelExp = Math.max(4, Math.round(nightExp(pcHero) * 0.85));
+      const travelExp = Math.max(4, Math.round(nightExpBase(pcHero) * 0.85));
       gainExp(pcHero, travelExp);
       reward.bonuses.push(`${pcHero.name} 遠征在外：仍獲得 ${travelExp} EXP`);
     }
@@ -7157,7 +7174,7 @@ function settleNightInner(win) {
     // 而「升級 → 血量變多」正是玩家唯一能靠自己拉近差距的手段。
     // 失敗給勝利 40% 的 EXP（不是零，也不能比勝利多），至少讓玩家覺得這幾晚沒有白打。
     const pityExp = h => Math.max(2, Math.round(h.level * 20 * 0.10)); // v1178 線性基準不跟新門檻放大
-    defenders().forEach(h => gainExp(h, pityExp(h)));
+    defenders().forEach(h => gainExp(h, defenderCatchupExp(h, pityExp(h))));
     // 實玩 D53–D55：輸一晚之後「所有上城的人」全部變成傷兵，隔天守軍 0 人，
     // 於是必輸 → 再全傷 → 連敗到天亮，玩家完全沒有翻身的門。改成只有真的倒下
     // 或殘血（<25%）的人才需要休養，活得好好的人明晚還能再上城。
@@ -14409,7 +14426,7 @@ if (
   window.addEventListener('load', () => {
     // v1255：sw.js 帶版號且 updateViaCache none，避免瀏覽器 HTTP 快取
     // 餵舊 sw.js 導致跨版一直停在舊版；註冊後主動 update() 立刻查新版。
-    navigator.serviceWorker.register('./sw.js?v=1358', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('./sw.js?v=1359', { updateViaCache: 'none' })
       .then(reg => reg.update())
       .catch(err => console.warn('Service worker registration failed:', err));
   });
