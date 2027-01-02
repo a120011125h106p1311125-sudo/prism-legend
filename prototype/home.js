@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1361';
+const APP_VERSION = 'prototype-1362';
 // v1257 跨版自癒：index 已是新版（script ?v= 較新）但 home.js 還是舊版時，
 // 代表部署/CDN 檔案不一致；自動帶版號重載一次拿齊新檔，sessionStorage 擋迴圈。
 try {
@@ -7187,7 +7187,7 @@ function settleNightInner(win) {
     });
     battleLog.filter(d => d.dead).forEach(d => {
       const hero = heroById(d.uid);
-      if (hero) { hero.prevAssignment = hero.assignment; hero.injured = true; hero.assignment = 'idle'; }
+      if (hero) { if (hero.assignment !== 'idle') hero.prevAssignment = hero.assignment; hero.injured = true; hero.assignment = 'idle'; }
     });
     // v1192：原本寫 injured.size（=全部守軍），實測倒 1 人戰報寫受傷 5 人。
     // 改成結算後真的被標記受傷的人數，跟名冊狀態一致。
@@ -7955,7 +7955,7 @@ function settleWorldInner(win) {
     state.stats.worldDefeats += 1;
     w.defenders.filter(d => d.dead).forEach(d => {
       const hero = heroById(d.uid);
-      if (hero) { hero.injured = true; hero.assignment = 'idle'; }
+      if (hero) { if (hero.assignment !== 'idle') hero.prevAssignment = hero.assignment; hero.injured = true; hero.assignment = 'idle'; }
     });
     worldDefenders().forEach(h => { h.assignment = 'idle'; });
     w.lastLoot = {
@@ -14056,8 +14056,9 @@ document.addEventListener('click', (ev) => {
     const limit = Math.min(fieldCap(), healthy.length);
     const squad = [];
     if (healers.length) squad.push(healers[0]);
-    healthy.filter(hero => !squad.includes(hero))
-      .sort((a, b) => combatPower(b) - combatPower(a))
+    // v1362：先取 idle（含剛治好）者，避免 world 主力佔 squad 名額卻不被拉回、只編 2 人。
+    healthy.filter(hero => !squad.includes(hero) && hero.assignment === 'idle')
+      .sort((a, b) => ((b.assignment === 'idle') - (a.assignment === 'idle')) || combatPower(b) - combatPower(a))
       .forEach(hero => { if (squad.length < limit) squad.push(hero); });
     // 已經在做生產／遠征／駐守採集點的人不動，只有 idle 的才拉回守城。
     // v744：但「守軍完全沒有治療」時是例外 —— 實測 day146 全員受傷後按這顆，
@@ -14437,7 +14438,7 @@ if (
   window.addEventListener('load', () => {
     // v1255：sw.js 帶版號且 updateViaCache none，避免瀏覽器 HTTP 快取
     // 餵舊 sw.js 導致跨版一直停在舊版；註冊後主動 update() 立刻查新版。
-    navigator.serviceWorker.register('./sw.js?v=1361', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('./sw.js?v=1362', { updateViaCache: 'none' })
       .then(reg => reg.update())
       .catch(err => console.warn('Service worker registration failed:', err));
   });
