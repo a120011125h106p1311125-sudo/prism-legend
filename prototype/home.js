@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1359';
+const APP_VERSION = 'prototype-1360';
 // v1257 跨版自癒：index 已是新版（script ?v= 較新）但 home.js 還是舊版時，
 // 代表部署/CDN 檔案不一致；自動帶版號重載一次拿齊新檔，sessionStorage 擋迴圈。
 try {
@@ -10902,8 +10902,13 @@ function render() {
     : (standby ? '攻城準備' : (state.phase === 'day' ? '白天' : '夜晚守城'));
   const siegeWarning = document.getElementById('siegeWarning');
   if (siegeWarning) {
-    siegeWarning.classList.toggle('hidden', !standby);
+    // v1360 夜晚入口可見性：不在家園分頁時顯示守城橫幅＋小入口，結算後跳回家園看獎勵。
+    const nightAway = state.phase === 'night' && state.page !== 'home';
+    siegeWarning.classList.toggle('hidden', !(standby || nightAway));
     if (standby) siegeWarning.innerHTML = `注意：怪物將在 <strong>${state.prepareLeft}</strong> 秒後攻城　<button data-action="start-night">立即守城</button> <button data-action="extend-siege">延長 10 秒</button>`;
+    else if (nightAway) siegeWarning.innerHTML = state.postNight
+      ? `守城已結算　<button data-action="switch-page" data-page="home">回家園看獎勵</button>`
+      : `守城進行中　<button data-action="switch-page" data-page="home">回家園守城</button>`;
   }
 
   renderResources();
@@ -14426,7 +14431,7 @@ if (
   window.addEventListener('load', () => {
     // v1255：sw.js 帶版號且 updateViaCache none，避免瀏覽器 HTTP 快取
     // 餵舊 sw.js 導致跨版一直停在舊版；註冊後主動 update() 立刻查新版。
-    navigator.serviceWorker.register('./sw.js?v=1359', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('./sw.js?v=1360', { updateViaCache: 'none' })
       .then(reg => reg.update())
       .catch(err => console.warn('Service worker registration failed:', err));
   });
