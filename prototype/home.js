@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1360';
+const APP_VERSION = 'prototype-1361';
 // v1257 跨版自癒：index 已是新版（script ?v= 較新）但 home.js 還是舊版時，
 // 代表部署/CDN 檔案不一致；自動帶版號重載一次拿齊新檔，sessionStorage 擋迴圈。
 try {
@@ -1014,7 +1014,8 @@ function normalizeState(s) {
   const validAssignments = new Set(['idle', 'defense', 'world', 'outpost', ...buildingIds]);
   s.roster.forEach(h => {
     if (!validAssignments.has(h.assignment)) h.assignment = 'idle';
-    if (h.injured && (h.assignment === 'defense' || h.assignment === 'world' || h.assignment === 'outpost' || buildingIds.includes(h.assignment))) h.assignment = 'idle';
+    if (!validAssignments.has(h.prevAssignment) || h.prevAssignment === 'idle') h.prevAssignment = null;
+    if (h.injured && (h.assignment === 'defense' || h.assignment === 'world' || h.assignment === 'outpost' || buildingIds.includes(h.assignment))) { h.prevAssignment = h.assignment; h.assignment = 'idle'; }
   });
   const heroByUid = new Map(s.roster.map(h => [Number(h.uid), h]));
   Object.entries(s.buildings || {}).forEach(([, building]) => {
@@ -7182,11 +7183,11 @@ function settleNightInner(win) {
     defenders().forEach(h => {
       const snap = battleLog.find(d => Number(d.uid) === Number(h.uid));
       const lowHp = snap && Number(snap.hp) > 0 && Number(snap.maxHp) > 0 && Number(snap.hp) <= Number(snap.maxHp) * 0.25;
-      if (!snap || lowHp) { h.injured = true; h.assignment = 'idle'; }
+      if (!snap || lowHp) { h.prevAssignment = h.assignment; h.injured = true; h.assignment = 'idle'; }
     });
     battleLog.filter(d => d.dead).forEach(d => {
       const hero = heroById(d.uid);
-      if (hero) { hero.injured = true; hero.assignment = 'idle'; }
+      if (hero) { hero.prevAssignment = hero.assignment; hero.injured = true; hero.assignment = 'idle'; }
     });
     // v1192：原本寫 injured.size（=全部守軍），實測倒 1 人戰報寫受傷 5 人。
     // 改成結算後真的被標記受傷的人數，跟名冊狀態一致。
@@ -8511,7 +8512,7 @@ function assignHero(heroId, assignment, buildingId) {
   state.home = state.home || { damaged: {}, borrowed: {}, prodPenaltyDay: 0, layoutClaimDay: 0 };
   if (hero.assignment === 'world' && assignment === 'defense') state.home.borrowed[hero.uid] = state.day;
   else if (assignment !== 'defense') delete state.home.borrowed[hero.uid];
-  hero.assignment = assignment;
+  hero.assignment = assignment; hero.prevAssignment = null;
   if (assignment === 'defense' || assignment === 'world') hero.position = hero.position || defaultPosition(hero.job);
   if (buildingId) {
     state.buildings[buildingId].worker = hero.uid;
@@ -10328,13 +10329,18 @@ function punchSocket(equipId) {
   refreshRelatedModal();
 }
 
+function restorePrevAssignment(hero) {
+  if (!hero || hero.injured || !hero.prevAssignment) return;
+  const prev = hero.prevAssignment; hero.prevAssignment = null;
+  if (prev === 'defense' || prev === 'world') { hero.assignment = prev; hero.position = hero.position || defaultPosition(hero.job); }
+}
 function healHero(heroId) {
   const hero = heroById(heroId);
   if (!hero || !hero.injured) return;
   if (state.resources.food < 10) { addLog('治療需要 10 食物。'); render(); return; }
   state.resources.food -= 10;
-  hero.injured = false;
-  addLog(`治療完成：${hero.name} 已恢復，可以重新指派。`);
+  hero.injured = false; restorePrevAssignment(hero);
+  addLog(`治療完成：${hero.name} 已恢復${hero.assignment === 'defense' ? '並自動回守軍原位' : '，可以重新指派'}。`);
   afterChange();
   // 治療是從同伴名單彈窗按的，彈窗不重畫會一直顯示「受傷」，玩家會以為沒生效。
   refreshRelatedModal();
@@ -14092,7 +14098,7 @@ document.addEventListener('click', (ev) => {
   if (action === 'rest-all') {
     const injured = state.roster.filter(hero => hero.injured);
     if (!injured.length) { addLog('目前沒有受傷的同伴。'); render(); return; }
-    injured.forEach(hero => { hero.injured = false; hero.assignment = 'idle'; });
+    injured.forEach(hero => { hero.injured = false; hero.assignment = 'idle'; restorePrevAssignment(hero); });
     addLog(`全部休養完成：${injured.map(hero => hero.name).join('、')} 已恢復（免費），記得重新指派駐守或生產。`);
     afterChange();
     refreshRelatedModal();
@@ -14103,7 +14109,7 @@ document.addEventListener('click', (ev) => {
     // 食物見底時，受傷角色原本只能花 10 食物治療，休息又沒有用 → 直接卡死。休息改為免費休養。
     if (hero && hero.injured) {
       hero.injured = false;
-      hero.assignment = 'idle';
+      hero.assignment = 'idle'; restorePrevAssignment(hero);
       addLog(`休養完成：${hero.name} 已恢復（免費休息，不消耗食物），可以重新指派。`);
       afterChange();
       refreshRelatedModal();
@@ -14431,7 +14437,7 @@ if (
   window.addEventListener('load', () => {
     // v1255：sw.js 帶版號且 updateViaCache none，避免瀏覽器 HTTP 快取
     // 餵舊 sw.js 導致跨版一直停在舊版；註冊後主動 update() 立刻查新版。
-    navigator.serviceWorker.register('./sw.js?v=1360', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('./sw.js?v=1361', { updateViaCache: 'none' })
       .then(reg => reg.update())
       .catch(err => console.warn('Service worker registration failed:', err));
   });
