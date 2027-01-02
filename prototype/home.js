@@ -61,7 +61,7 @@ const SAVE_RESCUE_KEY = 'prism-home-rescue-v1' + slotSuffix(SAVE_SLOT); // prism
 // 每日快照：正式存檔每次都被覆寫，等於沒有「上一版」可回頭；
 // 這裡保留「天數最高」的那一份，玩家遇到存檔被清空（瀏覽器清理、測試覆蓋）時可以回溯。
 const SAVE_SNAPSHOT_KEY = 'prism-home-day-snapshot-v1' + slotSuffix(SAVE_SLOT);
-const APP_VERSION = 'prototype-1362';
+const APP_VERSION = 'prototype-1363';
 // v1257 跨版自癒：index 已是新版（script ?v= 較新）但 home.js 還是舊版時，
 // 代表部署/CDN 檔案不一致；自動帶版號重載一次拿齊新檔，sessionStorage 擋迴圈。
 try {
@@ -913,7 +913,7 @@ function normalizeState(s) {
     'uid', 'job', 'rarity', 'name', 'icon', 'type', 'level', 'exp', 'advanceStage', 'injured', 'position',
     'attackType', 'draft', 'branch', 'isPlayer', 'rarityMult', 'assignment', 'jobBase', 'worldSkillCooldown', 'starter',
     // 手動移到候補的角色要記住，否則名額一空就被自動召回，「騰名額」等於白做。
-    'manualReserve', 'stars', 'starRune', 'affection', 'giftDay' // v1185 星紋、v1206 好感度、v1217 好感度禮物每日記錄進白名單
+    'manualReserve', 'stars', 'starRune', 'affection', 'giftDay', 'prevAssignment' // v1185 星紋、v1206 好感度、v1217 好感度禮物每日記錄進白名單
   ]);
   const usedRosterUids = globalUidUsed;
   // 候補名單先併回 roster 一起跑正規化，避免候補角色長期不受檢查（名額外但已入隊）
@@ -14438,7 +14438,7 @@ if (
   window.addEventListener('load', () => {
     // v1255：sw.js 帶版號且 updateViaCache none，避免瀏覽器 HTTP 快取
     // 餵舊 sw.js 導致跨版一直停在舊版；註冊後主動 update() 立刻查新版。
-    navigator.serviceWorker.register('./sw.js?v=1362', { updateViaCache: 'none' })
+    navigator.serviceWorker.register('./sw.js?v=1363', { updateViaCache: 'none' })
       .then(reg => reg.update())
       .catch(err => console.warn('Service worker registration failed:', err));
   });
